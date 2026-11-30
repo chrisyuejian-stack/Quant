@@ -5,7 +5,8 @@
 - 已入库：V2.19 回测（2023-01-03 ~ 2026-08-14）的收益、成交、持仓、日志 → `backtests/v2.19_*`；首轮复盘 → `analysis/2026-11-30_v2.19_backtest_review.md`。
 - 模拟盘：2026-08-28 起运行同一份 V2.19 代码（聚宽上的名称为 "V12.9+成长腿（创新药/军工）"），截至 11-30 为 -7.98%（中证1000 约 -20%），最大回撤 10.48%。数据在 `live_data/`。
 - 综合评估：`analysis/2026-11-30_strategy_assessment.md`
-- 未入库：策略原始 `.py` 文件（等 User 上传）、券商实际费率、真实券商账户的实盘数据（如果有）。
+- 策略源码：`strategy/adaptive_satellite_v2.19.py`
+- 未入库：券商实际费率、真实券商账户的实盘数据（如果有）。
 
 ## 关键结论
 - 2026-11-30 [Claude] 回测指标已复核：总收益 85.74%、最大回撤 15.70%、年化 ~19%，每年都有正超额（依据：`analysis/review_backtest.py` 输出）
@@ -30,7 +31,6 @@
 - [ ] [中] 收到券商费率后，校准 ETF 佣金/滑点并重跑回测（ETF 单边换手约 5 倍/年，每 0.1% 成本 ≈ 1.1%/年）
 - [ ] [中] 拆解对账缺口：逐日盈亏 104.3k vs 净盈利 85.7k
 - [ ] 模拟盘数据按 `live_data/sim_<起始>_<结束>_*` 持续追加
-- [ ] 收到 `.py` 后：存为 `strategy/adaptive_satellite_v2.19.py`
 
 ## 开放问题
 - 2026-11-30 [Claude] 2026 年主动选股关闭，是 Factor Health 正确识别了风格失效，还是过度保守？可以对比 2026 年"若开启"的主动股组合收益来检验。
@@ -44,3 +44,4 @@
 - 2026-11-30 [Claude] 收到 V2.19 代码与回测（截图 + 4 个导出文件）；数据转 UTF-8 入库；编写 `analysis/review_backtest.py`；完成首轮复盘
 - 2026-11-30 [Claude] 收到模拟盘数据（08-28~11-30 的日志 + 持仓）并入库；编写 `analysis/review_sim.py`；完成综合评估 `analysis/2026-11-30_strategy_assessment.md`
 - 2026-11-30 [Claude] 评估接入聚宽 API / 本地回测：容器无法直连 jqdatasdk（Thrift 直连 IP:7000，容器只放行 HTTPS 域名），改为用户在研究环境导出数据 + 本地引擎；方案与验收标准见 `docs/local_backtest/README.md`，导出脚本 `tools/jq_export/export_research_data.py`（未在聚宽上运行过）。A/B 实验暂缓，等对账通过。
+- 2026-11-30 [Claude] 收到策略源码（RTF），转换为 `strategy/adaptive_satellite_v2.19.py` 入库；等待 User 导出的聚宽数据，随后搭建本地回测引擎并对账

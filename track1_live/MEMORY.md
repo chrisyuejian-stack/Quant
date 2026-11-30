@@ -43,3 +43,4 @@
 - 2026-11-30 [Claude] 初始化主线一目录结构：strategy/ backtests/ live_data/ analysis/
 - 2026-11-30 [Claude] 收到 V2.19 代码与回测（截图 + 4 个导出文件）；数据转 UTF-8 入库；编写 `analysis/review_backtest.py`；完成首轮复盘
 - 2026-11-30 [Claude] 收到模拟盘数据（08-28~11-30 的日志 + 持仓）并入库；编写 `analysis/review_sim.py`；完成综合评估 `analysis/2026-11-30_strategy_assessment.md`
+- 2026-11-30 [Claude] 评估接入聚宽 API / 本地回测：容器无法直连 jqdatasdk（Thrift 直连 IP:7000，容器只放行 HTTPS 域名），改为用户在研究环境导出数据 + 本地引擎；方案与验收标准见 `docs/local_backtest/README.md`，导出脚本 `tools/jq_export/export_research_data.py`（未在聚宽上运行过）。A/B 实验暂缓，等对账通过。

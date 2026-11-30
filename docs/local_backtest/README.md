@@ -29,3 +29,8 @@
 ## 数据与仓库
 - 导出结果预计较大（`[未核实]`，估计在百兆级别）；导出脚本会打成 ≤20MB 的分卷，方便经 GitHub 网页上传（单文件约 25MB 上限）。
 - 目标位置：`data/jq/`。数据一旦进库就会长期占用仓库空间，是否入库需要 User 确认。
+
+## 进度
+- 2026-11-30 已收到并入库（`data/jq/`）：`is_st / shibor_1w / margin_total / conbond_daily_median / check_pre_adjusted`（未压缩 csv）。
+- 数据验证：`python3 tools/validate_macro_signals.py` — Layer1 的 liquidity / margin / conbond 三个信号在 176 个调仓日上与聚宽回测日志**全部一致（176/176）**。
+- 还缺：`trade_days`、`securities`、`px_index_etf`、`px_stock_2022..2026`、`fund_2022..2026`、`index_members_000852_2022..2026`。

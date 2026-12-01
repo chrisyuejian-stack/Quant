@@ -34,3 +34,16 @@
 - 2026-11-30 已收到并入库（`data/jq/`）：`is_st / shibor_1w / margin_total / conbond_daily_median / check_pre_adjusted`（未压缩 csv）。
 - 数据验证：`python3 tools/validate_macro_signals.py` — Layer1 的 liquidity / margin / conbond 三个信号在 176 个调仓日上与聚宽回测日志**全部一致（176/176）**。
 - 还缺：`trade_days`、`securities`、`px_index_etf`、`px_stock_2022..2026`、`fund_2022..2026`、`index_members_000852_2022..2026`。
+
+## 性能实测（2026-12-01，云端容器：4 核 / 15GB 内存 / 约 60GB 空闲磁盘，Python 3.13，pandas 3.0.5）
+脚本：`tools/bench_data_layer.py`。数据：px_stock_2025 + px_stock_2026 部分（392 个交易日 × 5542 只股票，217 万行）。
+| 项目 | 实测 |
+|---|---|
+| `read_csv`（两个 gz 文件，217 万行） | 2.3 秒，峰值内存 460MB |
+| 转成 8 个字段的 (日期×代码) float32 面板 | 0.4 秒，合计 70MB |
+| `np.save` 8 个面板 / mmap 载入 + 取 80 天×430 只 | 0.02 秒 / 0.003 秒 |
+| 策略每个调仓日的取数 + 算收益/波动（80×430） | 约 0.2 毫秒/次 |
+| `get_base_stock_pool` 同款循环（5542 只逐个 `.loc`） | 0.14 秒 |
+| `filter_trade_status` 同款循环（5542 只轻量对象） | 0.01 秒 |
+外推到完整的 2022-01~2026-08（约 1150 个交易日）：行情面板约 0.2GB，估值/财务快照约 0.25GB，合计内存不到 1GB。
+**这只是数据层，不含策略自身的 pandas 逐股计算和接口模拟开销，整段回测的耗时要等引擎能跑起来后用 cProfile 实测。**

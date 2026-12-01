@@ -56,3 +56,6 @@
 - **主干是 `main`。** 任何 AI 都可以把自己的工作合并进 `main`：先 rebase/merge 最新的 `main`，跑通检查，再推送，不强推。（当前 `main` 尚未同步，Claude 的工作还在 `claude/focused-carson-m5yut5` 分支，待 User 确认后合并。）
 - 在各 AI 自己的分支上工作也可以；关键是**随时推送**，让别人能接手。
 - 提交信息格式：`[track1|track2|docs|tools] 简述`，正文说明改了什么、依据是什么。
+- **作者署名**：每个 AI 提交时使用自己的作者名（`Claude` / `Codex` / `Antigravity` / `Grok`），在各自的工作副本里设置 `git config user.name`，这样历史里能看出每次改动是谁做的（同一台电脑上共用 User 的 GitHub 登录）。
+- **回测输出不要全部提交**：只提交 `runs/index.csv` 和每次运行的 `summary.json`；成交、持仓、日志等大文件留在本地（`runs/<run_id>/` 下，已在 `.gitignore` 中忽略）。
+- 同一台电脑上的多个 AI 用 `git worktree` 各自一个工作副本，共用同一份 `.git`，彼此的本地提交立即可见；推送到 GitHub 是为了让云端会话和其他机器接上，也是备份。

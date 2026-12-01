@@ -13,6 +13,7 @@
 1. **搭本地回测环境**（方案见 `docs/local_backtest/README.md`）
    - 状态：**等 User 在 Mac mini 上完成三步**：(1) 把 csv 整理到 `~/jqsim/data`（共 23 个文件）；(2) 在 Claude 桌面版开启 Remote Control 并分享 `~/jqsim`；(3) 回复“好了”。
    - 已完成：导出脚本、数据校验（Layer1 三个宏观信号复算 176/176 一致）、策略源码入库、数据层性能实测。
+   - 补充（2026-12-01）：Mac 上 Claude 应用常被关闭 → 回测执行器（launchd 常驻，经仓库接任务）提升为必做；见 `docs/local_backtest/README.md` 模式 B。
    - 下一步（连上 Mac 后）：检查 python/git 环境 → 克隆仓库 → csv 转内存格式并校验 → 写引擎 → 用 `track1_live/backtests/v2.19_*` 对账（519 笔成交、每日净值）。
 2. **GPT/Codex 独立复核**（提示词见 `docs/prompts/codex_onboarding.md`）：User 尚未确认已启动。
 
@@ -27,10 +28,11 @@
 5. 同期（2026-08-28~11-30）回测与模拟盘逐笔对比
 
 ## 等待 User
-- Mac mini 三步（见上）；确认合并到 `main`；确认 Codex 用的是本地形态（命令行/IDE 扩展）还是 chatgpt.com/codex 云端任务（已知：另一家是 Antigravity，本地 IDE）。
+- Mac mini 三步（见上）+ 关闭自动睡眠 + 告知 `claude --version` 的结果；确认合并到 `main`；确认 Codex 用的是本地形态（命令行/IDE 扩展）还是 chatgpt.com/codex 云端任务（已知：另一家是 Antigravity，本地 IDE）。
 
 ## 最近决策
 - 2026-12-01 [User] 所有 AI 对策略拥有最大权限，任何一方可随时主导（防止某方额度用完）。
+- 2026-12-01 [User] Mac mini 不关机，但 Claude 应用经常被关；因此回测要由常驻执行器承担，不依赖 AI 应用在线。
 - 2026-12-01 [User] 使用的 AI 工具：Claude、Codex、Antigravity。
 - 2026-12-01 [User] 个人资金、个人电脑，没有保密要求；流程要简单。
 - 2026-11-30 [Claude] 回测环境放在 User 的 Mac 上，聚宽原始数据不进 git。

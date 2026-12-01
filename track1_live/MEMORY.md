@@ -39,6 +39,8 @@
 - 2026-11-30 [Claude] 红利ETF 已占 50%+，但它在设计里是"缓冲池"。应该升级为正式的腿（带单独风控），还是给缓冲池设上限？加入短债/货币/黄金这类真正低相关的资产是否值得？
 - 2026-11-30 [Claude] 10 万资金下主动股只有 1~3 只，小市值因子在这个持股数下能否成立？模拟盘还出现了 3 只股票一周后全部换回的来回打转。
 
+- 2026-12-01 [GPT] 复核发现：93–95%是含转债的目标非现金部署，并非实际纯权益；liquidity中性为132/176（75%）；组件有效性与拒单因果仍需反事实/逐单对账。新增熔断失败后删除跟踪及反弹豁免屏蔽三日熔断的原函数复现（依据：`analysis/gpt_review_2026-12-01.md`、`analysis/gpt_replay_2026-12-01.py`）。
+
 ## 工作日志
 - 2026-11-30 [Claude] 初始化主线一目录结构：strategy/ backtests/ live_data/ analysis/
 - 2026-11-30 [Claude] 收到 V2.19 代码与回测（截图 + 4 个导出文件）；数据转 UTF-8 入库；编写 `analysis/review_backtest.py`；完成首轮复盘
@@ -46,3 +48,5 @@
 - 2026-11-30 [Claude] 评估接入聚宽 API / 本地回测：容器无法直连 jqdatasdk（Thrift 直连 IP:7000，容器只放行 HTTPS 域名），改为用户在研究环境导出数据 + 本地引擎；方案与验收标准见 `docs/local_backtest/README.md`，导出脚本 `tools/jq_export/export_research_data.py`（未在聚宽上运行过）。A/B 实验暂缓，等对账通过。
 - 2026-11-30 [Claude] 收到策略源码（RTF），转换为 `strategy/adaptive_satellite_v2.19.py` 入库；等待 User 导出的聚宽数据，随后搭建本地回测引擎并对账
 - 2026-11-30 [Claude] 收到首批导出数据（is_st / shibor / margin / conbond / check_pre_adjusted）入库 `data/jq/`；用其复算 Layer1 三个宏观信号，与回测日志 176/176 一致（`tools/validate_macro_signals.py`）。行情、估值、成分股等大文件仍待上传。
+
+- 2026-12-01 [GPT] 完成V2.19独立复核：运行回测/模拟盘脚本与宏观验证，原确认函数重放全部一致，记录五项判断、执行/恢复风险和样本外方案；未改运行策略（依据：`analysis/gpt_review_2026-12-01.md`、`analysis/gpt_replay_2026-12-01.txt`）。

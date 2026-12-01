@@ -20,6 +20,8 @@
 
 ## 决策记录
 （只追加）
+- 2026-12-01 [User] 所有 AI 对策略拥有同等的最大权限；任何一方可随时主导工作流（防止某方额度用完）。已落实为 `AGENTS.md` 第 2、3 节 + `STATE.md` + `docs/prompts/takeover.md`。
+- 2026-12-01 [User] 个人资金、个人电脑，没有保密要求；回测工作台用 User 的 Mac mini（`~/jqsim`）。
 
 ## 待办
 - [ ] **[高] 状态大小 29.06M / 30M**：把 `g` 里的缓存改为 `g.__` 前缀 + 裁剪；先在聚宽上实测各变量 pickle 大小（依据：`backtests/v2.19_log.txt` 最后一行）
@@ -46,3 +48,4 @@
 - 2026-11-30 [Claude] 评估接入聚宽 API / 本地回测：容器无法直连 jqdatasdk（Thrift 直连 IP:7000，容器只放行 HTTPS 域名），改为用户在研究环境导出数据 + 本地引擎；方案与验收标准见 `docs/local_backtest/README.md`，导出脚本 `tools/jq_export/export_research_data.py`（未在聚宽上运行过）。A/B 实验暂缓，等对账通过。
 - 2026-11-30 [Claude] 收到策略源码（RTF），转换为 `strategy/adaptive_satellite_v2.19.py` 入库；等待 User 导出的聚宽数据，随后搭建本地回测引擎并对账
 - 2026-11-30 [Claude] 收到首批导出数据（is_st / shibor / margin / conbond / check_pre_adjusted）入库 `data/jq/`；用其复算 Layer1 三个宏观信号，与回测日志 176/176 一致（`tools/validate_macro_signals.py`）。行情、估值、成分股等大文件仍待上传。
+- 2026-12-01 [Claude] 按 User 要求重写协作规则：AI 权限对等且最大、可随时接管；新增 `STATE.md`（交接入口）、`track1_live/strategy/LIVE.md`、`docs/experiment_protocol.md`、`docs/prompts/takeover.md`；工作台与多 AI 接入设计写入 `docs/local_backtest/README.md`

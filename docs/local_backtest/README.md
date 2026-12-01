@@ -51,7 +51,10 @@
 ## 工作台与多 AI 接入（2026-12-01 设计）
 目标：任何一个 AI 都能随时接手并运行回测，不依赖某一个 AI 的额度。
 - **工作台 = User 的 Mac mini，目录 `~/jqsim`**：`data/` 放聚宽原始 csv（不进 git），`Quant/` 是仓库克隆，回测输出写到 `Quant/runs/<run_id>/`。
-- **模式 A（推荐，零额外基础设施）**：每个 AI 的**本地命令行版本**直接在 `~/jqsim/Quant` 里工作（Claude Code / Codex CLI / Gemini CLI 等，`[未核实]` 各自的安装与授权方式），共用同一个引擎、同一份数据（`JQ_DATA_DIR=~/jqsim/data`，只读）。Claude 云端会话通过桌面版 Remote Control 连入同一个目录。
+- **模式 A（推荐，零额外基础设施）**：每个 AI 的**本地形态**直接在 Mac mini 上、在自己的工作副本里工作，共用同一个引擎和同一份数据（`JQ_DATA_DIR=~/jqsim/data`，只读）：
+  - **Claude**：云端会话通过桌面版 Remote Control 接入 `~/jqsim`。
+  - **Antigravity**（Google 的本地 IDE，User 使用）：装在 Mac mini 上，工作区打开自己的工作副本。它是否原生读取 `AGENTS.md` / `GEMINI.md` `[未核实]`；读不到就把 `docs/prompts/takeover.md` 粘给它。
+  - **Codex**（User 使用）：**要装在 Mac mini 上的本地形态**（命令行或 IDE 扩展）才能直接跑回测。如果 User 用的是 chatgpt.com/codex 的云端任务，它碰不到 Mac，只能做审阅、分析、写代码，回测要走下面的模式 B `[未核实 云端任务的联网限制]`。
 - **模式 B（备用，只在某个 AI 只有网页/云端版时才做）**：该 AI 往仓库提交任务文件，Mac 上一个常驻小脚本每分钟检查并执行，结果推回仓库。目前**不建设**。
 - **并发**：通常是依次接力。同时有两个 AI 在 Mac 上工作时，各自用 `git worktree`（`~/jqsim/wt/<AI名>`），数据只读共用，各自的 run 写到自己的 `runs/<run_id>/`，通过 git 合并，不共用同一个工作目录。
 - **进行中的回测**写进 `STATE.md` 的“进行中的运行”（run_id、启动时间、进程号），后继者直接读结果。

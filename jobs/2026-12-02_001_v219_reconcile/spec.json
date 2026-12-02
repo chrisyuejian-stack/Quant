@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-02_001_v219_reconcile",
+  "author": "Antigravity",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.19.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "notes": "V2.19 全样本基线本地对账（Mac mini 首次全量运行）"
+}

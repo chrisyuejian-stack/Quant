@@ -52,3 +52,4 @@
 - 2026-11-30 [Claude] 收到首批导出数据（is_st / shibor / margin / conbond / check_pre_adjusted）入库 `data/jq/`；用其复算 Layer1 三个宏观信号，与回测日志 176/176 一致（`tools/validate_macro_signals.py`）。行情、估值、成分股等大文件仍待上传。
 - 2026-12-01 [Claude] 按 User 要求重写协作规则：AI 权限对等且最大、可随时接管；新增 `STATE.md`（交接入口）、`track1_live/strategy/LIVE.md`、`docs/experiment_protocol.md`、`docs/prompts/takeover.md`；工作台与多 AI 接入设计写入 `docs/local_backtest/README.md`
 - 2026-12-01 [GPT] 完成V2.19独立复核：运行回测/模拟盘脚本与宏观验证，原确认函数重放全部一致，记录五项判断、执行/恢复风险和样本外方案；未改运行策略（依据：`analysis/gpt_review_2026-12-01.md`、`analysis/gpt_replay_2026-12-01.txt`）。
+- 2026-12-02 [Antigravity] 接手主导并合并 Codex 复核；搭建本地回测引擎（`engine/`）、Mac mini 无 AI 自主执行器（`runner/`）与 GitHub 任务队列（`jobs/`）；发现已导出 `fq=None` 数据 `factor` 全为 `1.0` 且 V2.19 ETF 成交价使用 `10:30` 分钟价（依据：`px_index_etf.csv` 与 `check_pre_adjusted.csv`、`v2.19_transaction.csv` 实测），补写 `export_factor_supplement.py`。

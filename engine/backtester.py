@@ -1,0 +1,393 @@
+# -*- coding: utf-8 -*-
+"""
+本地回测引擎主入口：加载聚宽策略 .py 原样运行，输出标准化回测结果与 summary.json。
+用法:
+  python3 -m engine.backtester \
+    --strategy track1_live/strategy/adaptive_satellite_v2.19.py \
+    --start 2023-01-03 --end 2026-08-14 --cash 100000 \
+    --out runs/local_v219
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+import time
+import types
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+
+from .data_store import DataStore, _to_date, _to_str
+from .jq_compat import (
+    FixedSlippage,
+    JQRuntime,
+    OrderCost,
+    PriceRelatedSlippage,
+    or_,
+    query,
+)
+
+
+def _build_jqdata_module(rt: JQRuntime) -> types.ModuleType:
+    mod = types.ModuleType('jqdata')
+    mod.g = rt.g
+    mod.log = rt.log
+    mod.OrderCost = OrderCost
+    mod.PriceRelatedSlippage = PriceRelatedSlippage
+    mod.FixedSlippage = FixedSlippage
+    mod.query = query
+    mod.or_ = or_
+    mod.valuation = rt.valuation
+    mod.indicator = rt.indicator
+    mod.macro = rt.macro
+    mod.finance = rt.finance
+    mod.bond = rt.bond
+
+    mod.set_benchmark = rt.set_benchmark
+    mod.set_option = rt.set_option
+    mod.set_slippage = rt.set_slippage
+    mod.set_order_cost = rt.set_order_cost
+    mod.unschedule_all = rt.unschedule_all
+    mod.run_daily = rt.run_daily
+    mod.record = rt.record
+
+    mod.get_trade_days = rt.get_trade_days
+    mod.get_all_securities = rt.get_all_securities
+    mod.get_security_info = rt.get_security_info
+    mod.get_index_stocks = rt.get_index_stocks
+    mod.get_current_data = rt.get_current_data
+    mod.get_price = rt.get_price
+    mod.get_fundamentals = rt.get_fundamentals
+    mod.get_valuation = rt.get_valuation
+    mod.run_query = rt.run_query
+
+    mod.order = rt.order
+    mod.order_target = rt.order_target
+    mod.order_value = rt.order_value
+    mod.order_target_value = rt.order_target_value
+    return mod
+
+
+def _load_strategy_module(strategy_path: str, jq_mod: types.ModuleType):
+    with open(strategy_path, 'r', encoding='utf-8') as f:
+        src = f.read()
+
+    prev_jq = sys.modules.get('jqdata')
+    sys.modules['jqdata'] = jq_mod
+    try:
+        mod = types.ModuleType('jq_strategy')
+        mod.__file__ = os.path.abspath(strategy_path)
+        for k, v in jq_mod.__dict__.items():
+            if not k.startswith('__'):
+                mod.__dict__[k] = v
+        code = compile(src, strategy_path, 'exec')
+        exec(code, mod.__dict__)
+        return mod
+    finally:
+        if prev_jq is not None:
+            sys.modules['jqdata'] = prev_jq
+        else:
+            sys.modules.pop('jqdata', None)
+
+
+def _compute_metrics(result_df: pd.DataFrame, tx_df: pd.DataFrame, starting_cash: float, rt: JQRuntime) -> dict:
+    if result_df.empty:
+        return {}
+
+    eq = 1.0 + result_df['策略收益'] / 100.0
+    bm = 1.0 + result_df['基准收益'] / 100.0
+    dd = eq / eq.cummax() - 1.0
+    dr = eq.pct_change().dropna()
+    yrs = max(len(eq) / 244.0, 1e-6)
+
+    total_ret = float((eq.iloc[-1] - 1.0) * 100.0)
+    bm_ret = float((bm.iloc[-1] - 1.0) * 100.0)
+    excess_ret = float(((eq.iloc[-1] / bm.iloc[-1]) - 1.0) * 100.0) if bm.iloc[-1] > 0 else 0.0
+    ann_ret = float(((eq.iloc[-1] ** (1.0 / yrs)) - 1.0) * 100.0) if eq.iloc[-1] > 0 else -100.0
+    max_dd = float(dd.min() * 100.0)
+    max_dd_date = str(dd.idxmin().date()) if hasattr(dd.idxmin(), 'date') else str(dd.idxmin())[:10]
+
+    std = float(dr.std()) if len(dr) > 1 else 0.0
+    sharpe_rf0 = float(dr.mean() / std * np.sqrt(244)) if std > 0 else 0.0
+    rf_daily = 0.04 / 244.0
+    sharpe_rf04 = float((dr.mean() - rf_daily) / std * np.sqrt(244)) if std > 0 else 0.0
+
+    annual = {}
+    for y, grp in eq.groupby(eq.index.year):
+        prev_e = float(eq[eq.index < grp.index[0]].iloc[-1]) if (eq.index < grp.index[0]).any() else 1.0
+        prev_b = float(bm[bm.index < grp.index[0]].iloc[-1]) if (bm.index < grp.index[0]).any() else 1.0
+        s_ret = float((grp.iloc[-1] / prev_e - 1.0) * 100.0)
+        b_ret = float((bm[grp.index].iloc[-1] / prev_b - 1.0) * 100.0)
+        y_dd = float((grp / grp.cummax() - 1.0).min() * 100.0)
+        annual[str(y)] = {
+            'strategy_pct': round(s_ret, 2),
+            'benchmark_pct': round(b_ret, 2),
+            'excess_pct': round(s_ret - b_ret, 2),
+            'max_dd_pct': round(y_dd, 2),
+        }
+
+    segments = {}
+    for label, a, b in [('bear_2023_2024', '2023-01-03', '2024-09-12'), ('bull_2024_2026', '2024-09-13', '2026-08-14')]:
+        sub_e = eq[a:b]
+        sub_b = bm[a:b]
+        if len(sub_e) >= 2:
+            segments[label] = {
+                'start': str(sub_e.index[0].date()),
+                'end': str(sub_e.index[-1].date()),
+                'strategy_pct': round(float((sub_e.iloc[-1] / sub_e.iloc[0] - 1.0) * 100.0), 2),
+                'benchmark_pct': round(float((sub_b.iloc[-1] / sub_b.iloc[0] - 1.0) * 100.0), 2),
+                'max_dd_pct': round(float(((sub_e / sub_e.cummax()) - 1.0).min() * 100.0), 2),
+            }
+
+    trade_stats = {
+        'count': int(len(tx_df)),
+        'total_fee': round(float(tx_df['手续费'].sum()), 2) if not tx_df.empty else 0.0,
+        'realized_pnl': round(float(tx_df['平仓盈亏'].sum()), 2) if not tx_df.empty else 0.0,
+        'buy_count': int((tx_df['交易类型'] == '买').sum()) if not tx_df.empty else 0,
+        'sell_count': int((tx_df['交易类型'] == '卖').sum()) if not tx_df.empty else 0,
+        'error_count': int(rt.log.error_count),
+        'warn_count': int(rt.log.warn_count),
+    }
+
+    return {
+        'total_return_pct': round(total_ret, 2),
+        'benchmark_return_pct': round(bm_ret, 2),
+        'excess_return_pct': round(excess_ret, 2),
+        'annualized_return_pct': round(ann_ret, 2),
+        'max_drawdown_pct': round(max_dd, 2),
+        'max_drawdown_date': max_dd_date,
+        'sharpe_rf0': round(sharpe_rf0, 3),
+        'sharpe_rf04': round(sharpe_rf04, 3),
+        'final_value': round(float(starting_cash * eq.iloc[-1]), 2),
+        'trading_days': int(len(eq)),
+        'annual': annual,
+        'segments': segments,
+        'trades': trade_stats,
+    }
+
+
+def run_backtest(
+    strategy_path: str,
+    start_date: str,
+    end_date: str,
+    initial_cash: float = 100000.0,
+    data_dir: Optional[str] = None,
+    out_dir: Optional[str] = None,
+    params_override: Optional[Dict[str, Any]] = None,
+    price_mode: str = 'open',
+    benchmark_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    t0 = time.time()
+    ds = DataStore(data_dir=data_dir)
+    rt = JQRuntime(ds, starting_cash=initial_cash, price_mode=price_mode)
+    jq_mod = _build_jqdata_module(rt)
+
+    strat = _load_strategy_module(strategy_path, jq_mod)
+
+    # 设置初始日期以便 initialize 中如有需要可读取
+    all_days = ds.get_trade_days(start_date=start_date, end_date=end_date)
+    if len(all_days) == 0:
+        raise ValueError(f'No trading days in [{start_date}, {end_date}]')
+
+    first_idx = ds.day_to_idx[all_days[0]]
+    prev_day = ds.trade_days[first_idx - 1] if first_idx > 0 else all_days[0]
+    rt.context.previous_date = prev_day
+    rt.context.current_dt = dt.datetime.combine(all_days[0], dt.time(9, 0, 0))
+    rt.log.current_dt = rt.context.current_dt
+
+    if hasattr(strat, 'initialize'):
+        strat.initialize(rt.context)
+
+    if benchmark_override:
+        rt.set_benchmark(benchmark_override)
+
+    if params_override:
+        for k, v in params_override.items():
+            setattr(rt.g, k, v)
+        rt.log.info(f'[engine] params_override applied: {params_override}')
+
+    if hasattr(strat, 'process_initialize'):
+        strat.process_initialize(rt.context)
+
+    # 基准首日基准值：取回测前一日收盘（与聚宽一致，首日基准收益反映首日涨跌）
+    bm_code = rt.benchmark
+    bm_base = ds.get_px_scalar(bm_code, _to_str(prev_day), 'close')
+    if not np.isfinite(bm_base) or bm_base <= 0:
+        bm_base = ds.get_px_scalar(bm_code, _to_str(all_days[0]), 'open')
+
+    result_rows: List[dict] = []
+    position_rows: List[dict] = []
+    prev_total = float(initial_cash)
+    prev_day_iter = prev_day
+
+    for d in all_days:
+        d_str = _to_str(d)
+        prev_str = _to_str(prev_day_iter)
+        rt.context.previous_date = prev_day_iter
+        rt._current_data_cache = None
+        rt.day_buy_amount = 0.0
+        rt.day_sell_amount = 0.0
+
+        # T+1 解锁：昨日买入今日可用；若有复权因子变化同步调整份额
+        for code, pos in list(rt.context.portfolio.positions.items()):
+            pos.closeable_amount = pos.total_amount
+            pos.today_amount = 0
+            f_prev = ds.get_px_scalar(code, prev_str, 'factor')
+            f_cur = ds.get_px_scalar(code, d_str, 'factor')
+            if np.isfinite(f_prev) and np.isfinite(f_cur) and f_prev > 0 and abs(f_cur / f_prev - 1.0) > 1e-6:
+                ratio = f_cur / f_prev
+                pos.total_amount = int(round(pos.total_amount * ratio))
+                pos.closeable_amount = pos.total_amount
+                pos.avg_cost = pos.avg_cost / ratio
+
+        # 更新开盘参考价以便盘中计算 total_value
+        cd_proxy = CurrentDataProxy_helper(rt, d_str)
+        for code, pos in rt.context.portfolio.positions.items():
+            px = cd_proxy(code)
+            if np.isfinite(px) and px > 0:
+                pos.price = px
+
+        # 执行定时任务
+        for func, t_str in rt.scheduled_daily:
+            hh, mm = _parse_time_str(t_str)
+            rt.context.current_dt = dt.datetime.combine(d, dt.time(hh, mm, 0))
+            rt.log.current_dt = rt.context.current_dt
+            func(rt.context)
+
+        # 收盘估值（15:00/16:00）
+        rt.context.current_dt = dt.datetime.combine(d, dt.time(15, 0, 0))
+        rt.log.current_dt = rt.context.current_dt
+
+        for code, pos in rt.context.portfolio.positions.items():
+            cl = ds.get_px_scalar(code, d_str, 'close')
+            if np.isfinite(cl) and cl > 0:
+                pos.price = cl
+
+        tot_val = rt.context.portfolio.total_value
+        day_pnl = tot_val - prev_total
+        strat_ret_pct = (tot_val / initial_cash - 1.0) * 100.0
+
+        bm_close = ds.get_px_scalar(bm_code, d_str, 'close')
+        if np.isfinite(bm_close) and np.isfinite(bm_base) and bm_base > 0:
+            bm_ret_pct = (bm_close / bm_base - 1.0) * 100.0
+            excess_pct = ((tot_val / initial_cash) / (bm_close / bm_base) - 1.0) * 100.0
+        else:
+            bm_ret_pct = 0.0
+            excess_pct = strat_ret_pct
+
+        result_rows.append({
+            '时间': f'{d_str} 16:00:00',
+            '基准收益': round(bm_ret_pct, 4),
+            '策略收益': round(strat_ret_pct, 4),
+            '当日盈利': round(max(0.0, day_pnl), 2),
+            '当日亏损': round(min(0.0, day_pnl), 2),
+            '当日买入': round(rt.day_buy_amount, 2),
+            '当日卖出': round(-rt.day_sell_amount, 2) if rt.day_sell_amount > 0 else 0.0,
+            '超额收益(%)': round(excess_pct, 4),
+        })
+
+        for code, pos in rt.context.portfolio.positions.items():
+            info = ds.sec_info.get(code, {})
+            disp = info.get('display_name', code)
+            atype = '基金' if rt._asset_type(code) in ('fund', 'bond') else '股票'
+            mv = pos.value
+            float_pnl = (pos.price - pos.avg_cost) * pos.total_amount
+            position_rows.append({
+                '日期': d_str,
+                '品种': atype,
+                '标的': f'{disp}({code})',
+                '多空': '多',
+                '数量': f'{pos.total_amount}股',
+                '可用数量': f'{pos.closeable_amount}股',
+                '收盘价/结算价': round(pos.price, 3),
+                '市值/价值': round(mv, 2),
+                '盈亏/逐笔浮盈': round(float_pnl, 2),
+                '开仓均价': round(pos.avg_cost, 3),
+                '总资产': round(tot_val, 2),
+                '仓位占比': f'{(mv / tot_val * 100.0) if tot_val > 0 else 0.0:.2f}%',
+            })
+
+        prev_total = tot_val
+        prev_day_iter = d
+
+    result_df = pd.DataFrame(result_rows)
+    result_df['时间_dt'] = pd.to_datetime(result_df['时间'])
+    metrics_df = result_df.set_index('时间_dt')
+    tx_df = pd.DataFrame(rt.transactions)
+    pos_df = pd.DataFrame(position_rows)
+
+    summary = _compute_metrics(metrics_df, tx_df, initial_cash, rt)
+    summary.update({
+        'strategy': strategy_path,
+        'start_date': _to_str(all_days[0]),
+        'end_date': _to_str(all_days[-1]),
+        'initial_cash': initial_cash,
+        'benchmark': bm_code,
+        'price_mode': price_mode,
+        'params_override': params_override or {},
+        'elapsed_seconds': round(time.time() - t0, 2),
+        'data_dir': ds.data_dir,
+    })
+
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+        result_df.drop(columns=['时间_dt']).to_csv(os.path.join(out_dir, 'result.csv'), index=False)
+        tx_df.to_csv(os.path.join(out_dir, 'transaction.csv'), index=False)
+        pos_df.to_csv(os.path.join(out_dir, 'position.csv'), index=False)
+        with open(os.path.join(out_dir, 'log.txt'), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(rt.log.lines) + '\n')
+        with open(os.path.join(out_dir, 'summary.json'), 'w', encoding='utf-8') as f:
+            json.dump(summary, f, ensure_ascii=False, indent=2)
+
+    return summary
+
+
+def CurrentDataProxy_helper(rt: JQRuntime, d_str: str):
+    cd = rt.get_current_data()
+
+    def _px(code: str) -> float:
+        u = cd[code]
+        return u.last_price
+
+    return _px
+
+
+def _parse_time_str(t_str: str):
+    parts = str(t_str).strip().split(':')
+    if len(parts) >= 2:
+        return int(parts[0]), int(parts[1])
+    if t_str == 'open':
+        return 9, 30
+    return 10, 30
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Run JoinQuant strategy locally')
+    ap.add_argument('--strategy', required=True)
+    ap.add_argument('--start', required=True)
+    ap.add_argument('--end', required=True)
+    ap.add_argument('--cash', type=float, default=100000.0)
+    ap.add_argument('--data-dir', default=None)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--price-mode', default='open', choices=['open', 'mid'])
+    ap.add_argument('--params', default='{}', help='JSON dict of g.* overrides')
+    args = ap.parse_args()
+
+    params_override = json.loads(args.params)
+    summary = run_backtest(
+        strategy_path=args.strategy,
+        start_date=args.start,
+        end_date=args.end,
+        initial_cash=args.cash,
+        data_dir=args.data_dir,
+        out_dir=args.out,
+        params_override=params_override,
+        price_mode=args.price_mode,
+    )
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+if __name__ == '__main__':
+    main()

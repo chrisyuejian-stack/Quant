@@ -1,42 +1,47 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-01 [Claude]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-02 [Antigravity]
 
 ## 当前主导
-- **Claude**（自 2026-12-01）。上一任：无。
+- **Antigravity (Gemini)**（自 2026-12-02，接替额度耗尽的 Claude）。上一任：Claude。
 
 ## 一句话目标
-搭一个本地回测环境（Mac mini），让策略 `.py` 原样运行，对账通过后，用它做 A/B 实验优化 Adaptive Satellite V2.19；所有 AI 都能接手主导。
+在 Mac mini 上运行不依赖任何 AI 的本地回测引擎 + `launchd` 自动执行器，通过 GitHub（`jobs/` → `runner-results`）收发任务与结果，完成 V2.19 对账后做 A/B 实验优化策略。
 
 ## 进行中
-1. **搭本地回测环境**（方案见 `docs/local_backtest/README.md`）
-   - 状态：**等 User 在 Mac mini 上完成三步**：(1) 把 csv 整理到 `~/jqsim/data`（共 23 个文件）；(2) 在 Claude 桌面版开启 Remote Control 并分享 `~/jqsim`；(3) 回复“好了”。
-   - 已完成：导出脚本、数据校验（Layer1 三个宏观信号复算 176/176 一致）、策略源码入库、数据层性能实测。
-   - 补充（2026-12-01）：Mac 上 Claude 应用常被关闭 → 回测执行器（launchd 常驻，经仓库接任务）提升为必做；见 `docs/local_backtest/README.md` 模式 B。
-   - 下一步（连上 Mac 后）：检查 python/git 环境 → 克隆仓库 → csv 转内存格式并校验 → 写引擎 → 用 `track1_live/backtests/v2.19_*` 对账（519 笔成交、每日净值）。
-2. **GPT/Codex 独立复核**（提示词见 `docs/prompts/codex_onboarding.md`）：User 尚未确认已启动。
+1. **本地回测引擎 + Mac mini 自动执行器**（代码已就绪，分支 `antigravity/local-backtest`）
+   - 已完成：
+     - 合并 `claude/focused-carson-m5yut5` 与 `codex/review-v2.19`；
+     - 实现本地回测引擎 `engine/`（`data_store.py` 面板 mmap 缓存 + `jq_compat.py` 全部 18 个聚宽 API + `backtester.py` + `reconcile.py`），在云端容器 6 个月冒烟测试耗时 8.7 秒跑通；
+     - 实现 GitHub 任务队列 `jobs/` 与 Mac mini 执行器 `runner/mac_runner.py`、`runner/prepare_data.py`、`runner/setup_mac.sh`、`tools/check.sh`；
+     - 入队首个全样本对账任务 `jobs/2026-12-02_001_v219_reconcile/spec.json`；
+     - 发现关键数据缺口：已导出的 `fq=None` 行情中 `factor` 列全为 `1.0`（无法还原 `515080.XSHG` 等历史分红/前复权），已补写轻量导出脚本 `tools/jq_export/export_factor_supplement.py`。
+   - **等待 User 在 Mac mini 上执行一键安装**：合并分支进 `main` 后，在 Mac mini 终端运行 `bash runner/setup_mac.sh`（自动安装 Python/venv、整理 `~/Documents/jq_upload` 到 `~/jqsim/data`、启动 `launchd` 服务并跑首轮全样本对账）。
+2. **GPT/Codex 独立复核**：已完成并合并（`track1_live/analysis/gpt_review_2026-12-01.md`），新增 2 个高危执行/风控漏洞复现（熔断卖出失败丢失跟踪、反弹豁免屏蔽三日熔断）。
 
 ## 进行中的运行（runs）
-（暂无）
+- `2026-12-02_001_v219_reconcile`（已提交 `jobs/2026-12-02_001_v219_reconcile/spec.json`，待 Mac mini 执行器拾取并推送结果到 `runner-results`）。
 
 ## 接下来的队列（按优先级）
-1. 对账通过后：做“确认延迟卡档”修复的 A/B 回测（`track1_live/analysis/2026-11-30_strategy_assessment.md` 4.1）
-2. 先卖后买 + 缓存改 `g.__` 前缀（执行层修复，不改策略逻辑）
-3. 成长腿动量分接近 0 时不单押
-4. 缓冲池部分换成短债/货币ETF
-5. 同期（2026-08-28~11-30）回测与模拟盘逐笔对比
+1. 在 Mac mini 跑通 `2026-12-02_001_v219_reconcile`，查看 `origin/runner-results` 的逐笔对账报告；必要时让 User 跑 `export_factor_supplement.py` 补全复权因子（以及评估是否补 `10:30` 分钟价）。
+2. 对账通过后，按单变量 A/B 队列依次提交 `jobs/` 实验：
+   - 修复确认延迟卡档（`apply_confirmation_delay_online`）
+   - 修复 Codex 发现的两个高危漏洞（熔断卖出失败保留跟踪 + 三日熔断不被反弹豁免屏蔽）
+   - 先卖后买 + 缓存改 `g.__` 前缀
+   - 成长腿低分单押控制 / 缓冲池部分换短债/货币 ETF
+3. 同期（2026-08-28~11-30）回测与模拟盘逐笔对比。
 
 ## 等待 User
-- Mac mini 三步（见上）+ 关闭自动睡眠 + 告知 `claude --version` 的结果；确认合并到 `main`；确认 Codex 用的是本地形态（命令行/IDE 扩展）还是 chatgpt.com/codex 云端任务（已知：另一家是 Antigravity，本地 IDE）。
+- 将 `antigravity/local-backtest`（及 PR #1）合并到 `main`，并在 Mac mini 运行 `bash runner/setup_mac.sh`。
+- 下次登录聚宽研究环境时运行 `tools/jq_export/export_factor_supplement.py` 补导复权因子。
 
 ## 最近决策
+- 2026-12-02 [User] 优先在 Mac mini 搭建完全不依赖任何 AI 的本地回测模型与自动推送机制，几个 AI 统一通过 GitHub 分配和获取任务。
 - 2026-12-01 [User] 所有 AI 对策略拥有最大权限，任何一方可随时主导（防止某方额度用完）。
 - 2026-12-01 [User] Mac mini 不关机，但 Claude 应用经常被关；因此回测要由常驻执行器承担，不依赖 AI 应用在线。
 - 2026-12-01 [User] 使用的 AI 工具：Claude、Codex、Antigravity。
-- 2026-12-01 [User] 个人资金、个人电脑，没有保密要求；流程要简单。
-- 2026-11-30 [Claude] 回测环境放在 User 的 Mac 上，聚宽原始数据不进 git。
 
 ## 环境事实
-- 仓库 `chrisyuejian-stack/Quant`（公开）。当前工作分支 `claude/focused-carson-m5yut5`；`main` 上只有初始提交 + 两个误传的数据分卷。
-- 云端容器是临时的；Mac mini 工作台目录约定为 `~/jqsim`（`data/` 放原始 csv，`Quant/` 为仓库克隆）。
+- 仓库 `chrisyuejian-stack/Quant`（公开）。本轮已将 `claude/focused-carson-m5yut5` 与 `codex/review-v2.19` 合并至 `antigravity/local-backtest`，待合并进 `main`。
+- Mac mini 原始数据位于 `~/Documents/jq_upload`，执行器整理至 `~/jqsim/data`；结果推送分支为 `runner-results`。

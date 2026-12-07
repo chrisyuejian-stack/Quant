@@ -36,9 +36,10 @@
 
 ## 3. 主导与接管（随时跨账号 / 跨模型切换）
 - **“主导”没有固定人选**：User 此刻在和谁对话，谁就是主导。
-- **接管三步**：`git fetch origin '+refs/heads/*:refs/remotes/origin/*'` + `git pull` → 读 `STATE.md` → 把“当前主导”改成自己（如 `Gemini-Mac` / `Gemini-Laptop` / `Grok` / `GPT` / `Claude`）并提交，然后继续。
+- **开工暗号（重要）**：每当 User 进来说 **“我是陈”**（无论在 `Gemini-Mac`、`Gemini-Laptop`、`Grok` 还是 `GPT`），立刻执行 `git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读 `STATE.md` → **无需再寒暄或反问确认，直接沿 `STATE.md` 里的下一步继续开工推进并小步提交推送**。
+- **接管三步**：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读 `STATE.md` → 把“当前主导”改成自己（如 `Gemini-Mac` / `Gemini-Laptop` / `Grok` / `GPT` / `Claude`）并提交，然后继续。
 - **双 Gemini 切换铁律**：`Gemini-Mac` 与 `Gemini-Laptop` 之间没有任何共享会话记忆，**不在仓库里，就等于不存在**。每完成一个小步骤或准备换机前，必须立刻提交推送，并在 `STATE.md` 写明“当前停在哪一行/分支、下一步直接做什么”。
-- **小步提交、立即推送。** 每完成一个有意义的步骤（约 15~30 分钟的工作量）就提交并推送，不要攒着未提交的改动。额度不明时，宁可多推一次。
+- **小步提交、立即推送、自动合并部署**：同仓库 PR 只要通过 `.github/workflows/ci-automerge.yml` 检查，GitHub Actions 会自动 squash 合并进 `main`；`web/` 或 `worker/` 合入 `main` 后，`.github/workflows/deploy-cloudflare.yml` 会自动构建并部署到 `https://quant.chrisyuejian.app`。
 - **随时更新 `STATE.md`**，会话结束前必须更新。它是交接的唯一入口。
 - **长时间任务**（回测）要把输出写到 `runs/<run_id>/`，并登记在 `STATE.md` 的“进行中”。接手的人可以直接读结果，不需要重跑。
 - STATE.md 与仓库实际不符时（例如写着进行中但没有对应提交），以仓库实际为准，并在 STATE.md 里更正。

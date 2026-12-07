@@ -1,0 +1,223 @@
+// Shared TypeScript contract for Quant Web GUI (web/) and Cloudflare Worker (worker/)
+// Authoritative spec: docs/web_gui/PROTOCOL.md
+
+export type JobStatus = 'queued' | 'running' | 'uploading' | 'done' | 'failed' | 'cancelled';
+export type JobSource = 'gui' | 'github';
+
+export interface JobSpec {
+  job_id: string;
+  author: string;
+  strategy: string;
+  start_date: string;
+  end_date: string;
+  initial_cash: number;
+  benchmark?: string;
+  price_mode?: 'open' | 'mid';
+  params_override?: Record<string, unknown>;
+  reconcile_against?: string | null;
+  notes?: string;
+}
+
+export interface JobRecord extends JobSpec {
+  source: JobSource;
+  status: JobStatus;
+  cancel_requested: boolean;
+  github_path?: string | null;
+  github_commit_sha?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnnualMetric {
+  strategy_pct: number;
+  benchmark_pct: number;
+  excess_pct: number;
+  max_dd_pct: number;
+}
+
+export interface SegmentMetric {
+  start: string;
+  end: string;
+  strategy_pct: number;
+  benchmark_pct: number;
+  max_dd_pct: number;
+}
+
+export interface TradeStats {
+  count: number;
+  total_fee: number;
+  realized_pnl: number;
+  buy_count: number;
+  sell_count: number;
+  error_count: number;
+  warn_count: number;
+}
+
+export interface ReconcileReport {
+  run_dir?: string;
+  ref_prefix?: string;
+  signals?: Record<string, unknown>;
+  transactions?: {
+    ref_tx_count: number;
+    local_tx_count: number;
+    unique_ref_orders: number;
+    unique_local_orders: number;
+    matched_orders: number;
+    recall_pct: number;
+    precision_pct: number;
+    mean_price_diff_pct: number | null;
+    median_price_diff_pct: number | null;
+  };
+  curve?: {
+    common_days: number;
+    local_total_return_pct: number | null;
+    ref_total_return_pct: number | null;
+    return_diff_pp: number | null;
+    daily_return_corr: number | null;
+    annualized_tracking_error_pct: number | null;
+  };
+}
+
+export interface RunSummary {
+  job_id: string;
+  status: JobStatus;
+  host?: string | null;
+  pid?: number | null;
+  code_sha?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  elapsed_seconds?: number | null;
+  total_return_pct?: number | null;
+  benchmark_return_pct?: number | null;
+  excess_return_pct?: number | null;
+  annualized_return_pct?: number | null;
+  max_drawdown_pct?: number | null;
+  max_drawdown_date?: string | null;
+  sharpe_rf0?: number | null;
+  sharpe_rf04?: number | null;
+  final_value?: number | null;
+  trading_days?: number | null;
+  annual?: Record<string, AnnualMetric>;
+  segments?: Record<string, SegmentMetric>;
+  trades?: TradeStats;
+  reconcile?: ReconcileReport | null;
+  artifact_files?: string[];
+  error?: string | null;
+  updated_at?: string;
+}
+
+export interface JobLiveSnapshot {
+  job_id: string;
+  seq: number;
+  current_date: string | null;
+  days_done: number;
+  total_days: number;
+  progress_pct: number;
+  strategy_ret_pct: number;
+  benchmark_ret_pct: number;
+  max_dd_pct: number;
+  trade_count: number;
+  error_count: number;
+  live_curve: [string, number, number, number][]; // [date, strat_ret, bench_ret, dd]
+  log_tail: string;
+  updated_at: string;
+}
+
+export interface RunnerStatus {
+  runner_id: string;
+  hostname?: string | null;
+  status: 'idle' | 'running' | 'offline';
+  online: boolean;
+  current_job_id?: string | null;
+  code_sha?: string | null;
+  data_summary?: Record<string, unknown>;
+  last_seen_at: string | null;
+}
+
+export interface CurveArtifact {
+  job_id: string;
+  dates: string[];
+  strategy_ret: number[];
+  benchmark_ret: number[];
+  excess_ret: number[];
+  drawdown: number[];
+  total_value: number[];
+  daily_buy: number[];
+  daily_sell: number[];
+  ref_strategy_ret?: (number | null)[];
+  monthly_returns: { year: number; month: number; ret_pct: number }[];
+}
+
+export interface PositionsArtifact {
+  job_id: string;
+  dates: string[];
+  categories: string[];
+  weights: Record<string, number[]>;
+  latest_snapshot: {
+    date: string;
+    code: string;
+    name: string;
+    category: string;
+    shares: number;
+    close: number;
+    market_value: number;
+    avg_cost: number;
+    float_pnl: number;
+    weight_pct: number;
+  }[];
+}
+
+export interface SignalsArtifact {
+  job_id: string;
+  rebalance_dates: string[];
+  series: {
+    total_pos: { raw: (number | null)[]; confirmed: (number | null)[] };
+    smallcap: { raw: (number | null)[]; confirmed: (number | null)[] };
+    active: { raw: (number | null)[]; confirmed: (number | null)[] };
+  };
+  stuck_spells: {
+    series: string;
+    start_date: string;
+    end_date: string;
+    periods: number;
+    confirmed_val: number;
+  }[];
+  breaker_events: {
+    date: string;
+    code: string;
+    reason: string;
+  }[];
+}
+
+export interface TransactionsArtifact {
+  job_id: string;
+  summary: {
+    total_count: number;
+    buy_count: number;
+    sell_count: number;
+    total_fee: number;
+    total_realized_pnl: number;
+  };
+  by_symbol: {
+    code: string;
+    name: string;
+    asset_type: string;
+    sell_count: number;
+    realized_pnl: number;
+    win_rate: number;
+    total_fee: number;
+  }[];
+  items: {
+    date: string;
+    time: string;
+    asset_type: string;
+    code: string;
+    name: string;
+    side: string;
+    shares: number;
+    price: number;
+    amount: number;
+    realized_pnl: number;
+    fee: number;
+  }[];
+}

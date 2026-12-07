@@ -1,5 +1,38 @@
+import { useEffect, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import type { ReferenceIndexMeta } from '../types';
+
+export function useIsMobile(breakpoint = 768): boolean {
+  const [mobile, setMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= breakpoint : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
+    const onChange = (e: MediaQueryListEvent) => setMobile(e.matches);
+    setMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [breakpoint]);
+
+  return mobile;
+}
+
+export function compactJobId(jobId: string): { datePart: string; slugPart: string; shortLabel: string } {
+  const m = jobId.match(/^(\d{4}-\d{2}-\d{2})_(.+)$/);
+  if (!m) {
+    return { datePart: '', slugPart: jobId, shortLabel: jobId };
+  }
+  const datePart = m[1];
+  const rest = m[2];
+  // Condense 16-char hex UUID slugs like ff56535996d74a81_gui -> #ff5653_gui
+  const hexMatch = rest.match(/^([0-9a-f]{12,})_(.+)$/i);
+  if (hexMatch) {
+    const slugPart = `#${hexMatch[1].slice(0, 6)}_${hexMatch[2]}`;
+    return { datePart, slugPart, shortLabel: `${datePart.slice(5)} ${slugPart}` };
+  }
+  return { datePart, slugPart: rest, shortLabel: `${datePart.slice(5)} ${rest}` };
+}
 
 export const CHART_COLORS = {
   strategy: '#38bdf8',   // Electric Cyan
@@ -83,7 +116,35 @@ export const DARK_LEGEND_BASE = {
   pageIconInactiveColor: '#38485f',
 };
 
-export function darkDataZoom(xAxisIndex: number | number[] = 0) {
+export function darkDataZoom(xAxisIndex: number | number[] = 0, isMobile = false) {
+  if (isMobile) {
+    // On mobile touch screens, disable inside single-finger pan/wheel hijack so page vertical scrolling is silky smooth,
+    // and provide an enlarged 24px bottom touch slider for date-window scrubbing.
+    return [
+      {
+        type: 'slider' as const,
+        xAxisIndex,
+        bottom: 2,
+        height: 24,
+        borderColor: '#1d2b40',
+        backgroundColor: '#070c14',
+        fillerColor: 'rgba(56, 189, 248, 0.16)',
+        handleSize: '110%',
+        handleStyle: { color: '#38bdf8', borderColor: '#0ea5e9' },
+        moveHandleSize: 5,
+        moveHandleStyle: { color: '#1e3a5f' },
+        dataBackground: {
+          lineStyle: { color: '#2b3f5c', width: 1 },
+          areaStyle: { color: 'rgba(56, 189, 248, 0.06)' },
+        },
+        selectedDataBackground: {
+          lineStyle: { color: '#38bdf8', width: 1 },
+          areaStyle: { color: 'rgba(56, 189, 248, 0.18)' },
+        },
+        textStyle: { color: '#7388a6', fontFamily: MONO_STACK, fontSize: 10 },
+      },
+    ];
+  }
   return [
     { type: 'inside' as const, xAxisIndex },
     {
@@ -112,17 +173,19 @@ export function darkDataZoom(xAxisIndex: number | number[] = 0) {
 export function darkTooltip(
   patternBySeries?: Record<string, LinePattern>,
   unitSuffix = '%',
+  isMobile = false,
 ): NonNullable<EChartsOption['tooltip']> {
   return {
     trigger: 'axis',
+    confine: true,
     backgroundColor: 'rgba(7, 11, 19, 0.96)',
     borderColor: '#293c58',
     borderWidth: 1,
-    padding: [10, 12],
+    padding: isMobile ? [8, 10] : [10, 12],
     textStyle: {
       color: '#e6eef8',
       fontFamily: MONO_STACK,
-      fontSize: 12,
+      fontSize: isMobile ? 11 : 12,
     },
     axisPointer: {
       type: 'cross',
@@ -134,7 +197,7 @@ export function darkTooltip(
         borderWidth: 1,
         color: '#e6eef8',
         fontFamily: MONO_STACK,
-        fontSize: 11,
+        fontSize: 10,
       },
     },
     formatter: (params: unknown) => {
@@ -160,21 +223,21 @@ export function darkTooltip(
           const borderStyle = pat === 'dashed' ? 'dashed' : pat === 'dotted' ? 'dotted' : 'solid';
           const swatch =
             pat === 'area'
-              ? `<span style="display:inline-block;width:14px;height:7px;background:${color}33;border-top:2px solid ${color};vertical-align:middle;margin-right:7px;"></span>`
-              : `<span style="display:inline-block;width:14px;height:0;border-top:2.5px ${borderStyle} ${color};vertical-align:middle;margin-right:7px;"></span>`;
+              ? `<span style="display:inline-block;width:12px;height:6px;background:${color}33;border-top:2px solid ${color};vertical-align:middle;margin-right:6px;"></span>`
+              : `<span style="display:inline-block;width:12px;height:0;border-top:2.5px ${borderStyle} ${color};vertical-align:middle;margin-right:6px;"></span>`;
           const valStr =
             unitSuffix === '%'
               ? `${num >= 0 ? '+' : ''}${num.toFixed(2)}%`
               : `¥${num.toLocaleString()}`;
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:4px;">
-            <span style="display:inline-flex;align-items:center;color:#c8d6e8;">${swatch}${sName}</span>
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px;">
+            <span style="display:inline-flex;align-items:center;color:#c8d6e8;max-width:${isMobile ? 165 : 240}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${swatch}${sName}</span>
             <strong style="color:${color};font-variant-numeric:tabular-nums;">${valStr}</strong>
           </div>`;
         })
         .filter(Boolean)
         .join('');
-      return `<div style="min-width:210px;">
-        <div style="font-size:11px;color:#7388a6;border-bottom:1px solid #1b283c;padding-bottom:4px;margin-bottom:4px;">${header}</div>
+      return `<div style="min-width:${isMobile ? 168 : 210}px;">
+        <div style="font-size:10.5px;color:#7388a6;border-bottom:1px solid #1b283c;padding-bottom:3px;margin-bottom:3px;">${header}</div>
         ${rows}
       </div>`;
     },
@@ -183,8 +246,7 @@ export function darkTooltip(
 
 /**
  * Align an external reference index [date, close][] onto backtest trading dates,
- * normalizing cumulative return (%) relative to the close immediately preceding targetDates[0]
- * (matching JoinQuant benchmark baseline convention) and forward-filling across cross-market holidays.
+ * normalizing cumulative return (%) relative to the close immediately preceding targetDates[0].
  */
 export function alignReferenceToDates(
   points: [string, number][],
@@ -194,7 +256,6 @@ export function alignReferenceToDates(
   const sorted = [...points].sort((a, b) => a[0].localeCompare(b[0]));
   const startDate = targetDates[0];
 
-  // Baseline: latest close strictly before startDate; fallback to first close >= startDate
   let baseClose: number | null = null;
   for (let i = 0; i < sorted.length; i++) {
     if (sorted[i][0] < startDate) {

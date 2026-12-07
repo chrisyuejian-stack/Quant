@@ -9,7 +9,7 @@
 
 ## 交付清单
 1. `worker/package.json`、`worker/tsconfig.json`、`worker/wrangler.toml`：
-   - 绑定 D1（`DB`）、R2（`ARTIFACTS_BUCKET`，bucket 名 `quant-artifacts`）、Static Assets（`directory = "../web/dist"`, `not_found_handling = "single-page-application"`, `run_worker_first = ["/api/*"]`）。
+   - 绑定 D1（`binding = "DB"`，`database_name = "quant"`，`database_id = "00000000-0000-0000-0000-000000000000"` 占位即可；`.github/workflows/deploy-cloudflare.yml` 会在部署时自动创建 `quant` 数据库与 `quant-artifacts` R2 并动态注入真实 UUID）、R2（`ARTIFACTS_BUCKET`，bucket 名 `quant-artifacts`）、Static Assets（`directory = "../web/dist"`, `not_found_handling = "single-page-application"`, `run_worker_first = ["/api/*"]`）。
    - 自定义域名路由：`quant.chrisyuejian.app`（`custom_domain = true`）。
    - Cron Trigger：`*/2 * * * *`（每 2 分钟同步 GitHub `main/jobs/*` 与 `runner-results/runs/*` → D1）。
    - `npm run typecheck`、`npm test` 脚本齐全（CI 会自动执行）。

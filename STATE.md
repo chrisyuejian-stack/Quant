@@ -1,13 +1,13 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Grok]
 
 ## 当前主导
-- **Gemini-Laptop**（2026-12-07 完成 Grok v1 审查全量修复 PR #14~#17、引擎分红派现与熔断提取修复 PR #18、极客深色终端 UI 重构与国内外参考指数叠加 PR #19，并立项 Grok / GPT 双盲引擎审计）。上一任：Grok。
+- **Grok**（2026-12-07 完成双盲引擎审计：报告 `docs/engine_audit/review_grok_engine.md`，未改 `engine/` 与导出实现，未读 GPT 报告）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
-  - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md`；待领双盲引擎审计 `docs/engine_audit/task_engine_audit.md` → `review_grok_engine.md`）
+  - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
   - `GPT (Codex)`（已完成 M1 `worker/`；待领双盲引擎审计 `docs/engine_audit/task_engine_audit.md` → `review_gpt_engine.md`）
   - `Claude`（额度恢复后可随时接回）
 
@@ -15,6 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（极客深色终端、实时进度/图表/国内外参考指数对比/任务队列/手动触发，并与 GitHub 双向同步），完成引擎双盲审计与真实 `factor` 对账验收后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [Grok] **双盲独立引擎审计（文档 PR，不改 `engine/`）**：按 `docs/engine_audit/task_engine_audit.md` 审完数据层、兼容层、日循环除权、对账、4 JSON 产物与 `export_factor_supplement.py` 搬运链路。报告在 `docs/engine_audit/review_grok_engine.md`。十项清单无 P0；P1 为 10:30 价被开盘价代替、`avoid_future_data` 不夹显式日期、除权边界（高股息 / `10送1` 下沿 / NaN 昨收）、平仓盈亏多扣卖出费用、ST 用当前名称、因子文件缺失或同大小覆盖时静默保持 `factor=1`。动态前复权公式、`float32`、`515080` 分红主路径、32 条资金不足整单失败、`511380` T+0、基准与几何超额、持仓 17 列解析已与 `v2.19_*` 核对。`pytest` 9 passed。下一步：与 GPT 报告交叉后一次性改引擎，不在本 PR 里改代码。
 - 2026-12-07 [Gemini-Laptop] **极客深色终端 UI 重构、图表线条/标注 100% 统一与国内外参考指数叠加（PR #19）**：
   - **深色极客量化终端主题（`web/src/styles/index.css`、`TopBar.tsx`、`JobsView.tsx`）**：全站切换为深邃黑曜石/碳灰分层面板 + 1px 结构细边框 + `JetBrains Mono` 等宽遥测指标（含 `MAC-MINI // ONLINE · #<sha>` 节点状态胶囊、深色原生滚动条与控件、深色红绿月度热力图）。
   - **彻底根除图表线条与图例/标注颜色不一致 Bug（`web/src/utils/chartTheme.ts`、`ChartLegendBar.tsx`、`JobDetailView.tsx`、`CompareView.tsx`）**：此前 ECharts `series` 仅设置了 `lineStyle.color` 未同步设置顶层 `color` 与 `itemStyle.color`，导致图例圆点与悬浮提示色块掉回 ECharts 默认调色盘；现全站所有图表统一绑定 `color` + `itemStyle.color` + `lineStyle.color`，并在图表上方新增**显式线型图例条**（实线 `━━` / 虚线 `┅┅` / 点线 `┈┈` / 面积 `▂▄` + 精确配色 + 区间终点收益直显），与悬浮暗色十字准星提示框 100% 一致。
@@ -30,10 +31,7 @@
 - 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。等待明日 User 在 Mac mini 补充导出真实 `factor` 后重跑对账验收。
 
 ## 接下来的队列（按优先级）
-1. **[Grok & GPT 双盲独立引擎审计]**（今天无需 Mac mini 即可并行执行）：
-   - 发给 **Grok (Cursor)**：`我是陈，请拉取最新 main，严格按 docs/engine_audit/task_engine_audit.md 对 engine/ 及导出链路做双盲独立审计，报告写入 docs/engine_audit/review_grok_engine.md 并提 PR 到 main（完成前勿读 GPT 报告、勿直接改 engine 代码）`
-   - 发给 **GPT (Codex)**：`我是陈，请拉取最新 main，严格按 docs/engine_audit/task_engine_audit.md 对 engine/ 及导出链路做双盲独立审计，报告写入 docs/engine_audit/review_gpt_engine.md 并提 PR 到 main（完成前勿读 Grok 报告、勿直接改 engine 代码）`
-   - 两份报告合入后，交叉核验所有有效问题并一次性修复补测（Mac mini `launchd` 每 30 秒会自动从 GitHub `main` 热拉取最新 `engine/` 代码生效）。
+1. **[Grok 报告已交，等 GPT 报告后交叉修复]**：Grok 的双盲报告在 `docs/engine_audit/review_grok_engine.md`（无 P0；P1 见该文件第 2 节）。GPT 仍按任务书写入 `docs/engine_audit/review_gpt_engine.md`。两份都进 `main` 之后，交叉核验再一次性改 `engine/` 并补测试（Mac mini `launchd` 每 30 秒会从 GitHub `main` 热拉取最新 `engine/`）。建议顺序：先做因子文件静默失败（P1-6）和未来函数夹逼（P1-2，夹日期时不要动 `ref_date`），再改除权边界（P1-3）与平仓盈亏口径（P1-4）。10:30 成交价（P1-1）要新的分钟导出，不阻塞前几条。
 2. **[User 明日在 Mac mini 补导真实复权因子 + 对账验收]** 在聚宽研究环境运行 `tools/jq_export/export_factor_supplement.py` 导出真实 `factor`（`px_index_etf_factor.csv.gz` + `px_factor_2022..2026.csv.gz`），放入 Mac mini `~/Documents/jq_upload` 后执行 `bash runner/setup_mac.sh`，随后在 `https://quant.chrisyuejian.app` 一键提交「V2.19 全样本对账」，验证收益收敛至聚宽官方 `85.74%`（顶部对账红条消失）。
 3. **[AI / User 研究主线]** 对账验收通过后，按 `docs/experiment_protocol.md` 与 `track1_live/MEMORY.md` 待办队列，在 `https://quant.chrisyuejian.app` 开展 V2.19 单变量分段 A/B 优化（① 确认延迟卡档修复、② 跨腿先卖后买消除 32 笔废单、③ 熔断跟踪漏洞修复、④ 成长腿弱动量门槛）。
 

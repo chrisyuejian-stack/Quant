@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
 """
 Mac mini 自主回测执行器（不依赖任何 AI 在线）。
-从 GitHub 监听分支拉取 jobs/<job_id>/spec.json，本地跑完回测与对账，
-将 status.json / summary.json / reconcile.json / runs/index.csv 推回结果分支。
+双通道协同：
+1. GitHub 真相源：从 main 拉取 jobs/<job_id>/spec.json，完成后推轻摘要至 runner-results 分支；
+2. Cloudflare 线上控制台（可选，配置 ~/jqsim/secrets.env 自动开启）：
+   - 心跳上报（保持 quant.chrisyuejian.app 绿灯在线并接收 cancel 指令）
+   - 回测中独立后台线程每 2 秒推实时进度/净值点/日志尾（超时丢弃，绝不阻断回测）
+   - 完成后由 engine/artifacts.py 预聚合 4 个前端直出 JSON，连同 CSV/日志上传至 R2。
 
 用法:
-  python3 runner/mac_runner.py --once          # 单次扫描执行（适合 launchd 每60秒触发）
-  python3 runner/mac_runner.py --loop 60       # 常驻轮询模式
+  python3 runner/mac_runner.py --once          # 单次扫描执行（适合 launchd 每30秒触发）
+  python3 runner/mac_runner.py --loop 15       # 常驻轮询模式
 """
 import argparse
 import csv
@@ -20,9 +24,12 @@ import subprocess
 import sys
 import time
 import traceback
+from typing import Dict, List, Optional
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
+
+from runner.cf_client import CFClient, ProgressReporter
 
 
 def run_cmd(cmd, cwd=REPO_ROOT, check=True):
@@ -51,7 +58,6 @@ def ensure_runner_branch(watch_branch: str, results_branch: str):
     if git_has_remote_branch(results_branch):
         run_cmd(['git', 'fetch', 'origin', f'+refs/heads/{results_branch}:refs/remotes/origin/{results_branch}'])
         run_cmd(['git', 'checkout', '-B', results_branch, f'origin/{results_branch}'])
-        # 把监听分支的新提交（包括新的 jobs/*/spec.json）合并进来
         run_cmd(['git', 'merge', '--no-edit', f'origin/{watch_branch}'])
     else:
         run_cmd(['git', 'checkout', '-B', results_branch, f'origin/{watch_branch}'])
@@ -65,13 +71,21 @@ def push_results(results_branch: str, paths_to_add, message: str):
     if not st.stdout.strip():
         return
     run_cmd(['git', 'commit', '-m', message])
-    # 重试拉取合并（防止偶发并发推送）
-    for attempt in range(3):
+    for _ in range(3):
         p = run_cmd(['git', 'push', '-u', 'origin', results_branch], check=False)
         if p.returncode == 0:
             return
         run_cmd(['git', 'pull', '--rebase', 'origin', results_branch], check=False)
     run_cmd(['git', 'push', '-u', 'origin', results_branch])
+
+
+def safe_push_results(results_branch: str, paths_to_add, message: str) -> bool:
+    try:
+        push_results(results_branch, paths_to_add, message)
+        return True
+    except Exception as e:
+        print(f'[GIT WARN] push_results 失败（不影响本机/Cloudflare 上报）: {e}', flush=True)
+        return False
 
 
 def find_pending_jobs():
@@ -88,7 +102,7 @@ def find_pending_jobs():
             try:
                 with open(status_path, 'r', encoding='utf-8') as sf:
                     st = json.load(sf)
-                if st.get('status') == 'failed':
+                if st.get('status') in ('failed', 'cancelled', 'done'):
                     continue
             except Exception:
                 pass
@@ -128,7 +142,30 @@ def append_runs_index(job_id: str, spec: dict, summary: dict, code_sha: str):
         ])
 
 
-def execute_job(job_id: str, spec: dict, data_dir: str, results_branch: str):
+def _get_data_summary(data_dir: str) -> dict:
+    info = {'data_dir': data_dir}
+    if os.path.isdir(data_dir):
+        csvs = [f for f in os.listdir(data_dir) if f.endswith('.csv') or f.endswith('.csv.gz')]
+        info['files_count'] = len(csvs)
+        info['has_cache'] = os.path.isdir(os.path.join(data_dir, '.cache'))
+    return info
+
+
+def _ack_cancel_commands(cf: CFClient, commands: List[dict], job_id: str):
+    for cmd in commands:
+        if cmd.get('type') == 'cancel' and cmd.get('job_id') == job_id and cmd.get('id') is not None:
+            cf.ack_command(int(cmd['id']))
+
+
+def execute_job(
+    job_id: str,
+    spec: dict,
+    data_dir: str,
+    results_branch: str,
+    cf: CFClient,
+    pending_commands: List[dict],
+):
+    from engine.artifacts import build_artifacts
     from engine.backtester import run_backtest
     from engine.reconcile import reconcile
 
@@ -137,15 +174,17 @@ def execute_job(job_id: str, spec: dict, data_dir: str, results_branch: str):
     os.makedirs(run_dir_abs, exist_ok=True)
 
     code_sha = run_cmd(['git', 'rev-parse', '--short', 'HEAD']).stdout.strip()
+    host = socket.gethostname()
+    pid = os.getpid()
     status_rel = os.path.join(run_dir_rel, 'status.json')
     status_abs = os.path.join(REPO_ROOT, status_rel)
 
-    def write_status(state: str, extra: dict = None):
+    def write_status(state: str, extra: Optional[dict] = None):
         payload = {
             'job_id': job_id,
             'status': state,
-            'host': socket.gethostname(),
-            'pid': os.getpid(),
+            'host': host,
+            'pid': pid,
             'code_sha': code_sha,
             'updated_at': now_iso(),
         }
@@ -154,23 +193,83 @@ def execute_job(job_id: str, spec: dict, data_dir: str, results_branch: str):
         with open(status_abs, 'w', encoding='utf-8') as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
+    # 1. 检查排队期是否已被取消
+    pre_cancelled = any(c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands)
+    if cf.enabled and not pre_cancelled:
+        try:
+            claim_resp = cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)
+            if claim_resp.get('cancel_requested'):
+                pre_cancelled = True
+        except Exception as e:
+            print(f'[CF WARN] claim_job 失败，继续本地运行 ({job_id}): {e}', flush=True)
+
+    if pre_cancelled:
+        fin = now_iso()
+        write_status('cancelled', {'finished_at': fin})
+        cf.complete_job(job_id, status='cancelled', finished_at=fin)
+        _ack_cancel_commands(cf, pending_commands, job_id)
+        safe_push_results(results_branch, [status_rel], f'[runner] 跳过已取消任务 {job_id}')
+        print(f'[CANCELLED] {job_id} (排队阶段已取消)', flush=True)
+        return
+
     write_status('running', {'started_at': now_iso()})
-    push_results(results_branch, [status_rel], f'[runner] 开始执行任务 {job_id}')
+    safe_push_results(results_branch, [status_rel], f'[runner] 开始执行任务 {job_id}')
+
+    if cf.enabled:
+        try:
+            cf.heartbeat(status='running', current_job_id=job_id, code_sha=code_sha, data_summary=_get_data_summary(data_dir))
+        except Exception:
+            pass
+
+    reporter = ProgressReporter(cf, job_id=job_id, code_sha=code_sha, min_interval_sec=2.0, timeout_sec=1.5)
+    reporter.start()
+
+    def on_progress(snap: dict):
+        days_done = snap.get('days_done', 0)
+        total_days = snap.get('total_days', 0)
+        if days_done == 1 or days_done % 25 == 0 or snap.get('is_final'):
+            print(
+                f'[{job_id}] {snap.get("current_date")} ({days_done}/{total_days} {snap.get("progress_pct")}%) '
+                f'ret={snap.get("strategy_ret_pct")}% dd={snap.get("max_dd_pct")}% trades={snap.get("trade_count")}',
+                flush=True,
+            )
+        reporter.emit(snap)
 
     try:
         strategy_rel = spec['strategy']
         strategy_abs = os.path.join(REPO_ROOT, strategy_rel)
+        initial_cash = float(spec.get('initial_cash', 100000.0))
         summary = run_backtest(
             strategy_path=strategy_abs,
             start_date=spec['start_date'],
             end_date=spec['end_date'],
-            initial_cash=float(spec.get('initial_cash', 100000.0)),
+            initial_cash=initial_cash,
             data_dir=data_dir,
             out_dir=run_dir_abs,
             params_override=spec.get('params_override') or {},
             price_mode=spec.get('price_mode', 'open'),
             benchmark_override=spec.get('benchmark'),
+            progress_cb=on_progress,
+            progress_every=5,
+            should_cancel=lambda: reporter.cancel_requested,
         )
+        reporter.stop()
+
+        if summary.get('cancelled'):
+            fin = now_iso()
+            write_status('cancelled', {'finished_at': fin, 'elapsed_seconds': summary.get('elapsed_seconds')})
+            cf.complete_job(job_id, status='cancelled', summary=summary, finished_at=fin)
+            _ack_cancel_commands(cf, pending_commands, job_id)
+            if cf.enabled:
+                try:
+                    cmds = cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha)
+                    _ack_cancel_commands(cf, cmds, job_id)
+                except Exception:
+                    pass
+            safe_push_results(results_branch, [status_rel], f'[runner] 运行中已取消任务 {job_id}')
+            print(f'[CANCELLED] {job_id}', flush=True)
+            return
+
         summary['job_id'] = job_id
         summary['code_sha'] = code_sha
         summary['author'] = spec.get('author', 'Runner')
@@ -178,8 +277,9 @@ def execute_job(job_id: str, spec: dict, data_dir: str, results_branch: str):
         to_push = [status_rel, os.path.join(run_dir_rel, 'summary.json'), os.path.join('runs', 'index.csv')]
 
         ref_prefix = spec.get('reconcile_against')
-        if ref_prefix:
-            ref_abs = os.path.join(REPO_ROOT, ref_prefix)
+        ref_abs = os.path.join(REPO_ROOT, ref_prefix) if ref_prefix else None
+        rep = None
+        if ref_abs:
             rep = reconcile(run_dir_abs, ref_abs)
             summary['reconcile'] = rep
             to_push.append(os.path.join(run_dir_rel, 'reconcile.json'))
@@ -187,31 +287,82 @@ def execute_job(job_id: str, spec: dict, data_dir: str, results_branch: str):
         with open(os.path.join(run_dir_abs, 'summary.json'), 'w', encoding='utf-8') as f:
             json.dump(summary, f, ensure_ascii=False, indent=2)
 
+        # 生成前端直出图表 JSON 并上传全部产物到 Cloudflare R2
+        built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
+        uploaded_files: List[str] = []
+        if cf.enabled:
+            candidates = built_jsons + ['log.txt', 'result.csv', 'transaction.csv', 'position.csv']
+            for fname in candidates:
+                fpath = os.path.join(run_dir_abs, fname)
+                if os.path.isfile(fpath) and cf.upload_artifact(job_id, fname, fpath):
+                    uploaded_files.append(fname)
+
+        fin = now_iso()
         append_runs_index(job_id, spec, summary, code_sha)
         write_status('done', {
-            'finished_at': now_iso(),
+            'finished_at': fin,
             'elapsed_seconds': summary.get('elapsed_seconds'),
             'total_return_pct': summary.get('total_return_pct'),
             'max_drawdown_pct': summary.get('max_drawdown_pct'),
         })
-        push_results(results_branch, to_push, f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%')
-        print(f'[DONE] {job_id}: return={summary.get("total_return_pct")}% max_dd={summary.get("max_drawdown_pct")}%')
+
+        cf.complete_job(
+            job_id,
+            status='done',
+            summary=summary,
+            reconcile=rep,
+            finished_at=fin,
+            artifact_files=uploaded_files,
+        )
+        safe_push_results(
+            results_branch,
+            to_push,
+            f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
+        )
+        print(
+            f'[DONE] {job_id}: return={summary.get("total_return_pct")}% '
+            f'max_dd={summary.get("max_drawdown_pct")}% r2_files={len(uploaded_files)}',
+            flush=True,
+        )
     except Exception as e:
+        reporter.stop()
         tb = traceback.format_exc()
-        write_status('failed', {'finished_at': now_iso(), 'error': str(e), 'traceback': tb[-1500:]})
-        push_results(results_branch, [status_rel], f'[runner] 任务失败 {job_id}: {e}')
-        print(f'[FAILED] {job_id}: {e}')
+        fin = now_iso()
+        err_text = f'{e}\n{tb[-2500:]}'
+        write_status('failed', {'finished_at': fin, 'error': str(e), 'traceback': tb[-1500:]})
+        cf.complete_job(job_id, status='failed', error=err_text, finished_at=fin)
+        safe_push_results(results_branch, [status_rel], f'[runner] 任务失败 {job_id}: {e}')
+        print(f'[FAILED] {job_id}: {e}', flush=True)
+    finally:
+        if cf.enabled:
+            try:
+                cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=_get_data_summary(data_dir))
+            except Exception:
+                pass
 
 
-def run_once(watch_branch: str, results_branch: str, data_dir: str):
+def run_once(watch_branch: str, results_branch: str, data_dir: str, cf: CFClient):
     ensure_runner_branch(watch_branch, results_branch)
+    code_sha = run_cmd(['git', 'rev-parse', '--short', 'HEAD']).stdout.strip()
+    pending_commands: List[dict] = []
+    if cf.enabled:
+        try:
+            pending_commands = cf.heartbeat(
+                status='idle',
+                current_job_id=None,
+                code_sha=code_sha,
+                data_summary=_get_data_summary(data_dir),
+            )
+        except Exception as e:
+            print(f'[CF WARN] 心跳失败（继续纯 GitHub 模式）: {e}', flush=True)
+
     jobs = find_pending_jobs()
     if not jobs:
-        print(f'[{now_iso()}] 无待执行任务 (watch={watch_branch}, results={results_branch})')
+        print(f'[{now_iso()}] 无待执行任务 (watch={watch_branch}, results={results_branch}, cf={"on" if cf.enabled else "off"})', flush=True)
         return
     for job_id, spec in jobs:
-        print(f'[{now_iso()}] 发现待执行任务: {job_id}')
-        execute_job(job_id, spec, data_dir, results_branch)
+        print(f'[{now_iso()}] 发现待执行任务: {job_id}', flush=True)
+        execute_job(job_id, spec, data_dir, results_branch, cf, pending_commands)
 
 
 def main():
@@ -220,6 +371,7 @@ def main():
     ap.add_argument('--results-branch', default=os.environ.get('RUNNER_RESULTS_BRANCH', 'runner-results'))
     ap.add_argument('--data-dir', default=os.environ.get('JQ_DATA_DIR', os.path.expanduser('~/jqsim/data')))
     ap.add_argument('--lock-file', default=os.path.expanduser('~/jqsim/runner.lock'))
+    ap.add_argument('--secrets-file', default=None)
     ap.add_argument('--once', action='store_true')
     ap.add_argument('--loop', type=int, default=0, help='Poll interval in seconds')
     args = ap.parse_args()
@@ -229,21 +381,21 @@ def main():
     try:
         fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print('另一个 runner 实例正在运行，跳过本轮。')
+        print('另一个 runner 实例正在运行，跳过本轮。', flush=True)
         return
 
-    # 确保 git 提交署名固定为 MacRunner
+    cf = CFClient(secrets_path=args.secrets_file)
     run_cmd(['git', 'config', 'user.name', 'MacRunner'], check=False)
 
     if args.loop > 0 and not args.once:
         while True:
             try:
-                run_once(args.watch_branch, args.results_branch, args.data_dir)
+                run_once(args.watch_branch, args.results_branch, args.data_dir, cf)
             except Exception as e:
-                print(f'[ERROR] {e}')
+                print(f'[ERROR] {e}', flush=True)
             time.sleep(args.loop)
     else:
-        run_once(args.watch_branch, args.results_branch, args.data_dir)
+        run_once(args.watch_branch, args.results_branch, args.data_dir, cf)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
-import { ArrowLeft, Copy, Download, Pause, Play, Square } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Copy, Download, Pause, Play, Square } from 'lucide-react';
 import { getArtifact, getJobLive } from '../api/client';
 import type {
   CurveArtifact,
@@ -8,6 +8,7 @@ import type {
   JobRecord,
   JobWithRun,
   PositionsArtifact,
+  RunnerStatus,
   SignalsArtifact,
   TransactionsArtifact,
 } from '../types';
@@ -15,6 +16,7 @@ import { EChartBox } from './EChartBox';
 
 interface JobDetailViewProps {
   item: JobWithRun | null;
+  runner?: RunnerStatus | null;
   onBack: () => void;
   onClone: (job: JobRecord) => void;
   onCancel: (jobId: string) => void;
@@ -37,7 +39,7 @@ function heatBg(v: number): { bg: string; fg: string } {
   return { bg: '#f1f5f9', fg: '#475569' };
 }
 
-export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailViewProps) {
+export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDetailViewProps) {
   const [tab, setTab] = useState<DetailTab>('overview');
   const [live, setLive] = useState<JobLiveSnapshot | null>(item?.live || null);
   const [livePaused, setLivePaused] = useState(false);
@@ -55,9 +57,25 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
   const [logSearch, setLogSearch] = useState('');
 
   const jobId = item?.job.job_id;
-  const isRunning = item?.job.status === 'running' || item?.job.status === 'uploading';
+  const status = item?.job.status;
+  const isRunning = status === 'running' || status === 'uploading';
+  const shouldLoadR2 = Boolean(jobId && status && status !== 'queued' && status !== 'running');
+  const artifactFilesKey = (item?.run?.artifact_files || []).join(',');
 
-  // 2s polling when running
+  useEffect(() => {
+    setLive(item?.live || null);
+  }, [jobId, item?.live]);
+
+  // Reset cached artifacts when switching jobs
+  useEffect(() => {
+    setCurve(null);
+    setPositions(null);
+    setSignals(null);
+    setTransactions(null);
+    setLogs('');
+  }, [jobId]);
+
+  // 2s polling when running or uploading
   useEffect(() => {
     if (!jobId || !isRunning || livePaused) return;
     let active = true;
@@ -73,15 +91,10 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
     };
   }, [jobId, isRunning, livePaused]);
 
-  // Load R2 artifacts when done
+  // Load R2 artifacts as soon as status enters uploading / terminal (do NOT wait for uploading -> done)
   useEffect(() => {
-    if (!jobId || isRunning) return;
+    if (!jobId || !shouldLoadR2) return;
     let active = true;
-    setCurve(null);
-    setPositions(null);
-    setSignals(null);
-    setTransactions(null);
-    setLogs('');
 
     Promise.all([
       getArtifact<CurveArtifact>(jobId, 'curve.json'),
@@ -100,7 +113,7 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
     return () => {
       active = false;
     };
-  }, [jobId, isRunning]);
+  }, [jobId, shouldLoadR2, status, artifactFilesKey]);
 
   const liveChartOption = useMemo<EChartsOption>(() => {
     const pts = live?.live_curve || [];
@@ -290,7 +303,7 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
   }, [transactions, txSide, txSearch]);
 
   const filteredLogLines = useMemo(() => {
-    const raw = (isRunning ? live?.log_tail : logs) || '';
+    const raw = (logs || (isRunning ? live?.log_tail : '')) || '';
     return raw.split('\n').filter((line) => {
       if (!line.trim()) return false;
       if (logLevel !== 'ALL' && !line.includes(`- ${logLevel}`)) return false;
@@ -310,6 +323,11 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
   }
 
   const { job, run } = item;
+  const liveStamp = live?.updated_at || job.updated_at;
+  const liveAgeMs = liveStamp ? Date.now() - Date.parse(liveStamp) : 0;
+  const isStalled = isRunning && (!runner?.online || (Number.isFinite(liveAgeMs) && liveAgeMs > 60_000));
+  const showLiveMonitor = job.status === 'running' || (job.status === 'uploading' && !curve);
+  const showArtifactTabs = job.status !== 'running' && (job.status !== 'uploading' || Boolean(curve));
 
   return (
     <div className="stack-v">
@@ -355,17 +373,60 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
         )}
       </div>
 
+      {job.status === 'uploading' && (
+        <div
+          className="live-banner"
+          style={isStalled ? { background: 'var(--warn-bg)', borderColor: '#fcd34d', marginBottom: 0 } : { marginBottom: 0 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: isStalled ? 'var(--warn)' : 'var(--brand)' }}>
+            <AlertTriangle size={15} />
+            {isStalled
+              ? `上传阶段进度停滞（${!runner?.online ? 'Mac mini 当前离线' : '超过 60 秒未收到完成确认'}，最后更新 ${liveStamp || '—'}）`
+              : '回测计算已结束，正在向 Cloudflare R2 上传产物...'}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            {curve
+              ? '已从 R2 检测到完整净值曲线，下方直接展示已上传完成的完整图表（不再停留在半截实时预览）。'
+              : '暂未在 R2 读到完整 curve.json，下方暂显示最后一条实时采样快照。'}
+          </div>
+        </div>
+      )}
+
+      {job.status === 'done' && run?.error && (
+        <div
+          className="panel"
+          style={{ borderColor: '#fcd34d', background: 'var(--warn-bg)' }}
+        >
+          <div className="panel-body" style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)', fontSize: 13 }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+            <span><strong>部分产物告警：</strong>{run.error}</span>
+          </div>
+        </div>
+      )}
+
       {/* LIVE RUNNING MONITOR */}
-      {isRunning && (
+      {showLiveMonitor && (
         <div className="stack-v">
-          <div className="live-banner">
+          <div
+            className="live-banner"
+            style={isStalled ? { background: 'var(--warn-bg)', borderColor: '#fcd34d' } : undefined}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>
-                  Mac mini 正在实时运行回测 · 当前模拟交易日 <span className="mono">{live?.current_date || '准备中...'}</span>
+                <div style={{ fontWeight: 600, fontSize: 14, color: isStalled ? 'var(--warn)' : undefined }}>
+                  {isStalled ? (
+                    <>
+                      进度停滞（{!runner?.online ? 'Mac mini 当前离线' : '逾 60 秒未收到新采样'}） · 最后模拟日 <span className="mono">{live?.current_date || '—'}</span>
+                    </>
+                  ) : (
+                    <>
+                      Mac mini 正在实时运行回测 · 当前模拟交易日 <span className="mono">{live?.current_date || '准备中...'}</span>
+                    </>
+                  )}
                 </div>
                 <div className="text-muted mono" style={{ fontSize: 12 }}>
                   进度 {live?.days_done ?? 0} / {live?.total_days ?? 0} 天 ({live?.progress_pct?.toFixed(1) ?? '0.0'}%) · seq #{live?.seq ?? 0}
+                  {live?.updated_at ? ` · 更新于 ${live.updated_at}` : ''}
                 </div>
               </div>
               <button type="button" className="btn btn-sm" onClick={() => setLivePaused((v) => !v)}>
@@ -374,7 +435,13 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
               </button>
             </div>
             <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${Math.min(100, live?.progress_pct || 0)}%` }} />
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(100, live?.progress_pct || 0)}%`,
+                  background: isStalled ? 'var(--warn)' : undefined,
+                }}
+              />
             </div>
           </div>
 
@@ -420,8 +487,8 @@ export function JobDetailView({ item, onBack, onClone, onCancel }: JobDetailView
         </div>
       )}
 
-      {/* COMPLETED / HISTORICAL TABS */}
-      {!isRunning && (
+      {/* COMPLETED / HISTORICAL TABS (also shown during uploading once R2 curve.json is ready) */}
+      {showArtifactTabs && (
         <div className="stack-v">
           {run && (
             <div className="kpi-grid">

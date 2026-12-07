@@ -297,7 +297,10 @@ describe("runner lifecycle", () => {
       createExecutionContext(),
     );
     expect(upload.status).toBe(200);
-    expect((await detail(env.DB, "job_001"))?.job.status).toBe("uploading");
+    const uploadingDetail = await detail(env.DB, "job_001");
+    expect(uploadingDetail?.job.status).toBe("uploading");
+    expect(uploadingDetail?.run?.status).toBe("uploading");
+    expect(uploadingDetail?.run?.artifact_files).toEqual(["log.txt"]);
     expect(
       (
         await req(

@@ -220,11 +220,30 @@ runner.put("/jobs/:id/artifacts/:name", async (c) => {
   await c.env.ARTIFACTS_BUCKET.put(`runs/${jobId}/${name}`, c.req.raw.body, {
     httpMetadata: { contentType: artifacts[name] },
   });
-  await c.env.DB.prepare(
-    `UPDATE jobs SET status='uploading',updated_at=? WHERE job_id=? AND status='running'`,
+  const t = now();
+  const existingRun = await c.env.DB.prepare(
+    "SELECT artifact_files_json FROM runs WHERE job_id=?",
   )
-    .bind(now(), jobId)
-    .run();
+    .bind(jobId)
+    .first<Row>();
+  let prevFiles: string[] = [];
+  if (existingRun?.artifact_files_json) {
+    try {
+      const parsed = JSON.parse(existingRun.artifact_files_json);
+      if (Array.isArray(parsed)) prevFiles = parsed;
+    } catch {
+      prevFiles = [];
+    }
+  }
+  const nextFiles = prevFiles.includes(name) ? prevFiles : [...prevFiles, name];
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE jobs SET status='uploading',updated_at=? WHERE job_id=? AND status='running'`,
+    ).bind(t, jobId),
+    c.env.DB.prepare(
+      `UPDATE runs SET status=CASE WHEN status='running' THEN 'uploading' ELSE status END, artifact_files_json=?, updated_at=? WHERE job_id=? AND status NOT IN ('done','failed','cancelled')`,
+    ).bind(JSON.stringify(nextFiles), t, jobId),
+  ]);
   return c.json({ ok: true, key: `runs/${jobId}/${name}` });
 });
 runner.post("/jobs/:id/complete", async (c) => {
@@ -274,11 +293,18 @@ runner.post("/jobs/:id/complete", async (c) => {
 runner.post("/commands/:cmd_id/ack", async (c) => {
   const cmd = c.req.param("cmd_id");
   if (!/^\d+$/.test(cmd)) fail(400, "INVALID_COMMAND", "Invalid command id");
-  const result = await c.env.DB.prepare(
-    "UPDATE commands SET acked_at=COALESCE(acked_at,?) WHERE id=?",
+  const existing = await c.env.DB.prepare(
+    "SELECT id, acked_at FROM commands WHERE id=?",
   )
-    .bind(now(), cmd)
-    .run();
-  if (!result.meta.changes) fail(404, "COMMAND_NOT_FOUND", "Unknown command");
+    .bind(cmd)
+    .first<Row>();
+  if (!existing) fail(404, "COMMAND_NOT_FOUND", "Unknown command");
+  if (!existing.acked_at) {
+    await c.env.DB.prepare(
+      "UPDATE commands SET acked_at=? WHERE id=? AND acked_at IS NULL",
+    )
+      .bind(now(), cmd)
+      .run();
+  }
   return c.json({ ok: true });
 });

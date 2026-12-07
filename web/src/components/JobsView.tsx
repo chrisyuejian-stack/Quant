@@ -61,36 +61,75 @@ export function JobsView({
   }, [jobs, statusFilter, authorFilter, query]);
 
   const active = overview?.active_job;
+  const runnerOnline = Boolean(overview?.runner?.online);
   const stats = overview?.stats || {
     total: jobs.length,
     queued: jobs.filter((x) => x.job.status === 'queued').length,
     running: jobs.filter((x) => x.job.status === 'running').length,
+    uploading: jobs.filter((x) => x.job.status === 'uploading').length,
     done: jobs.filter((x) => x.job.status === 'done').length,
     failed: jobs.filter((x) => x.job.status === 'failed').length,
   };
+  const uploadingCount = stats.uploading ?? jobs.filter((x) => x.job.status === 'uploading').length;
+  const activeInFlight = stats.running + uploadingCount;
+
+  const activeLiveAgeMs = active?.live?.updated_at
+    ? Date.now() - Date.parse(active.live.updated_at)
+    : active?.job.updated_at
+      ? Date.now() - Date.parse(active.job.updated_at)
+      : 0;
+  const activeStalled = Boolean(
+    active && (!runnerOnline || (Number.isFinite(activeLiveAgeMs) && activeLiveAgeMs > 60_000)),
+  );
 
   return (
     <div className="stack-v">
-      {active && active.live && (
-        <section className="live-banner">
+      {active && (
+        <section
+          className="live-banner"
+          style={
+            activeStalled
+              ? { background: 'var(--warn-bg)', borderColor: '#fcd34d' }
+              : undefined
+          }
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="badge badge-running">
-                <Activity size={12} /> 实时回测中
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className={`badge ${activeStalled ? 'badge-cancelled' : active.job.status === 'uploading' ? 'badge-uploading' : 'badge-running'}`}>
+                <Activity size={12} />{' '}
+                {activeStalled
+                  ? active.job.status === 'uploading'
+                    ? '上传停滞'
+                    : '进度停滞'
+                  : active.job.status === 'uploading'
+                    ? '上传产物中'
+                    : '实时回测中'}
               </span>
               <strong className="mono" style={{ fontSize: 14 }}>{active.job.job_id}</strong>
               <span className="text-muted" style={{ fontSize: 12 }}>
-                当前模拟日 <span className="mono">{active.live.current_date || '—'}</span> · {active.live.days_done}/{active.live.total_days} 交易日
+                {activeStalled ? (
+                  <>
+                    最后快照停在 <span className="mono">{active.live?.current_date || '—'}</span>（{!runnerOnline ? 'Mac mini 当前离线' : '逾 60 秒无新进度'}）
+                  </>
+                ) : active.job.status === 'uploading' ? (
+                  <>回测计算已完成，正在上传图表产物至 R2</>
+                ) : (
+                  <>
+                    当前模拟日 <span className="mono">{active.live?.current_date || '—'}</span> · {active.live?.days_done ?? 0}/{active.live?.total_days ?? 0} 交易日
+                  </>
+                )}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className="mono" style={{ fontSize: 13 }}>
-                收益 <strong className={active.live.strategy_ret_pct >= 0 ? 'text-pos' : 'text-neg'}>{fmtPct(active.live.strategy_ret_pct)}</strong>
-                {' · '}
-                回撤 <strong className="text-neg">{active.live.max_dd_pct.toFixed(2)}%</strong>
-              </span>
+              {active.live && (
+                <span className="mono" style={{ fontSize: 13 }}>
+                  收益 <strong className={active.live.strategy_ret_pct >= 0 ? 'text-pos' : 'text-neg'}>{fmtPct(active.live.strategy_ret_pct)}</strong>
+                  {' · '}
+                  回撤 <strong className="text-neg">{active.live.max_dd_pct.toFixed(2)}%</strong>
+                </span>
+              )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => onSelectJob(active.job.job_id)}>
-                查看实时动态
+                {active.job.status === 'uploading' ? '查看已传产物' : '查看实时动态'}
               </button>
               <button
                 type="button"
@@ -102,9 +141,17 @@ export function JobsView({
               </button>
             </div>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.min(100, active.live.progress_pct)}%` }} />
-          </div>
+          {active.live && (
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(100, active.job.status === 'uploading' && !activeStalled ? 100 : active.live.progress_pct)}%`,
+                  background: activeStalled ? 'var(--warn)' : undefined,
+                }}
+              />
+            </div>
+          )}
         </section>
       )}
 
@@ -115,11 +162,15 @@ export function JobsView({
           <div className="kpi-sub">GitHub + GUI 双向同步</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">运行 / 排队中</div>
+          <div className="kpi-label">执行中（含上传） / 排队</div>
           <div className="kpi-value mono" style={{ color: 'var(--brand)' }}>
-            {stats.running} / {stats.queued}
+            {activeInFlight} / {stats.queued}
           </div>
-          <div className="kpi-sub">Mac mini 独占顺序执行</div>
+          <div className="kpi-sub">
+            {uploadingCount > 0
+              ? `运行 ${stats.running} · 上传产物 ${uploadingCount}`
+              : 'Mac mini 独占顺序执行'}
+          </div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">已完成回测</div>
@@ -151,6 +202,7 @@ export function JobsView({
             <select className="select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">全部状态</option>
               <option value="running">运行中</option>
+              <option value="uploading">上传产物中</option>
               <option value="queued">排队中</option>
               <option value="done">已完成</option>
               <option value="failed">失败</option>

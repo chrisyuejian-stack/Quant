@@ -181,7 +181,7 @@ Bucket 名称：`quant-artifacts`（绑定名 `ARTIFACTS_BUCKET`）。
 
 所有响应统一 JSON；错误响应格式：`{ "error": { "code": "STRING_CODE", "message": "可读说明" } }`。
 
-### 4.1 人类前端接口（由 Cloudflare Access 保护，本地开发模式可免检）
+### 4.1 人类前端接口（默认公开免鉴权，`ACCESS_ENFORCE="0"`；未来可按需加轻量账号密码登录）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -189,11 +189,12 @@ Bucket 名称：`quant-artifacts`（绑定名 `ARTIFACTS_BUCKET`）。
 | `GET` | `/api/jobs` | Query: `status`, `author`, `strategy`, `q`, `limit=50`, `offset=0` → `{ items, total }` |
 | `GET` | `/api/jobs/:id` | 返回 `{ job, run, live }`（含完整 `spec`, `summary`, `reconcile`） |
 | `POST` | `/api/jobs` | 创建任务：**先调 GitHub Contents API 写 `main` 分支 `jobs/<job_id>/spec.json`，成功后再写 D1** → `201 { job, github_commit_sha }` |
-| `POST` | `/api/jobs/:id/cancel` | 写入 `commands`（`type='cancel'`）并置 `jobs.cancel_requested=1`；若仍在 `queued` 则通知 Runner 跳过 |
+| `POST` | `/api/jobs/:id/cancel` | 写入 `commands`（`type='cancel'`）并置 `jobs.cancel_requested=1`，同时写回 GitHub `spec.json` |
 | `GET` | `/api/jobs/:id/live` | 返回 `job_live` 最新实时快照（2s 轮询，支持 `?since_seq=N`） |
 | `GET` | `/api/jobs/:id/artifacts/:name` | 允许白名单：`curve.json`, `positions.json`, `signals.json`, `transactions.json`, `log.txt`, `result.csv`, `transaction.csv`, `position.csv`；直接流式透传 R2 对象 |
-| `GET` | `/api/compare` | Query: `ids=id1,id2,id3`（最多 4 个）→ 返回各任务 `job` + `run` + 对齐后的 `curves` 与参数 diff |
+| `GET` | `/api/compare` | Query: `ids=id1,id2,id3`（最多 4 个）→ 返回各任务 `job` + `run` + 对齐后的 `curves`、`params_diff` 与 `spec_diff` |
 | `GET` | `/api/strategies` | 扫描 GitHub `track1_live/strategy/*.py` 及 `track2_research/**/strategy*.py`（带内存/D1 短期缓存），返回策略列表与推荐预设模板 |
+| `GET` | `/api/market/reference` | Query: `code=CSI300\|SPX\|NDX\|HSI...`（不传返回 14 个国内外参考指数目录）→ 返回边缘缓存 1h 的日线收盘序列 `{ code, name, ticker, group, points }` 供前端图表叠加 |
 | `POST` | `/api/sync` | 手动触发一次 GitHub → D1 同步（同 Cron 逻辑，方便立刻刷出 AI 新建任务） |
 
 ### 4.2 Mac mini Runner 专用接口（必须携带 `Authorization: Bearer <RUNNER_TOKEN>`）

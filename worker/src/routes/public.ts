@@ -5,6 +5,7 @@ import { type Env, type Row, artifacts, now, terminal } from "../types";
 import { body, id, specSchema, fail, artifactName } from "../validation";
 import { liveRecord, requireJob, detail, insertJob } from "../services/db";
 import { GitHub, strategies } from "../services/github";
+import { REFERENCE_CATALOG, getReferenceSeries } from "../services/reference";
 import { syncGitHub } from "../services/sync";
 import type { CurveArtifact } from "../../../docs/web_gui/protocol_types";
 export const publicRoutes = new Hono<Env>();
@@ -320,4 +321,14 @@ publicRoutes.get("/compare", async (c) => {
   return c.json({ items, dates, curves, params_diff, spec_diff });
 });
 publicRoutes.get("/strategies", async (c) => c.json(await strategies(c.env)));
+publicRoutes.get("/market/reference", async (c) => {
+  const code = c.req.query("code");
+  if (!code) {
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.json({ indices: REFERENCE_CATALOG });
+  }
+  const series = await getReferenceSeries(code);
+  c.header("Cache-Control", "public, max-age=3600");
+  return c.json(series);
+});
 publicRoutes.post("/sync", async (c) => c.json(await syncGitHub(c.env)));

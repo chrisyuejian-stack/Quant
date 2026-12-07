@@ -222,3 +222,16 @@ export interface TransactionsArtifact {
     fee: number;
   }[];
 }
+
+export type ReferenceGroup = 'CN' | 'GLOBAL';
+
+export interface ReferenceIndexMeta {
+  code: string;
+  name: string;
+  ticker: string;
+  group: ReferenceGroup;
+}
+
+export interface ReferenceSeriesResponse extends ReferenceIndexMeta {
+  points: [string, number][];
+}

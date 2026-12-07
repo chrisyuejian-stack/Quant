@@ -103,25 +103,18 @@ export function JobsView({
   return (
     <div className="stack-v">
       {active && (
-        <section
-          className="live-banner"
-          style={
-            activeStalled
-              ? { background: 'var(--warn-bg)', borderColor: '#fcd34d' }
-              : undefined
-          }
-        >
+        <section className={`live-banner ${activeStalled ? 'stalled' : ''}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span className={`badge ${activeStalled ? 'badge-cancelled' : active.job.status === 'uploading' ? 'badge-uploading' : 'badge-running'}`}>
                 <Activity size={12} />{' '}
                 {activeStalled
                   ? active.job.status === 'uploading'
-                    ? '上传停滞'
-                    : '进度停滞'
+                    ? 'STALLED // 上传停滞'
+                    : 'STALLED // 进度停滞'
                   : active.job.status === 'uploading'
-                    ? '上传产物中'
-                    : '实时回测中'}
+                    ? 'UPLOADING // R2'
+                    : 'LIVE // 实时回测'}
               </span>
               <strong className="mono" style={{ fontSize: 14 }}>{active.job.job_id}</strong>
               <span className="text-muted" style={{ fontSize: 12 }}>
@@ -174,13 +167,13 @@ export function JobsView({
 
       <div className="kpi-grid">
         <div className="kpi-card">
-          <div className="kpi-label">总任务数</div>
+          <div className="kpi-label">JOBS // 总任务数</div>
           <div className="kpi-value mono">{stats.total}</div>
-          <div className="kpi-sub">GitHub + GUI 双向同步</div>
+          <div className="kpi-sub">GitHub + D1 双向同步</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">执行中（含上传） / 排队</div>
-          <div className="kpi-value mono" style={{ color: 'var(--brand)' }}>
+          <div className="kpi-label">EXEC // 执行中与排队</div>
+          <div className="kpi-value mono text-brand">
             {activeInFlight} / {stats.queued}
           </div>
           <div className="kpi-sub">
@@ -192,12 +185,12 @@ export function JobsView({
           </div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">已完成回测</div>
+          <div className="kpi-label">DONE // 已完成回测</div>
           <div className="kpi-value mono text-pos">{stats.done}</div>
           <div className="kpi-sub">图表产物托管于 R2</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">最近失败</div>
+          <div className="kpi-label">FAIL // 最近失败</div>
           <div className={`kpi-value mono ${stats.failed > 0 ? 'text-neg' : ''}`}>{stats.failed}</div>
           <div className="kpi-sub">可点进详情排查 traceback</div>
         </div>
@@ -205,7 +198,10 @@ export function JobsView({
 
       <section className="panel">
         <div className="panel-header">
-          <h1 className="panel-title">回测任务队列</h1>
+          <h1 className="panel-title">
+            <span className="panel-tag">QUEUE</span>
+            回测任务队列
+          </h1>
           <div className="toolbar">
             <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
               <Search size={14} style={{ position: 'absolute', left: 9, color: 'var(--text-muted)' }} />

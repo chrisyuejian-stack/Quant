@@ -1,17 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { AlertTriangle, ArrowLeft, Copy, Download, Pause, Play, Square } from 'lucide-react';
-import { getArtifactState, getArtifactUrl, getJobLive } from '../api/client';
+import { getArtifactState, getArtifactUrl, getJobLive, getReferenceIndex } from '../api/client';
 import type {
   CurveArtifact,
   JobLiveSnapshot,
   JobRecord,
   JobWithRun,
   PositionsArtifact,
+  ReferenceSeriesResponse,
   RunnerStatus,
   SignalsArtifact,
   TransactionsArtifact,
 } from '../types';
+import {
+  alignReferenceToDates,
+  CHART_COLORS,
+  DARK_AXIS_LABEL,
+  DARK_AXIS_LINE,
+  DARK_LEGEND_BASE,
+  DARK_SPLIT_LINE,
+  darkDataZoom,
+  darkTooltip,
+  REFERENCE_INDICES,
+  type LegendChipItem,
+  type LinePattern,
+} from '../utils/chartTheme';
+import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 
 interface JobDetailViewProps {
@@ -70,14 +85,23 @@ function toneClass(v?: number | null): string {
   return v >= 0 ? 'text-pos' : 'text-neg';
 }
 
+function lastFinite(arr?: (number | null)[]): number | null {
+  if (!arr) return null;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const v = arr[i];
+    if (v !== null && v !== undefined && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+
 function heatBg(v: number): { bg: string; fg: string } {
-  if (v >= 8) return { bg: '#0f766e', fg: '#ffffff' };
-  if (v >= 3) return { bg: '#5eead4', fg: '#0f172a' };
-  if (v > 0) return { bg: '#ccfbf1', fg: '#0f172a' };
-  if (v <= -8) return { bg: '#b91c1c', fg: '#ffffff' };
-  if (v <= -3) return { bg: '#fca5a5', fg: '#0f172a' };
-  if (v < 0) return { bg: '#fee2e2', fg: '#0f172a' };
-  return { bg: '#f1f5f9', fg: '#475569' };
+  if (v >= 8) return { bg: 'rgba(16, 185, 129, 0.52)', fg: '#ecfdf5' };
+  if (v >= 3) return { bg: 'rgba(16, 185, 129, 0.28)', fg: '#6ee7b7' };
+  if (v > 0) return { bg: 'rgba(16, 185, 129, 0.13)', fg: '#a7f3d0' };
+  if (v <= -8) return { bg: 'rgba(244, 63, 94, 0.52)', fg: '#fff1f2' };
+  if (v <= -3) return { bg: 'rgba(244, 63, 94, 0.28)', fg: '#fda4af' };
+  if (v < 0) return { bg: 'rgba(244, 63, 94, 0.13)', fg: '#fecdd3' };
+  return { bg: 'rgba(148, 163, 184, 0.08)', fg: '#7388a6' };
 }
 
 function emptyRes<T>(): ResourceBox<T> {
@@ -95,6 +119,17 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   const [transactionsRes, setTransactionsRes] = useState<ResourceBox<TransactionsArtifact>>(emptyRes);
   const [logsRes, setLogsRes] = useState<ResourceBox<string>>(emptyRes);
 
+  const [refCode, setRefCode] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('quant_ref_idx') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [refSeries, setRefSeries] = useState<ReferenceSeriesResponse | null>(null);
+  const [refLoading, setRefLoading] = useState(false);
+  const [refErr, setRefErr] = useState<string | null>(null);
+
   const curve = curveRes.data;
   const positions = positionsRes.data;
   const signals = signalsRes.data;
@@ -110,9 +145,47 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
   const jobId = item?.job.job_id;
   const status = item?.job.status;
+  const benchmarkCode = item?.job.benchmark || '000852.XSHG';
   const isRunning = status === 'running' || status === 'uploading';
   const shouldLoadR2 = Boolean(jobId && status && status !== 'queued' && status !== 'running');
   const artifactFilesKey = (item?.run?.artifact_files || []).join(',');
+
+  function handleChangeRef(code: string) {
+    setRefCode(code);
+    try {
+      window.localStorage.setItem('quant_ref_idx', code);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  useEffect(() => {
+    if (!refCode) {
+      setRefSeries(null);
+      setRefErr(null);
+      setRefLoading(false);
+      return;
+    }
+    let alive = true;
+    setRefLoading(true);
+    setRefErr(null);
+    getReferenceIndex(refCode)
+      .then((res) => {
+        if (alive) setRefSeries(res);
+      })
+      .catch((e) => {
+        if (alive) {
+          setRefSeries(null);
+          setRefErr((e as Error).message || '加载参考指数失败');
+        }
+      })
+      .finally(() => {
+        if (alive) setRefLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refCode]);
 
   useEffect(() => {
     setLive(item?.live || null);
@@ -174,101 +247,302 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     };
   }, [jobId, shouldLoadR2, status, artifactFilesKey]);
 
-  const liveChartOption = useMemo<EChartsOption>(() => {
+  const { liveChartOption, liveLegend } = useMemo<{
+    liveChartOption: EChartsOption;
+    liveLegend: LegendChipItem[];
+  }>(() => {
     const pts = live?.live_curve || [];
-    return {
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['策略收益(%)', '基准收益(%)'], top: 0 },
-      grid: { left: 52, right: 20, top: 36, bottom: 32 },
-      xAxis: { type: 'category', data: pts.map((p) => p[0]) },
-      yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
-      series: [
-        { name: '策略收益(%)', type: 'line', showSymbol: false, data: pts.map((p) => p[1]), lineStyle: { width: 2.2, color: '#1d4ed8' } },
-        { name: '基准收益(%)', type: 'line', showSymbol: false, data: pts.map((p) => p[2]), lineStyle: { width: 1.5, type: 'dashed', color: '#64748b' } },
-      ],
+    const stratName = '策略收益';
+    const bmName = `基准 (${benchmarkCode})`;
+    const patternMap: Record<string, LinePattern> = {
+      [stratName]: 'solid',
+      [bmName]: 'dashed',
     };
-  }, [live]);
-
-  const equityAndDdOption = useMemo<EChartsOption>(() => {
-    if (!curve) return {};
+    const chips: LegendChipItem[] = [
+      { name: stratName, color: CHART_COLORS.strategy, pattern: 'solid', valueText: fmtPct(live?.strategy_ret_pct) },
+      { name: bmName, color: CHART_COLORS.benchmark, pattern: 'dashed', valueText: fmtPct(live?.benchmark_ret_pct) },
+    ];
     return {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-      legend: { data: ['策略累计收益', '基准收益', '超额收益', '动态回撤'], top: 0 },
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
-      grid: [
-        { left: 56, right: 24, top: 38, height: '54%' },
-        { left: 56, right: 24, top: '68%', height: '20%' },
-      ],
-      dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1] },
-        { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 18 },
-      ],
-      xAxis: [
-        { type: 'category', data: curve.dates, boundaryGap: false, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: curve.dates, boundaryGap: false },
-      ],
-      yAxis: [
-        { type: 'value', axisLabel: { formatter: '{value}%' } },
-        { type: 'value', gridIndex: 1, max: 0, axisLabel: { formatter: '{value}%' } },
-      ],
-      series: [
-        { name: '策略累计收益', type: 'line', showSymbol: false, data: curve.strategy_ret, lineStyle: { width: 2.2, color: '#1d4ed8' } },
-        { name: '基准收益', type: 'line', showSymbol: false, data: curve.benchmark_ret, lineStyle: { width: 1.5, color: '#64748b' } },
-        { name: '超额收益', type: 'line', showSymbol: false, data: curve.excess_ret, lineStyle: { width: 1.3, type: 'dashed', color: '#0f766e' } },
-        {
-          name: '动态回撤',
-          type: 'line',
-          xAxisIndex: 1,
-          yAxisIndex: 1,
-          showSymbol: false,
-          data: curve.drawdown,
-          lineStyle: { width: 1.2, color: '#dc2626' },
-          areaStyle: { color: 'rgba(220, 38, 38, 0.18)' },
+      liveLegend: chips,
+      liveChartOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, data: [stratName, bmName] },
+        grid: { left: 54, right: 18, top: 34, bottom: 32 },
+        xAxis: {
+          type: 'category',
+          data: pts.map((p) => p[0]),
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: DARK_AXIS_LABEL,
         },
-      ],
+        yAxis: {
+          type: 'value',
+          axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+          splitLine: DARK_SPLIT_LINE,
+        },
+        series: [
+          {
+            name: stratName,
+            type: 'line',
+            color: CHART_COLORS.strategy,
+            itemStyle: { color: CHART_COLORS.strategy },
+            showSymbol: false,
+            data: pts.map((p) => p[1]),
+            lineStyle: { width: 2.3, color: CHART_COLORS.strategy },
+          },
+          {
+            name: bmName,
+            type: 'line',
+            color: CHART_COLORS.benchmark,
+            itemStyle: { color: CHART_COLORS.benchmark },
+            showSymbol: false,
+            data: pts.map((p) => p[2]),
+            lineStyle: { width: 1.5, type: 'dashed', color: CHART_COLORS.benchmark },
+          },
+        ],
+      },
     };
-  }, [curve]);
+  }, [live, benchmarkCode]);
 
-  const positionsOption = useMemo<EChartsOption>(() => {
-    if (!positions) return {};
-    const palette: Record<string, string> = {
-      '1000ETF': '#2563eb',
-      主动小盘股: '#0f766e',
-      成长ETF: '#d97706',
-      转债ETF: '#0284c7',
-      红利: '#dc2626',
-      现金: '#cbd5e1',
+  const alignedRef = useMemo(() => {
+    if (!refCode || !refSeries || !curve?.dates.length) return null;
+    const meta = REFERENCE_INDICES.find((x) => x.code === refCode);
+    const values = alignReferenceToDates(refSeries.points, curve.dates);
+    const label = `参考: ${meta?.name || refSeries.name} (${meta?.ticker || refSeries.ticker})`;
+    return { label, values };
+  }, [refCode, refSeries, curve]);
+
+  const { equityAndDdOption, equityLegend } = useMemo<{
+    equityAndDdOption: EChartsOption;
+    equityLegend: LegendChipItem[];
+  }>(() => {
+    if (!curve) return { equityAndDdOption: {}, equityLegend: [] };
+    const stratName = '策略累计收益';
+    const bmName = `基准 (${benchmarkCode})`;
+    const exName = '超额收益';
+    const ddName = '动态回撤';
+
+    const patternMap: Record<string, LinePattern> = {
+      [stratName]: 'solid',
+      [bmName]: 'solid',
+      [exName]: 'dashed',
+      [ddName]: 'area',
     };
-    return {
-      tooltip: { trigger: 'axis', valueFormatter: (v) => `${Number(v).toFixed(1)}%` },
-      legend: { data: positions.categories, top: 0 },
-      grid: { left: 50, right: 20, top: 36, bottom: 48 },
-      dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 4, height: 18 }],
-      xAxis: { type: 'category', boundaryGap: false, data: positions.dates },
-      yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
-      series: positions.categories.map((cat) => ({
-        name: cat,
+
+    const chips: LegendChipItem[] = [
+      {
+        name: stratName,
+        color: CHART_COLORS.strategy,
+        pattern: 'solid',
+        valueText: fmtPct(lastFinite(curve.strategy_ret)),
+      },
+      {
+        name: bmName,
+        color: CHART_COLORS.benchmark,
+        pattern: 'solid',
+        valueText: fmtPct(lastFinite(curve.benchmark_ret)),
+      },
+      {
+        name: exName,
+        color: CHART_COLORS.excess,
+        pattern: 'dashed',
+        valueText: fmtPct(lastFinite(curve.excess_ret)),
+      },
+    ];
+
+    const series: NonNullable<EChartsOption['series']> = [
+      {
+        name: stratName,
         type: 'line',
-        stack: 'alloc',
+        color: CHART_COLORS.strategy,
+        itemStyle: { color: CHART_COLORS.strategy },
         showSymbol: false,
-        areaStyle: { opacity: 0.78 },
-        lineStyle: { width: 0.8 },
-        itemStyle: { color: palette[cat] || '#64748b' },
-        data: positions.weights[cat] || [],
-      })),
+        data: curve.strategy_ret,
+        lineStyle: { width: 2.4, color: CHART_COLORS.strategy },
+      },
+      {
+        name: bmName,
+        type: 'line',
+        color: CHART_COLORS.benchmark,
+        itemStyle: { color: CHART_COLORS.benchmark },
+        showSymbol: false,
+        data: curve.benchmark_ret,
+        lineStyle: { width: 1.6, color: CHART_COLORS.benchmark },
+      },
+      {
+        name: exName,
+        type: 'line',
+        color: CHART_COLORS.excess,
+        itemStyle: { color: CHART_COLORS.excess },
+        showSymbol: false,
+        data: curve.excess_ret,
+        lineStyle: { width: 1.4, type: 'dashed', color: CHART_COLORS.excess },
+      },
+    ];
+
+    if (alignedRef && alignedRef.values.some((v) => v !== null)) {
+      patternMap[alignedRef.label] = 'dashed';
+      chips.push({
+        name: alignedRef.label,
+        color: CHART_COLORS.reference,
+        pattern: 'dashed',
+        valueText: fmtPct(lastFinite(alignedRef.values)),
+      });
+      series.push({
+        name: alignedRef.label,
+        type: 'line',
+        color: CHART_COLORS.reference,
+        itemStyle: { color: CHART_COLORS.reference },
+        showSymbol: false,
+        connectNulls: true,
+        data: alignedRef.values,
+        lineStyle: { width: 2.0, type: 'dashed', color: CHART_COLORS.reference },
+      });
+    }
+
+    const minDd = curve.drawdown.length ? Math.min(...curve.drawdown) : 0;
+    chips.push({
+      name: ddName,
+      color: CHART_COLORS.drawdown,
+      pattern: 'area',
+      valueText: `最低 ${minDd.toFixed(2)}%`,
+    });
+
+    series.push({
+      name: ddName,
+      type: 'line',
+      color: CHART_COLORS.drawdown,
+      itemStyle: { color: CHART_COLORS.drawdown },
+      xAxisIndex: 1,
+      yAxisIndex: 1,
+      showSymbol: false,
+      data: curve.drawdown,
+      lineStyle: { width: 1.3, color: CHART_COLORS.drawdown },
+      areaStyle: { color: 'rgba(251, 113, 133, 0.18)' },
+    });
+
+    return {
+      equityLegend: chips,
+      equityAndDdOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
+        axisPointer: { link: [{ xAxisIndex: 'all' }] },
+        grid: [
+          { left: 56, right: 20, top: 34, height: '54%' },
+          { left: 56, right: 20, top: '68%', height: '20%' },
+        ],
+        dataZoom: darkDataZoom([0, 1]),
+        xAxis: [
+          {
+            type: 'category',
+            data: curve.dates,
+            boundaryGap: false,
+            axisLine: DARK_AXIS_LINE,
+            axisLabel: { show: false },
+          },
+          {
+            type: 'category',
+            gridIndex: 1,
+            data: curve.dates,
+            boundaryGap: false,
+            axisLine: DARK_AXIS_LINE,
+            axisLabel: DARK_AXIS_LABEL,
+          },
+        ],
+        yAxis: [
+          {
+            type: 'value',
+            axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+            splitLine: DARK_SPLIT_LINE,
+          },
+          {
+            type: 'value',
+            gridIndex: 1,
+            max: 0,
+            axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+            splitLine: DARK_SPLIT_LINE,
+          },
+        ],
+        series,
+      },
+    };
+  }, [curve, benchmarkCode, alignedRef]);
+
+  const { positionsOption, positionsLegend } = useMemo<{
+    positionsOption: EChartsOption;
+    positionsLegend: LegendChipItem[];
+  }>(() => {
+    if (!positions) return { positionsOption: {}, positionsLegend: [] };
+    const patternMap: Record<string, LinePattern> = {};
+    const chips: LegendChipItem[] = positions.categories.map((cat) => {
+      const color = CHART_COLORS.alloc[cat] || '#64748b';
+      patternMap[cat] = 'area';
+      const arr = positions.weights[cat] || [];
+      const latest = arr.length ? arr[arr.length - 1] : null;
+      return {
+        name: cat,
+        color,
+        pattern: 'area',
+        valueText: latest !== null && latest !== undefined ? `${latest.toFixed(1)}%` : undefined,
+      };
+    });
+
+    return {
+      positionsLegend: chips,
+      positionsOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, data: positions.categories },
+        grid: { left: 52, right: 18, top: 34, bottom: 48 },
+        dataZoom: darkDataZoom(0),
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: positions.dates,
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: DARK_AXIS_LABEL,
+        },
+        yAxis: {
+          type: 'value',
+          max: 100,
+          axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+          splitLine: DARK_SPLIT_LINE,
+        },
+        series: positions.categories.map((cat) => {
+          const color = CHART_COLORS.alloc[cat] || '#64748b';
+          return {
+            name: cat,
+            type: 'line' as const,
+            color,
+            stack: 'alloc',
+            showSymbol: false,
+            areaStyle: { opacity: 0.72, color },
+            lineStyle: { width: 1.0, color },
+            itemStyle: { color },
+            data: positions.weights[cat] || [],
+          };
+        }),
+      },
     };
   }, [positions]);
 
-  const signalsOption = useMemo<EChartsOption>(() => {
-    if (!signals) return {};
+  const { signalsOption, signalsLegend } = useMemo<{
+    signalsOption: EChartsOption;
+    signalsLegend: LegendChipItem[];
+  }>(() => {
+    if (!signals) return { signalsOption: {}, signalsLegend: [] };
     const s = signals.series[signalKey];
     const stuckForSeries = signals.stuck_spells.filter((x) => x.series === signalKey);
     const markAreas = stuckForSeries.map((sp) => [
-      { name: `卡档 ${sp.periods}期`, xAxis: sp.start_date, itemStyle: { color: 'rgba(220, 38, 38, 0.16)' } },
+      {
+        name: `卡档 ${sp.periods}期`,
+        xAxis: sp.start_date,
+        itemStyle: { color: 'rgba(251, 113, 133, 0.16)' },
+      },
       { xAxis: sp.end_date },
     ]);
 
-    // Map breaker_events onto the closest rebalance date category on xAxis
     const breakerPoints = (signals.breaker_events || [])
       .map((ev) => {
         if (!signals.rebalance_dates.length) return null;
@@ -282,90 +556,195 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           name: `${ev.date} ${ev.code}: ${ev.reason}`,
           coord: [signals.rebalance_dates[idx], yVal],
           value: '熔断',
-          itemStyle: { color: '#ea580c' },
+          itemStyle: { color: '#f59e0b' },
         };
       })
       .filter(Boolean);
 
+    const rawName = 'Raw 原始信号';
+    const confName = 'Confirmed 确认档位';
+    const patternMap: Record<string, LinePattern> = {
+      [rawName]: 'dashed',
+      [confName]: 'solid',
+    };
+    const chips: LegendChipItem[] = [
+      { name: rawName, color: CHART_COLORS.rawSignal, pattern: 'dashed' },
+      { name: confName, color: CHART_COLORS.confSignal, pattern: 'solid' },
+    ];
+
     return {
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['Raw 原始信号(%)', 'Confirmed 确认档位(%)'], top: 0 },
-      grid: { left: 52, right: 20, top: 36, bottom: 48 },
-      dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 4, height: 18 }],
-      xAxis: { type: 'category', data: signals.rebalance_dates },
-      yAxis: { type: 'value', min: 0, max: 105, axisLabel: { formatter: '{value}%' } },
-      series: [
-        {
-          name: 'Raw 原始信号(%)',
-          type: 'line',
-          step: 'end',
-          showSymbol: false,
-          data: s.raw,
-          lineStyle: { width: 1.5, type: 'dashed', color: '#94a3b8' },
+      signalsLegend: chips,
+      signalsOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, data: [rawName, confName] },
+        grid: { left: 52, right: 18, top: 34, bottom: 48 },
+        dataZoom: darkDataZoom(0),
+        xAxis: {
+          type: 'category',
+          data: signals.rebalance_dates,
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: DARK_AXIS_LABEL,
         },
-        {
-          name: 'Confirmed 确认档位(%)',
-          type: 'line',
-          step: 'end',
-          showSymbol: false,
-          data: s.confirmed,
-          lineStyle: { width: 2.3, color: '#1d4ed8' },
-          markArea: markAreas.length > 0 ? { data: markAreas as never, label: { color: '#991b1b', fontSize: 10 } } : undefined,
-          markPoint:
-            breakerPoints.length > 0
-              ? {
-                  symbol: 'pin',
-                  symbolSize: 38,
-                  label: { fontSize: 9, color: '#fff' },
-                  tooltip: {
-                    formatter: '{b}',
-                  },
-                  data: breakerPoints as never,
-                }
-              : undefined,
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 105,
+          axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+          splitLine: DARK_SPLIT_LINE,
         },
-      ],
+        series: [
+          {
+            name: rawName,
+            type: 'line',
+            color: CHART_COLORS.rawSignal,
+            itemStyle: { color: CHART_COLORS.rawSignal },
+            step: 'end',
+            showSymbol: false,
+            data: s.raw,
+            lineStyle: { width: 1.5, type: 'dashed', color: CHART_COLORS.rawSignal },
+          },
+          {
+            name: confName,
+            type: 'line',
+            color: CHART_COLORS.confSignal,
+            itemStyle: { color: CHART_COLORS.confSignal },
+            step: 'end',
+            showSymbol: false,
+            data: s.confirmed,
+            lineStyle: { width: 2.3, color: CHART_COLORS.confSignal },
+            markArea:
+              markAreas.length > 0
+                ? { data: markAreas as never, label: { color: '#fda4af', fontSize: 10 } }
+                : undefined,
+            markPoint:
+              breakerPoints.length > 0
+                ? {
+                    symbol: 'pin',
+                    symbolSize: 38,
+                    label: { fontSize: 9, color: '#080d15', fontWeight: 'bold' },
+                    tooltip: {
+                      formatter: '{b}',
+                    },
+                    data: breakerPoints as never,
+                  }
+                : undefined,
+          },
+        ],
+      },
     };
   }, [signals, signalKey]);
 
   const symbolPnlOption = useMemo<EChartsOption>(() => {
     if (!transactions) return {};
-    const top = transactions.by_symbol.slice(0, 14).slice().reverse();
+    const sorted = [...transactions.by_symbol];
+    const topPos = sorted.slice(0, 8);
+    const botNeg = sorted.length > 8 ? sorted.slice(-6) : [];
+    const mergedMap = new Map<string, (typeof sorted)[number]>();
+    [...topPos, ...botNeg].forEach((x) => mergedMap.set(x.code, x));
+    const display = Array.from(mergedMap.values()).sort((a, b) => a.realized_pnl - b.realized_pnl);
+
     return {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: 112, right: 28, top: 12, bottom: 28 },
-      xAxis: { type: 'value', axisLabel: { formatter: '¥{value}' } },
-      yAxis: { type: 'category', data: top.map((x) => x.name) },
+      backgroundColor: 'transparent',
+      tooltip: {
+        ...darkTooltip({}, '¥'),
+        axisPointer: { type: 'shadow' },
+      },
+      grid: { left: 118, right: 28, top: 12, bottom: 28 },
+      xAxis: {
+        type: 'value',
+        axisLine: DARK_AXIS_LINE,
+        axisLabel: { ...DARK_AXIS_LABEL, formatter: '¥{value}' },
+        splitLine: DARK_SPLIT_LINE,
+      },
+      yAxis: {
+        type: 'category',
+        data: display.map((x) => x.name),
+        axisLine: DARK_AXIS_LINE,
+        axisLabel: { ...DARK_AXIS_LABEL, color: '#c8d6e8' },
+      },
       series: [
         {
+          name: '平仓盈亏',
           type: 'bar',
-          data: top.map((x) => ({
-            value: x.realized_pnl,
-            itemStyle: { color: x.realized_pnl >= 0 ? '#0f766e' : '#dc2626' },
-          })),
+          data: display.map((x) => {
+            const c = x.realized_pnl >= 0 ? CHART_COLORS.excess : CHART_COLORS.drawdown;
+            return {
+              value: x.realized_pnl,
+              itemStyle: { color: c, borderRadius: x.realized_pnl >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] },
+            };
+          }),
         },
       ],
     };
   }, [transactions]);
 
-  const reconcileCurveOption = useMemo<EChartsOption>(() => {
-    if (!curve) return {};
+  const { reconcileCurveOption, reconcileLegend } = useMemo<{
+    reconcileCurveOption: EChartsOption;
+    reconcileLegend: LegendChipItem[];
+  }>(() => {
+    if (!curve) return { reconcileCurveOption: {}, reconcileLegend: [] };
+    const locName = '本地引擎收益';
+    const refName = '聚宽官方参考';
+    const patternMap: Record<string, LinePattern> = {
+      [locName]: 'solid',
+      [refName]: 'dashed',
+    };
+    const chips: LegendChipItem[] = [
+      {
+        name: locName,
+        color: CHART_COLORS.strategy,
+        pattern: 'solid',
+        valueText: fmtPct(lastFinite(curve.strategy_ret)),
+      },
+      {
+        name: refName,
+        color: CHART_COLORS.jqRef,
+        pattern: 'dashed',
+        valueText: fmtPct(lastFinite(curve.ref_strategy_ret)),
+      },
+    ];
     return {
-      tooltip: { trigger: 'axis' },
-      legend: { data: ['本地引擎收益(%)', '聚宽官方参考(%)'], top: 0 },
-      grid: { left: 52, right: 20, top: 36, bottom: 32 },
-      xAxis: { type: 'category', data: curve.dates },
-      yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
-      series: [
-        { name: '本地引擎收益(%)', type: 'line', showSymbol: false, data: curve.strategy_ret, lineStyle: { width: 2.2, color: '#1d4ed8' } },
-        {
-          name: '聚宽官方参考(%)',
-          type: 'line',
-          showSymbol: false,
-          data: curve.ref_strategy_ret || [],
-          lineStyle: { width: 1.6, type: 'dashed', color: '#d97706' },
+      reconcileLegend: chips,
+      reconcileCurveOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, data: [locName, refName] },
+        grid: { left: 54, right: 18, top: 34, bottom: 44 },
+        dataZoom: darkDataZoom(0),
+        xAxis: {
+          type: 'category',
+          data: curve.dates,
+          boundaryGap: false,
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: DARK_AXIS_LABEL,
         },
-      ],
+        yAxis: {
+          type: 'value',
+          axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+          splitLine: DARK_SPLIT_LINE,
+        },
+        series: [
+          {
+            name: locName,
+            type: 'line',
+            color: CHART_COLORS.strategy,
+            itemStyle: { color: CHART_COLORS.strategy },
+            showSymbol: false,
+            data: curve.strategy_ret,
+            lineStyle: { width: 2.3, color: CHART_COLORS.strategy },
+          },
+          {
+            name: refName,
+            type: 'line',
+            color: CHART_COLORS.jqRef,
+            itemStyle: { color: CHART_COLORS.jqRef },
+            showSymbol: false,
+            data: curve.ref_strategy_ret || [],
+            lineStyle: { width: 1.9, type: 'dashed', color: CHART_COLORS.jqRef },
+          },
+        ],
+      },
     };
   }, [curve]);
 
@@ -470,39 +849,25 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     }
     if (st === 'loading' || st === 'idle') {
       return (
-        <div className="text-muted" style={{ padding: 20, textAlign: 'center' }}>
-          正在从 Cloudflare R2 读取 <span className="mono">{name}</span>...
+        <div className="text-muted mono" style={{ padding: 20, textAlign: 'center' }}>
+          FETCH // 正在从 Cloudflare R2 读取 {name}...
         </div>
       );
     }
     if (st === 'missing') {
       return (
-        <div
-          style={{
-            padding: '16px 20px',
-            borderRadius: 8,
-            background: 'var(--warn-bg)',
-            border: '1px solid #fde68a',
-            color: 'var(--warn)',
-            fontSize: 13,
-          }}
-        >
-          R2 上缺失产物文件 <strong className="mono">{name}</strong>（上传未完成或历史运行未包含该产物）。
+        <div className="alert-box alert-warn">
+          <span>
+            R2 上缺失产物文件 <strong className="mono">{name}</strong>（上传未完成或历史运行未包含该产物）。
+          </span>
         </div>
       );
     }
     return (
-      <div
-        style={{
-          padding: '16px 20px',
-          borderRadius: 8,
-          background: 'var(--neg-bg)',
-          border: '1px solid #fecaca',
-          color: 'var(--neg)',
-          fontSize: 13,
-        }}
-      >
-        读取 R2 产物 <strong className="mono">{name}</strong> 失败：{errText || '未知错误'}
+      <div className="alert-box alert-danger">
+        <span>
+          读取 R2 产物 <strong className="mono">{name}</strong> 失败：{errText || '未知错误'}
+        </span>
       </div>
     );
   }
@@ -520,9 +885,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             </button>
             <h1 className="panel-title mono" style={{ fontSize: 15 }}>{job.job_id}</h1>
             <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
-            {reconcileFailed && (
-              <span className="badge badge-failed">未通过对账</span>
-            )}
+            {reconcileFailed && <span className="badge badge-failed">未通过对账</span>}
             <span className="text-muted mono" style={{ fontSize: 12 }}>
               {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date}
             </span>
@@ -545,8 +908,17 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           </div>
         </div>
         {job.notes && (
-          <div style={{ padding: '10px 18px', fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-subtle)' }}>
-            <strong>备注：</strong>{job.notes}
+          <div
+            style={{
+              padding: '9px 18px',
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+              background: 'var(--bg-subtle)',
+              borderTop: '1px solid var(--border)',
+            }}
+          >
+            <strong>备注：</strong>
+            {job.notes}
             {Object.keys(job.params_override || {}).length > 0 && (
               <span className="mono" style={{ marginLeft: 12, color: 'var(--warn)' }}>
                 覆盖参数: {JSON.stringify(job.params_override)}
@@ -556,52 +928,38 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         )}
       </div>
 
-      {/* P1-2: Prominent top red banner when reconciliation fails (|return_diff_pp| > 1.0 pp) */}
+      {/* Prominent top red banner when reconciliation fails (|return_diff_pp| > 1.0 pp) */}
       {reconcileFailed && (
-        <div
-          className="panel"
-          role="alert"
-          style={{ borderColor: '#f87171', background: 'var(--neg-bg)' }}
-        >
-          <div
-            className="panel-body"
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 12,
-              flexWrap: 'wrap',
-              color: 'var(--neg)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-              <div style={{ fontSize: 13 }}>
-                <strong>未通过聚宽官方对账验收：</strong>
-                本地总收益 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
-                {' vs '}
-                聚宽官方参考 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
-                （偏差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超出 ±1.00 pp 验收门槛）。
-                请勿将当前结果作为策略优化或 A/B 结论。
-              </div>
+        <div className="alert-box alert-danger" role="alert">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+            <div>
+              <strong>RECONCILE FAILED // 未通过聚宽官方对账验收：</strong>
+              本地总收益 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
+              {' vs '}
+              聚宽官方参考 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
+              （偏差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超出 ±1.00 pp 验收门槛）。
+              请勿将当前结果作为策略优化或 A/B 结论。
             </div>
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              onClick={() => setTab('reconcile')}
-            >
-              查看对账差异明细 →
-            </button>
           </div>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => setTab('reconcile')}>
+            查看对账差异明细 →
+          </button>
         </div>
       )}
 
       {job.status === 'uploading' && (
-        <div
-          className="live-banner"
-          style={isStalled ? { background: 'var(--warn-bg)', borderColor: '#fcd34d', marginBottom: 0 } : { marginBottom: 0 }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: isStalled ? 'var(--warn)' : 'var(--brand)' }}>
+        <div className={`live-banner ${isStalled ? 'stalled' : ''}`} style={{ marginBottom: 0 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 13,
+              fontWeight: 600,
+              color: isStalled ? 'var(--warn)' : 'var(--brand-bright)',
+            }}
+          >
             <AlertTriangle size={15} />
             {isStalled
               ? `上传阶段进度停滞（${!runner?.online ? 'Mac mini 当前离线' : '超过 60 秒未收到完成确认'}，最后更新 ${liveStamp || '—'}）`
@@ -616,13 +974,13 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       )}
 
       {job.status === 'done' && run?.error && (
-        <div
-          className="panel"
-          style={{ borderColor: '#fcd34d', background: 'var(--warn-bg)' }}
-        >
-          <div className="panel-body" style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warn)', fontSize: 13 }}>
+        <div className="alert-box alert-warn">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <AlertTriangle size={15} style={{ flexShrink: 0 }} />
-            <span><strong>部分产物告警：</strong>{run.error}</span>
+            <span>
+              <strong>部分产物告警：</strong>
+              {run.error}
+            </span>
           </div>
         </div>
       )}
@@ -630,16 +988,14 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       {/* LIVE RUNNING MONITOR */}
       {showLiveMonitor && (
         <div className="stack-v">
-          <div
-            className="live-banner"
-            style={isStalled ? { background: 'var(--warn-bg)', borderColor: '#fcd34d' } : undefined}
-          >
+          <div className={`live-banner ${isStalled ? 'stalled' : ''}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14, color: isStalled ? 'var(--warn)' : undefined }}>
                   {isStalled ? (
                     <>
-                      进度停滞（{!runner?.online ? 'Mac mini 当前离线' : '逾 60 秒未收到新采样'}） · 最后模拟日 <span className="mono">{live?.current_date || '—'}</span>
+                      进度停滞（{!runner?.online ? 'Mac mini 当前离线' : '逾 60 秒未收到新采样'}） · 最后模拟日{' '}
+                      <span className="mono">{live?.current_date || '—'}</span>
                     </>
                   ) : (
                     <>
@@ -670,38 +1026,52 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
           <div className="kpi-grid">
             <div className="kpi-card">
-              <div className="kpi-label">实时累计收益</div>
+              <div className="kpi-label">LIVE // 实时累计收益</div>
               <div className={`kpi-value mono ${toneClass(live?.strategy_ret_pct)}`}>
                 {fmtPct(live?.strategy_ret_pct)}
               </div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">实时基准收益</div>
+              <div className="kpi-label">BENCH // 实时基准收益</div>
               <div className="kpi-value mono">{fmtPct(live?.benchmark_ret_pct)}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">实时最大回撤</div>
+              <div className="kpi-label">RISK // 实时最大回撤</div>
               <div className="kpi-value mono text-neg">{live ? `${live.max_dd_pct.toFixed(2)}%` : '—'}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">成交笔数 / 报错</div>
+              <div className="kpi-label">EXEC // 成交笔数与报错</div>
               <div className="kpi-value mono">
-                {live?.trade_count ?? 0} / <span className={(live?.error_count ?? 0) > 0 ? 'text-neg' : ''}>{live?.error_count ?? 0}</span>
+                {live?.trade_count ?? 0} /{' '}
+                <span className={(live?.error_count ?? 0) > 0 ? 'text-neg' : ''}>{live?.error_count ?? 0}</span>
               </div>
             </div>
           </div>
 
           <div className="grid-2">
             <section className="panel">
-              <div className="panel-header"><h2 className="panel-title">实时生长净值曲线（每 2 秒更新）</h2></div>
-              <div className="panel-body">
-                <EChartBox option={liveChartOption} height={320} />
+              <div className="panel-header">
+                <h2 className="panel-title">
+                  <span className="panel-tag">LIVE CURVE</span>
+                  实时生长净值曲线（每 2 秒更新）
+                </h2>
+              </div>
+              <div className="panel-body stack-v" style={{ gap: 10 }}>
+                <div className="chart-header-bar">
+                  <SeriesLegendBar items={liveLegend} />
+                </div>
+                <EChartBox option={liveChartOption} height={300} />
               </div>
             </section>
             <section className="panel">
-              <div className="panel-header"><h2 className="panel-title">实时运行日志流（最新 80 行）</h2></div>
+              <div className="panel-header">
+                <h2 className="panel-title">
+                  <span className="panel-tag">STDOUT</span>
+                  实时运行日志流（最新 80 行）
+                </h2>
+              </div>
               <div className="panel-body">
-                <div className="log-terminal" style={{ height: 320 }}>
+                <div className="log-terminal" style={{ height: 344 }}>
                   {filteredLogLines.length === 0 ? '等待 Mac mini 推送首条日志...' : filteredLogLines.join('\n')}
                 </div>
               </div>
@@ -710,42 +1080,44 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         </div>
       )}
 
-      {/* COMPLETED / HISTORICAL TABS (also shown during uploading once R2 curve.json is ready) */}
+      {/* COMPLETED / HISTORICAL TABS */}
       {showArtifactTabs && (
         <div className="stack-v">
           {run && (
             <div className="kpi-grid">
               <div className="kpi-card">
-                <div className="kpi-label">总收益 / 年化</div>
+                <div className="kpi-label">RET // 总收益与年化</div>
                 <div className={`kpi-value mono ${toneClass(run.total_return_pct)}`}>
                   {fmtPct(run.total_return_pct)}
                 </div>
                 <div className="kpi-sub mono">年化 {fmtPct(run.annualized_return_pct)}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">基准 / 超额收益</div>
+                <div className="kpi-label">ALPHA // 超额与基准</div>
                 <div className={`kpi-value mono ${toneClass(run.excess_return_pct)}`}>{fmtPct(run.excess_return_pct)}</div>
-                <div className="kpi-sub mono">基准 {fmtPct(run.benchmark_return_pct)}</div>
+                <div className="kpi-sub mono">
+                  基准 ({benchmarkCode}) {fmtPct(run.benchmark_return_pct)}
+                </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">最大回撤</div>
+                <div className="kpi-label">RISK // 最大回撤</div>
                 <div className={`kpi-value mono ${run.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                   {run.max_drawdown_pct !== undefined && run.max_drawdown_pct !== null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                 </div>
                 <div className="kpi-sub mono">谷底 {run.max_drawdown_date || '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">夏普比率 (rf=4% / 0%)</div>
+                <div className="kpi-label">SHARPE // 夏普 (4% / 0%)</div>
                 <div className="kpi-value mono">{run.sharpe_rf04?.toFixed(3) ?? '—'}</div>
                 <div className="kpi-sub mono">rf=0%: {run.sharpe_rf0?.toFixed(2) ?? '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">成交笔数 / 手续费</div>
+                <div className="kpi-label">EXEC // 成交与手续费</div>
                 <div className="kpi-value mono">{run.trades?.count ?? '—'}</div>
                 <div className="kpi-sub mono">费用 ¥{run.trades?.total_fee?.toFixed(0) ?? '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">日志报错 / 耗时</div>
+                <div className="kpi-label">SYS // 报错与耗时</div>
                 <div className={`kpi-value mono ${(run.trades?.error_count ?? 0) > 0 ? 'text-warn' : ''}`}>
                   {run.trades?.error_count ?? 0}
                 </div>
@@ -792,7 +1164,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               {tab === 'overview' && (
                 <div className="stack-v">
                   {curve ? (
-                    <EChartBox option={equityAndDdOption} height={420} />
+                    <div className="stack-v" style={{ gap: 10 }}>
+                      <div className="chart-header-bar">
+                        <SeriesLegendBar items={equityLegend} />
+                        <ReferenceIndexSelect
+                          id="detail-ref-index-select"
+                          value={refCode}
+                          onChange={handleChangeRef}
+                          loading={refLoading}
+                          error={refErr}
+                        />
+                      </div>
+                      <EChartBox option={equityAndDdOption} height={430} />
+                    </div>
                   ) : (
                     renderMissingState('curve.json', curveRes.status, curveRes.error)
                   )}
@@ -814,7 +1198,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           <tbody>
                             {run?.segments &&
                               Object.entries(run.segments).map(([k, seg]) => (
-                                <tr key={k} style={{ background: '#f8fafc' }}>
+                                <tr key={k} className="row-segment">
                                   <td>
                                     <strong>{k === 'bear_2023_2024' ? '下跌段' : k === 'bull_2024_2026' ? '上涨段' : k}</strong>
                                     <div className="mono text-muted" style={{ fontSize: 11 }}>{seg.start} ~ {seg.end}</div>
@@ -857,7 +1241,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           <tbody>
                             {heatmapYears.map(({ year, months }) => (
                               <tr key={year}>
-                                <td className="mono" style={{ fontWeight: 600 }}>{year}</td>
+                                <td className="mono" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{year}</td>
                                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => {
                                   const val = months[m];
                                   if (val === undefined) return <td key={m} className="heatmap-cell text-muted">—</td>;
@@ -880,19 +1264,24 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
               {tab === 'positions' && (
                 <div className="stack-v">
-                  <div>
-                    <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>6 大类资产仓位堆叠面积图（实际权益敞口一目了然）</h3>
+                  <div className="stack-v" style={{ gap: 10 }}>
+                    <h3 style={{ margin: 0, fontSize: 13 }}>6 大类资产仓位堆叠面积图（期末占比直显于图例）</h3>
                     {positions ? (
-                      <EChartBox option={positionsOption} height={340} />
+                      <>
+                        <div className="chart-header-bar">
+                          <SeriesLegendBar items={positionsLegend} />
+                        </div>
+                        <EChartBox option={positionsOption} height={340} />
+                      </>
                     ) : (
                       renderMissingState('positions.json', positionsRes.status, positionsRes.error)
                     )}
                   </div>
 
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                  <div className="stack-v" style={{ gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <h3 style={{ margin: 0, fontSize: 13 }}>
-                        Kernel 确认延迟与熔断诊断（红色区间 = 连续 ≥4 期卡档；橙色图钉 = 熔断事件）
+                        Kernel 确认延迟与熔断诊断（红色阴影 = 连续 ≥4 期卡档；琥珀图钉 = 熔断事件）
                       </h3>
                       <div className="toolbar">
                         {(
@@ -915,9 +1304,12 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     </div>
                     {signals ? (
                       <>
+                        <div className="chart-header-bar">
+                          <SeriesLegendBar items={signalsLegend} />
+                        </div>
                         <EChartBox option={signalsOption} height={300} />
                         {signals.stuck_spells.length > 0 && (
-                          <div style={{ marginTop: 10, fontSize: 12, color: 'var(--neg)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--neg)' }}>
                             共检测到 <strong>{signals.stuck_spells.length}</strong> 段卡档区间：
                             {signals.stuck_spells.map((sp, i) => (
                               <span key={i} className="mono" style={{ marginLeft: 8 }}>
@@ -927,7 +1319,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           </div>
                         )}
                         {signals.breaker_events && signals.breaker_events.length > 0 && (
-                          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--warn)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--warn)' }}>
                             共触发 <strong>{signals.breaker_events.length}</strong> 次熔断事件：
                             {signals.breaker_events.map((ev, i) => (
                               <span key={i} className="mono" style={{ marginLeft: 8 }}>
@@ -987,8 +1379,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   {transactions ? (
                     <>
                       <div>
-                        <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>单标的平仓盈亏贡献归因（排查利润集中度）</h3>
-                        <EChartBox option={symbolPnlOption} height={320} />
+                        <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>单标的平仓盈亏贡献归因（盈利 Top 8 与亏损 Bottom 6）</h3>
+                        <EChartBox option={symbolPnlOption} height={340} />
                       </div>
 
                       <div>
@@ -1056,7 +1448,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     <>
                       <div className="kpi-grid">
                         <div className="kpi-card">
-                          <div className="kpi-label">收益差（本地 - 聚宽）</div>
+                          <div className="kpi-label">DIFF // 收益差（本地 - 聚宽）</div>
                           <div className={`kpi-value mono ${reconcileFailed ? 'text-neg' : toneClass(recDiffPp)}`}>
                             {recDiffPp !== null && recDiffPp !== undefined
                               ? `${recDiffPp >= 0 ? '+' : ''}${recDiffPp.toFixed(2)} pp`
@@ -1065,13 +1457,13 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           <div className="kpi-sub">验收门槛：|偏差| ≤ 1.00 pp</div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">日收益相关系数</div>
+                          <div className="kpi-label">CORR // 日收益相关系数</div>
                           <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-pos' : 'text-warn'}`}>
                             {run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}
                           </div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">订单召回 / 精确率</div>
+                          <div className="kpi-label">MATCH // 订单召回与精确率</div>
                           <div className="kpi-value mono">
                             {run.reconcile.transactions?.recall_pct ?? '—'}% / {run.reconcile.transactions?.precision_pct ?? '—'}%
                           </div>
@@ -1080,7 +1472,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           </div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">成交均价偏差</div>
+                          <div className="kpi-label">FILL // 成交均价偏差</div>
                           <div className="kpi-value mono">
                             {run.reconcile.transactions?.mean_price_diff_pct != null
                               ? `${run.reconcile.transactions.mean_price_diff_pct}%`
@@ -1090,9 +1482,12 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                       </div>
 
                       {curve ? (
-                        <div>
-                          <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>本地回测 vs 聚宽官方净值叠加</h3>
-                          <EChartBox option={reconcileCurveOption} height={320} />
+                        <div className="stack-v" style={{ gap: 10 }}>
+                          <h3 style={{ margin: 0, fontSize: 13 }}>本地回测 vs 聚宽官方净值叠加</h3>
+                          <div className="chart-header-bar">
+                            <SeriesLegendBar items={reconcileLegend} />
+                          </div>
+                          <EChartBox option={reconcileCurveOption} height={330} />
                         </div>
                       ) : (
                         renderMissingState('curve.json', curveRes.status, curveRes.error)
@@ -1119,15 +1514,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               信号不一致调仓日明细（共 {signalReconcileRows.mismatches.length} 处）
                             </h3>
                             {signalReconcileRows.mismatches.length === 0 ? (
-                              <div
-                                style={{
-                                  padding: '12px 16px',
-                                  borderRadius: 8,
-                                  background: 'var(--pos-bg)',
-                                  color: 'var(--pos)',
-                                  fontSize: 13,
-                                }}
-                              >
+                              <div className="alert-box alert-success">
                                 全部 6 路 Kernel 信号在所有共同调仓日上 100% 一致。
                               </div>
                             ) : (
@@ -1177,17 +1564,17 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
               {tab === 'logs' && (
                 <div className="stack-v">
-                  {/* P1-5: Direct download bar for all 8 whitelisted R2 artifacts */}
+                  {/* Direct download bar for all 8 whitelisted R2 artifacts */}
                   <div
                     style={{
                       padding: '12px 14px',
-                      borderRadius: 8,
+                      borderRadius: 6,
                       background: 'var(--bg-subtle)',
                       border: '1px solid var(--border)',
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: 'var(--text-secondary)' }}>
-                      R2 原始与预聚合产物下载（白名单 8 文件）
+                    <div className="mono" style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 8, color: 'var(--text-secondary)' }}>
+                      ARTIFACTS // R2 原始与预聚合产物下载（白名单 8 文件）
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {ALL_WHITE_ARTIFACTS.map((fname) => {

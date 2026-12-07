@@ -6,6 +6,7 @@ import type { CompareResponse, JobWithRun, ReferenceSeriesResponse } from '../ty
 import {
   alignReferenceToDates,
   CHART_COLORS,
+  compactJobId,
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_LEGEND_BASE,
@@ -13,6 +14,7 @@ import {
   darkDataZoom,
   darkTooltip,
   REFERENCE_INDICES,
+  useIsMobile,
   type LegendChipItem,
   type LinePattern,
 } from '../utils/chartTheme';
@@ -60,6 +62,7 @@ function lastFinite(arr?: (number | null)[]): number | null {
 }
 
 export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: CompareViewProps) {
+  const isMobile = useIsMobile(768);
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -177,7 +180,8 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
     items.forEach((it, idx) => {
       const c = curves[it.job.job_id];
       const color = CHART_COLORS.compare[idx % CHART_COLORS.compare.length];
-      const tag = `[${String.fromCharCode(65 + idx)}] ${it.job.job_id}`;
+      const dispId = isMobile ? compactJobId(it.job.job_id).shortLabel : it.job.job_id;
+      const tag = `[${String.fromCharCode(65 + idx)}] ${dispId}`;
       const ddName = `[${String.fromCharCode(65 + idx)}] 回撤`;
 
       patternMap[tag] = 'solid';
@@ -265,14 +269,19 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
       overlayLegend: chips,
       overlayOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, type: 'scroll' },
         axisPointer: { link: [{ xAxisIndex: 'all' }] },
-        grid: [
-          { left: 54, right: 18, top: 34, height: '52%' },
-          { left: 54, right: 18, top: '66%', height: '21%' },
-        ],
-        dataZoom: darkDataZoom([0, 1]),
+        grid: isMobile
+          ? [
+              { left: 44, right: 16, top: 12, height: '54%' },
+              { left: 44, right: 16, top: '69%', height: '19%' },
+            ]
+          : [
+              { left: 54, right: 18, top: 34, height: '52%' },
+              { left: 54, right: 18, top: '66%', height: '21%' },
+            ],
+        dataZoom: darkDataZoom([0, 1], isMobile),
         xAxis: [
           {
             type: 'category',
@@ -287,7 +296,11 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
             data: dates,
             boundaryGap: false,
             axisLine: DARK_AXIS_LINE,
-            axisLabel: DARK_AXIS_LABEL,
+            axisLabel: {
+              ...DARK_AXIS_LABEL,
+              hideOverlap: true,
+              formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+            },
           },
         ],
         yAxis: [
@@ -307,7 +320,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         series: [...retSeries, ...ddSeries],
       },
     };
-  }, [items, dates, curves, alignedRef]);
+  }, [items, dates, curves, alignedRef, isMobile]);
 
   const { relativeOption, relativeLegend } = useMemo<{
     relativeOption: EChartsOption;
@@ -356,16 +369,22 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
       relativeLegend: chips,
       relativeOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
-        grid: { left: 54, right: 18, top: 34, bottom: 44 },
-        dataZoom: darkDataZoom(0),
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, type: 'scroll' },
+        grid: isMobile
+          ? { left: 44, right: 16, top: 12, bottom: 52 }
+          : { left: 54, right: 18, top: 34, bottom: 44 },
+        dataZoom: darkDataZoom(0, isMobile),
         xAxis: {
           type: 'category',
           data: dates,
           boundaryGap: false,
           axisLine: DARK_AXIS_LINE,
-          axisLabel: DARK_AXIS_LABEL,
+          axisLabel: {
+            ...DARK_AXIS_LABEL,
+            hideOverlap: true,
+            formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+          },
         },
         yAxis: {
           type: 'value',
@@ -375,7 +394,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         series,
       },
     };
-  }, [items, dates, curves]);
+  }, [items, dates, curves, isMobile]);
 
   function toggleId(jobId: string) {
     if (selectedIds.includes(jobId)) {
@@ -407,47 +426,53 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         <div className="panel-header">
           <div>
             <h1 className="panel-title">
-              <span className="panel-tag">COMPARE // A/B</span>
-              多任务交易日对齐对比（首个选中任务为基线 A，最多 4 个）
+              <span className="panel-tag">COMPARE</span>
+              A/B 多任务日期对齐对比（首项为基线 A）
             </h1>
-            <div className="text-muted" style={{ fontSize: 12, marginTop: 3 }}>
-              走服务端 <span className="mono">GET /api/compare</span> 按交易日并集对齐（缺失区间自动留白断点，绝不按下标错位拼接）
+            <div className="text-muted hide-mobile" style={{ fontSize: 12, marginTop: 3 }}>
+              走服务端 <span className="mono">GET /api/compare</span> 按交易日并集对齐（缺失区间自动留白断点）
             </div>
           </div>
           {selectedIds.length > 0 && (
             <button type="button" className="btn btn-sm" onClick={() => onChangeSelected([])}>
-              清空已选 ({selectedIds.length})
+              清空 ({selectedIds.length})
             </button>
           )}
         </div>
 
         <div className="panel-body stack-v">
-          {/* Full selector covering ALL done jobs */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 112, overflowY: 'auto', padding: '4px 0' }}>
+          {/* Selector chips covering ALL done jobs */}
+          <div className="compare-selector-pool">
             {allDoneJobs.map(({ job, run }) => {
               const idx = selectedIds.indexOf(job.job_id);
               const active = idx >= 0;
               const chipColor = active ? CHART_COLORS.compare[idx % CHART_COLORS.compare.length] : undefined;
+              const disp = isMobile ? compactJobId(job.job_id).shortLabel : job.job_id;
               return (
                 <button
                   key={job.job_id}
                   type="button"
-                  className="btn btn-sm mono"
+                  className="btn btn-sm mono compare-pick-chip"
                   style={
                     active
                       ? {
                           borderColor: chipColor,
                           color: chipColor,
-                          background: 'rgba(14, 165, 233, 0.12)',
+                          background: 'rgba(14, 165, 233, 0.14)',
                         }
                       : undefined
                   }
                   disabled={!active && selectedIds.length >= 4}
                   onClick={() => toggleId(job.job_id)}
-                  title={`${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
+                  title={`${job.job_id} · ${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
                 >
-                  {active ? `[${String.fromCharCode(65 + idx)}] ` : ''}
-                  {job.job_id}
+                  <span className="compare-chip-text">
+                    {active ? `[${String.fromCharCode(65 + idx)}] ` : ''}
+                    {disp}
+                  </span>
+                  {run?.total_return_pct != null && (
+                    <span className="compare-chip-ret">{fmtPct(run.total_return_pct)}</span>
+                  )}
                 </button>
               );
             })}
@@ -456,19 +481,19 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
           {activeIds.length < 2 && (
             <div
               style={{
-                padding: '28px 20px',
+                padding: '24px 16px',
                 textAlign: 'center',
                 background: 'var(--bg-subtle)',
                 borderRadius: 8,
                 border: '1px dashed var(--border-strong)',
               }}
             >
-              <div style={{ color: 'var(--text-secondary)', marginBottom: 10 }}>
-                请从上方或任务队列勾选 <strong>2 ~ 4 个</strong> 已完成任务进行对比（当前已选 {activeIds.length} 个）。
+              <div style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
+                请点选上方 <strong>2 ~ 4 个</strong> 已完成任务进行对比（已选 {activeIds.length} 个）。
               </div>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary"
                 onClick={() => onChangeSelected(allDoneJobs.slice(0, 2).map((x) => x.job.job_id))}
               >
                 一键填入最近 2 个已完成任务
@@ -491,26 +516,27 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <AlertTriangle size={15} style={{ flexShrink: 0 }} />
                     <span>
-                      <strong>注意：</strong>所选对比任务中包含<strong>未通过聚宽官方对账（收益偏差 &gt; 1pp）</strong>的运行，请先完成复权因子对账验收再下策略结论。
+                      <strong>注意：</strong>包含<strong>未通过聚宽官方对账（偏差 &gt; 1pp）</strong>的运行，请先完成复权对账验收再下结论。
                     </span>
                   </div>
                 </div>
               )}
 
-              {/* Metrics + Segments + True Diff Table */}
-              <div className="table-wrap">
-                <table className="data-table">
+              {/* Metrics + Segments + Diff Table with Sticky First Column on Mobile */}
+              <div className="table-wrap compare-table-wrap">
+                <table className="data-table compare-table">
                   <thead>
                     <tr>
-                      <th>指标 / 规格</th>
+                      <th className="sticky-col">{isMobile ? '指标' : '指标 / 规格'}</th>
                       {items.map((it, idx) => (
                         <th key={it.job.job_id} className="num">
                           <span
-                            className="mono"
+                            className="mono compare-col-hdr"
                             style={{ color: CHART_COLORS.compare[idx % CHART_COLORS.compare.length] }}
+                            title={it.job.job_id}
                           >
-                            {idx === 0 ? '[基线 A] ' : `[变体 ${String.fromCharCode(65 + idx)}] `}
-                            {it.job.job_id}
+                            [{String.fromCharCode(65 + idx)}]{' '}
+                            {isMobile ? compactJobId(it.job.job_id).slugPart.slice(0, 10) : it.job.job_id}
                           </span>
                         </th>
                       ))}
@@ -518,16 +544,31 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                   </thead>
                   <tbody>
                     <tr className={specDiffSet.has('strategy') ? 'row-highlight' : undefined}>
-                      <td>策略文件</td>
-                      {items.map((it) => (
-                        <td key={it.job.job_id} className="num mono">{it.job.strategy.split('/').pop()}</td>
-                      ))}
+                      <td className="sticky-col">策略文件</td>
+                      {items.map((it) => {
+                        const fname = it.job.strategy.split('/').pop() || it.job.strategy;
+                        const shortName = fname
+                          .replace(/^adaptive_satellite_/i, 'sat_')
+                          .replace(/^etf_rotation_/i, 'rot_');
+                        return (
+                          <td key={it.job.job_id} className="num mono" title={fname}>
+                            {isMobile ? shortName : fname}
+                          </td>
+                        );
+                      })}
                     </tr>
                     <tr className={specDiffSet.has('start_date') || specDiffSet.has('end_date') ? 'row-highlight' : undefined}>
-                      <td>回测区间</td>
+                      <td className="sticky-col">回测区间</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className="num mono">
-                          {it.job.start_date} ~ {it.job.end_date}
+                          {isMobile ? (
+                            <>
+                              <div>{it.job.start_date.slice(2)}</div>
+                              <div className="text-muted" style={{ fontSize: 10 }}>~{it.job.end_date.slice(2)}</div>
+                            </>
+                          ) : (
+                            `${it.job.start_date} ~ ${it.job.end_date}`
+                          )}
                         </td>
                       ))}
                     </tr>
@@ -536,8 +577,8 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                         .filter((d) => ['initial_cash', 'benchmark', 'price_mode'].includes(d.key))
                         .map((d) => (
                           <tr key={d.key} className="row-highlight">
-                            <td style={{ color: 'var(--warn)', fontWeight: 600 }}>
-                              {SPEC_LABELS[d.key] || d.key}（存在差异）
+                            <td className="sticky-col" style={{ color: 'var(--warn)', fontWeight: 600 }}>
+                              {SPEC_LABELS[d.key] || d.key}
                             </td>
                             {items.map((it) => (
                               <td key={it.job.job_id} className="num mono">
@@ -547,14 +588,14 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                           </tr>
                         ))}
                     <tr>
-                      <td>总收益（相对基线 A）</td>
+                      <td className="sticky-col">总收益</td>
                       {items.map((it, idx) => (
                         <td key={it.job.job_id} className="num mono">
                           <strong className={toneClass(it.run?.total_return_pct)}>
                             {fmtPct(it.run?.total_return_pct)}
                           </strong>
                           {idx > 0 && (
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                               {fmtDelta(it.run?.total_return_pct, baseRun?.total_return_pct)}
                             </div>
                           )}
@@ -562,7 +603,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>超额收益</td>
+                      <td className="sticky-col">超额收益</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className={`num mono ${toneClass(it.run?.excess_return_pct)}`}>
                           {fmtPct(it.run?.excess_return_pct)}
@@ -570,14 +611,14 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>最大回撤（相对基线 A）</td>
+                      <td className="sticky-col">最大回撤</td>
                       {items.map((it, idx) => (
                         <td key={it.job.job_id} className={`num mono ${it.run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                           {it.run?.max_drawdown_pct !== undefined && it.run?.max_drawdown_pct !== null
                             ? `${it.run.max_drawdown_pct.toFixed(2)}%`
                             : '—'}
                           {idx > 0 && (
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                               {fmtDelta(it.run?.max_drawdown_pct, baseRun?.max_drawdown_pct)}
                             </div>
                           )}
@@ -585,12 +626,12 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>夏普比率 (rf=4%)</td>
+                      <td className="sticky-col">{isMobile ? '夏普 (4%)' : '夏普 (rf=4%)'}</td>
                       {items.map((it, idx) => (
                         <td key={it.job.job_id} className="num mono">
                           {it.run?.sharpe_rf04?.toFixed(3) ?? '—'}
                           {idx > 0 && (
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                               {fmtDelta(it.run?.sharpe_rf04, baseRun?.sharpe_rf04, '')}
                             </div>
                           )}
@@ -598,7 +639,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>下跌段 (2023-01 ~ 2024-09)</td>
+                      <td className="sticky-col">{isMobile ? '下跌 23~24' : '下跌段 (23-01~24-09)'}</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className={`num mono ${toneClass(it.run?.segments?.bear_2023_2024?.strategy_pct)}`}>
                           {fmtPct(it.run?.segments?.bear_2023_2024?.strategy_pct)}
@@ -606,7 +647,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>上涨段 (2024-09 ~ 2026-08)</td>
+                      <td className="sticky-col">{isMobile ? '上涨 24~26' : '上涨段 (24-09~26-08)'}</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className={`num mono ${toneClass(it.run?.segments?.bull_2024_2026?.strategy_pct)}`}>
                           {fmtPct(it.run?.segments?.bull_2024_2026?.strategy_pct)}
@@ -614,24 +655,26 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       ))}
                     </tr>
                     <tr>
-                      <td>成交笔数 / 手续费 / 报错</td>
+                      <td className="sticky-col">{isMobile ? '笔/费/错' : '成交 / 费用 / 报错'}</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className="num mono">
-                          {it.run?.trades?.count ?? '—'} / ¥{it.run?.trades?.total_fee?.toFixed(0) ?? '—'} / {it.run?.trades?.error_count ?? 0}
+                          {it.run?.trades?.count ?? '—'}/{isMobile ? '' : ' '}¥{it.run?.trades?.total_fee?.toFixed(0) ?? '—'}/{isMobile ? '' : ' '}{it.run?.trades?.error_count ?? 0}
                         </td>
                       ))}
                     </tr>
                     {paramsDiff.length === 0 && specDiff.length === 0 && (
                       <tr>
-                        <td className="text-muted">参数覆盖差异</td>
+                        <td className="sticky-col text-muted">参数差异</td>
                         <td colSpan={items.length} className="num text-muted" style={{ fontSize: 12 }}>
-                          所选任务的区间、基准、撮合模式与 params_override 完全一致
+                          区间、基准、撮合模式与 params_override 完全一致
                         </td>
                       </tr>
                     )}
                     {paramsDiff.map((d) => (
                       <tr key={d.key} className="row-highlight">
-                        <td className="mono" style={{ color: 'var(--warn)', fontWeight: 600 }}>params.{d.key}</td>
+                        <td className="sticky-col mono" style={{ color: 'var(--warn)', fontWeight: 600 }}>
+                          {d.key}
+                        </td>
                         {items.map((it) => {
                           const val = d.values[it.job.job_id];
                           return (
@@ -658,7 +701,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       error={refErr}
                     />
                   </div>
-                  <EChartBox option={overlayOption} height={400} />
+                  <EChartBox option={overlayOption} height={isMobile ? 350 : 400} />
                 </div>
                 <div className="stack-v" style={{ gap: 10 }}>
                   <div className="chart-header-bar">
@@ -667,7 +710,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       REL // ((1+R_B)/(1+R_A) - 1)
                     </span>
                   </div>
-                  <EChartBox option={relativeOption} height={400} />
+                  <EChartBox option={relativeOption} height={isMobile ? 310 : 400} />
                 </div>
               </div>
             </>

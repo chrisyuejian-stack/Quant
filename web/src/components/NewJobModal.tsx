@@ -25,7 +25,6 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
   const [err, setErr] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Quick parameter helper fields
   const [rebalanceDays, setRebalanceDays] = useState('');
   const [growthMinScore, setGrowthMinScore] = useState('');
   const [conbondFixedWeight, setConbondFixedWeight] = useState('');
@@ -130,18 +129,26 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="drawer" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+      <form
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={cloneSource ? '复制为新回测对照任务' : '新建回测实验任务'}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+      >
+        <div className="sheet-grabber" aria-hidden="true" />
         <div className="drawer-header">
           <div>
-            <h2 style={{ margin: 0, fontSize: 16 }}>
-              {cloneSource ? '复制为新回测对照任务' : '手动新建回测任务'}
+            <h2 style={{ margin: 0, fontSize: 15 }}>
+              {cloneSource ? '复制为新回测对照任务' : '新建回测实验任务'}
             </h2>
-            <div className="text-muted" style={{ fontSize: 12 }}>
-              先写入 GitHub <span className="mono">main/jobs/</span>，再由 Mac mini 本地拉取执行
+            <div className="text-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+              写入 GitHub <span className="mono">main/jobs/</span> → Mac mini 自动拉取执行
             </div>
           </div>
-          <button type="button" className="btn btn-sm" onClick={onClose} aria-label="关闭">
-            <X size={15} />
+          <button type="button" className="btn btn-sm drawer-close-btn" onClick={onClose} aria-label="关闭">
+            <X size={16} />
           </button>
         </div>
 
@@ -156,7 +163,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
                   className="preset-btn"
                   onClick={() => applyPreset(p.spec, p.name)}
                 >
-                  <div style={{ fontWeight: 600, fontSize: 12 }}>{p.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: 12.5 }}>{p.name}</div>
                   <div className="text-muted" style={{ fontSize: 11, marginTop: 2 }}>{p.description}</div>
                 </button>
               ))}
@@ -173,13 +180,13 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
             >
               {strategiesData.strategies.map((s) => (
                 <option key={s.path} value={s.path}>
-                  {s.label} ({s.path})
+                  {s.label} ({s.path.split('/').pop()})
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="form-row-2">
+          <div className="form-row-2 mobile-keep-2col">
             <div className="form-field">
               <label className="form-label" htmlFor="job-start">开始日期</label>
               <input id="job-start" type="date" className="input mono" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
@@ -190,12 +197,13 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
             </div>
           </div>
 
-          <div className="form-row-2">
+          <div className="form-row-2 mobile-keep-2col">
             <div className="form-field">
               <label className="form-label" htmlFor="job-cash">初始资金 (元)</label>
               <input
                 id="job-cash"
                 type="number"
+                inputMode="numeric"
                 className="input mono"
                 min={10000}
                 step={10000}
@@ -222,7 +230,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
               <input
                 id="job-id-custom"
                 className="input mono"
-                placeholder="留空生成 YYYY-MM-DD_<16hex>_gui"
+                placeholder="留空自动生成短标识"
                 value={jobIdCustom}
                 onChange={(e) => setJobIdCustom(e.target.value)}
               />
@@ -230,9 +238,9 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
           </div>
 
           <div className="form-field">
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <label className="checkbox-row">
               <input type="checkbox" checked={reconcileOn} onChange={(e) => setReconcileOn(e.target.checked)} />
-              启用聚宽官方回测逐笔对账
+              <span>启用聚宽官方回测逐笔对账</span>
             </label>
             {reconcileOn && (
               <input
@@ -245,12 +253,13 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
           </div>
 
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
-            <div className="form-label" style={{ marginBottom: 8 }}>常用参数覆盖快捷填充（会实时写入下方 JSON）</div>
-            <div className="form-row-2">
+            <div className="form-label" style={{ marginBottom: 8 }}>单变量常用参数快捷覆盖（实时同步下方 JSON）</div>
+            <div className="form-row-2 mobile-keep-2col">
               <div className="form-field">
                 <label className="form-label">调仓周期 (rebalance_days)</label>
                 <input
                   className="input mono"
+                  inputMode="numeric"
                   placeholder="默认 5"
                   value={rebalanceDays}
                   onChange={(e) => {
@@ -260,10 +269,11 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">成长腿门槛 (growth_min_score)</label>
+                <label className="form-label">成长门槛 (growth_min_score)</label>
                 <input
                   className="input mono"
-                  placeholder="默认 0.0 (如 0.02)"
+                  inputMode="decimal"
+                  placeholder="默认 0.0"
                   value={growthMinScore}
                   onChange={(e) => {
                     setGrowthMinScore(e.target.value);
@@ -276,6 +286,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
               <label className="form-label">转债固定权重 (conbond_fixed_weight)</label>
               <input
                 className="input mono"
+                inputMode="decimal"
                 placeholder="默认 0.15 (如 0.10)"
                 value={conbondFixedWeight}
                 onChange={(e) => {
@@ -297,27 +308,23 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
           </div>
 
           <div className="form-field">
-            <label className="form-label" htmlFor="job-notes">实验假设与备注（写入 spec.json，Mac 执行后追加至 runs/index.csv）</label>
+            <label className="form-label" htmlFor="job-notes">实验假设与备注</label>
             <input
               id="job-notes"
               className="input"
-              placeholder="例如：单变量实验 - 成长腿门槛提高至 0.02 消除弱动量单押"
+              placeholder="例如：单变量实验 - 成长腿门槛提高至 0.02"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
 
-          {err && (
-            <div style={{ padding: '8px 12px', borderRadius: 6, background: 'var(--neg-bg)', color: 'var(--neg)', fontSize: 12 }}>
-              {err}
-            </div>
-          )}
+          {err && <div className="alert-box alert-danger">{err}</div>}
         </div>
 
         <div className="drawer-footer">
-          <button type="button" className="btn" onClick={onClose}>取消</button>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            <Play size={13} /> {submitting ? '正在提交至 GitHub...' : '提交并派发至 Mac mini'}
+          <button type="button" className="btn drawer-btn-cancel" onClick={onClose}>取消</button>
+          <button type="submit" className="btn btn-primary drawer-btn-submit" disabled={submitting}>
+            <Play size={14} /> {submitting ? '正在派发...' : '提交并派发至 Mac mini'}
           </button>
         </div>
       </form>

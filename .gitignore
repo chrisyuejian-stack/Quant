@@ -1,6 +1,11 @@
 
-# 回测输出：只提交 summary.json 和 runs/index.csv，大文件留在本地
+# 回测输出：只提交 summary.json / status.json / reconcile.json 和 runs/index.csv，大文件留在本地
 runs/*/*
 !runs/*/summary.json
-# 聚宽原始数据放在仓库外（~/jqsim/data），不进 git
+!runs/*/status.json
+!runs/*/reconcile.json
+# 聚宽原始数据与本地缓存不进 git
 *.csv.gz.part_*
+.cache/
+__pycache__/
+*.pyc

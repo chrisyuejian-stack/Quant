@@ -30,10 +30,13 @@
 - 导出结果预计较大（`[未核实]`，估计在百兆级别）；导出脚本会打成 ≤20MB 的分卷，方便经 GitHub 网页上传（单文件约 25MB 上限）。
 - 目标位置：`data/jq/`。数据一旦进库就会长期占用仓库空间，是否入库需要 User 确认。
 
-## 进度
-- 2026-11-30 已收到并入库（`data/jq/`）：`is_st / shibor_1w / margin_total / conbond_daily_median / check_pre_adjusted`（未压缩 csv）。
+## 进度与实测核对
+- 2026-11-30 已收到并入库（`data/jq/`）：`is_st / shibor_1w / margin_total / conbond_daily_median / check_pre_adjusted`。
 - 数据验证：`python3 tools/validate_macro_signals.py` — Layer1 的 liquidity / margin / conbond 三个信号在 176 个调仓日上与聚宽回测日志**全部一致（176/176）**。
-- 还缺：`trade_days`、`securities`、`px_index_etf`、`px_stock_2022..2026`、`fund_2022..2026`、`index_members_000852_2022..2026`。
+- **2026-12-02 核对发现（[Antigravity]）**：
+  1. `export_research_data.py` 使用 `fq=None` 导出的行情 `factor` 列全部为 `1.0`（`px_index_etf.csv` 0/21138 非1、`px_stock_2025` 0/1346706 非1），无法还原历史分红/前复权；已补写 `tools/jq_export/export_factor_supplement.py` 轻量导出真实 `factor`。
+  2. 核对 `v2.19_transaction.csv` 与 `px_index_etf.csv` 确认：聚宽 V2.19 回测在 `10:30` 下单的 ETF 成交价使用 **`10:30` 分钟价±滑点**（如 2023-01-10 买入 `511380.XSHG` 成交 `11.122`，低于当日开盘 `11.148`、高于收盘 `11.100`）。本地引擎先以 `open`（或 `mid`）跑通对账，视对账差距再决定是否补导 `10:30` 分钟价。
+- **2026-12-02 引擎与执行器已落地**：`engine/`（兼容层 + mmap 数据面板 + 对账器）、`runner/`（Mac mini `launchd` 自主执行器 + `prepare_data.py` + `setup_mac.sh`）、`jobs/`（任务队列协议）及 `tools/check.sh`。
 
 ## 性能实测（2026-12-01，云端容器：4 核 / 15GB 内存 / 约 60GB 空闲磁盘，Python 3.13，pandas 3.0.5）
 脚本：`tools/bench_data_layer.py`。数据：px_stock_2025 + px_stock_2026 部分（392 个交易日 × 5542 只股票，217 万行）。

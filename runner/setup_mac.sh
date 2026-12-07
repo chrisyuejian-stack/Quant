@@ -78,7 +78,31 @@ git ls-remote origin >/dev/null 2>&1 || {
   exit 1
 }
 
-echo "=== 6. 安装 launchd 常驻任务 ($PLIST_PATH) ==="
+echo "=== 6. 检查 Cloudflare 实时上报配置 ($JQSIME_HOME/secrets.env) ==="
+SECRETS_EXAMPLE="$JQSIME_HOME/secrets.env.example"
+cat > "$SECRETS_EXAMPLE" <<'SECEOF'
+CF_API_BASE=https://quant.chrisyuejian.app
+RUNNER_TOKEN=REPLACE_WITH_YOUR_64_HEX_RUNNER_TOKEN
+SECEOF
+chmod 600 "$SECRETS_EXAMPLE"
+if [ -f "$JQSIME_HOME/secrets.env" ]; then
+  chmod 600 "$JQSIME_HOME/secrets.env"
+  echo "✅ 已检测到 $JQSIME_HOME/secrets.env，测试 Cloudflare 心跳连通性..."
+  "$VENV_DIR/bin/python" -c "
+import sys; sys.path.insert(0, '$REPO_DIR')
+from runner.cf_client import CFClient
+cf = CFClient(secrets_path='$JQSIME_HOME/secrets.env')
+if cf.enabled:
+    cf.heartbeat(status='idle')
+    print('✅ Cloudflare 线上控制台心跳连通成功:', cf.api_base, 'runner_id=', cf.runner_id)
+else:
+    print('⚠️ secrets.env 未填完整 CF_API_BASE 或 RUNNER_TOKEN')
+" || echo "⚠️ Cloudflare 心跳暂未连通（请检查 Access Bypass /api/runner/* 或 RUNNER_TOKEN，本地回测不受影响）"
+else
+  echo "⚠️ 未检测到 $JQSIME_HOME/secrets.env（已生成示例 $SECRETS_EXAMPLE），当前将仅走 GitHub 模式。"
+fi
+
+echo "=== 7. 安装 launchd 常驻任务 ($PLIST_PATH) ==="
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -105,11 +129,15 @@ cat > "$PLIST_PATH" <<EOF
   <dict>
     <key>JQ_DATA_DIR</key>
     <string>$DATA_DIR</string>
+    <key>JQ_SECRETS_FILE</key>
+    <string>$JQSIME_HOME/secrets.env</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
     <key>PATH</key>
     <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>
   <key>StartInterval</key>
-  <integer>60</integer>
+  <integer>30</integer>
   <key>RunAtLoad</key>
   <true/>
   <key>StandardOutPath</key>
@@ -122,13 +150,13 @@ EOF
 
 launchctl unload "$PLIST_PATH" >/dev/null 2>&1 || true
 launchctl load "$PLIST_PATH"
-echo "✅ launchd 常驻服务已启动（每 60 秒自动拉取 GitHub 任务并推送结果）。"
+echo "✅ launchd 常驻服务已启动（每 30 秒心跳并扫描 GitHub 任务，实时推送至 quant.chrisyuejian.app）。"
 
-echo "=== 7. 立即执行首轮扫描 ==="
+echo "=== 8. 立即执行首轮扫描 ==="
 "$VENV_DIR/bin/python" "$REPO_DIR/runner/mac_runner.py" \
   --once \
   --watch-branch "$WATCH_BRANCH" \
   --results-branch "$RESULTS_BRANCH" \
   --data-dir "$DATA_DIR"
 
-echo "🎉 部署完成！日志位于: $LOG_DIR/runner.log"
+echo "🎉 部署完成！实时日志命令: tail -f $LOG_DIR/runner.log $LOG_DIR/runner.err.log"

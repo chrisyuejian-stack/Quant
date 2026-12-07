@@ -178,6 +178,9 @@ def run_backtest(
     params_override: Optional[Dict[str, Any]] = None,
     price_mode: str = 'open',
     benchmark_override: Optional[str] = None,
+    progress_cb=None,
+    progress_every: int = 5,
+    should_cancel=None,
 ) -> Dict[str, Any]:
     t0 = time.time()
     ds = DataStore(data_dir=data_dir)
@@ -222,7 +225,23 @@ def run_backtest(
     prev_total = float(initial_cash)
     prev_day_iter = prev_day
 
-    for d in all_days:
+    total_days = len(all_days)
+    peak_total = float(initial_cash)
+    max_dd_pct = 0.0
+    last_log_idx = 0
+    cancelled = False
+    step_every = max(1, int(progress_every))
+
+    for day_idx, d in enumerate(all_days):
+        if should_cancel is not None:
+            try:
+                if should_cancel():
+                    cancelled = True
+                    rt.log.warn(f'[engine] 收到取消指令，在 {d} 安全中止回测')
+                    break
+            except Exception:
+                pass
+
         d_str = _to_str(d)
         prev_str = _to_str(prev_day_iter)
         rt.context.previous_date = prev_day_iter
@@ -268,6 +287,11 @@ def run_backtest(
         tot_val = rt.context.portfolio.total_value
         day_pnl = tot_val - prev_total
         strat_ret_pct = (tot_val / initial_cash - 1.0) * 100.0
+        if tot_val > peak_total:
+            peak_total = tot_val
+        cur_dd_pct = ((tot_val / peak_total) - 1.0) * 100.0 if peak_total > 0 else 0.0
+        if cur_dd_pct < max_dd_pct:
+            max_dd_pct = cur_dd_pct
 
         bm_close = ds.get_px_scalar(bm_code, d_str, 'close')
         if np.isfinite(bm_close) and np.isfinite(bm_base) and bm_base > 0:
@@ -309,12 +333,39 @@ def run_backtest(
                 '仓位占比': f'{(mv / tot_val * 100.0) if tot_val > 0 else 0.0:.2f}%',
             })
 
+        if progress_cb is not None and (day_idx == 0 or (day_idx + 1) % step_every == 0 or day_idx == total_days - 1):
+            new_logs = [ln[:4000] for ln in rt.log.lines[last_log_idx:] if ln.strip()][-50:]
+            last_log_idx = len(rt.log.lines)
+            days_done = day_idx + 1
+            pct = round(days_done / total_days * 100.0, 2)
+            payload = {
+                'current_date': d_str,
+                'days_done': days_done,
+                'total_days': total_days,
+                'progress_pct': pct,
+                'strategy_ret_pct': round(float(strat_ret_pct), 2),
+                'benchmark_ret_pct': round(float(bm_ret_pct), 2),
+                'max_dd_pct': round(float(max_dd_pct), 2),
+                'trade_count': int(len(rt.transactions)),
+                'error_count': int(rt.log.error_count),
+                'curve_point': [d_str, round(float(strat_ret_pct), 2), round(float(bm_ret_pct), 2), round(float(cur_dd_pct), 2)],
+                'log_lines': new_logs,
+                'is_final': day_idx == total_days - 1,
+            }
+            try:
+                progress_cb(payload)
+            except Exception:
+                pass
+
         prev_total = tot_val
         prev_day_iter = d
 
     result_df = pd.DataFrame(result_rows)
-    result_df['时间_dt'] = pd.to_datetime(result_df['时间'])
-    metrics_df = result_df.set_index('时间_dt')
+    if not result_df.empty:
+        result_df['时间_dt'] = pd.to_datetime(result_df['时间'])
+        metrics_df = result_df.set_index('时间_dt')
+    else:
+        metrics_df = pd.DataFrame()
     tx_df = pd.DataFrame(rt.transactions)
     pos_df = pd.DataFrame(position_rows)
 
@@ -329,11 +380,13 @@ def run_backtest(
         'params_override': params_override or {},
         'elapsed_seconds': round(time.time() - t0, 2),
         'data_dir': ds.data_dir,
+        'cancelled': cancelled,
     })
 
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-        result_df.drop(columns=['时间_dt']).to_csv(os.path.join(out_dir, 'result.csv'), index=False)
+        out_res = result_df.drop(columns=['时间_dt']) if '时间_dt' in result_df.columns else result_df
+        out_res.to_csv(os.path.join(out_dir, 'result.csv'), index=False)
         tx_df.to_csv(os.path.join(out_dir, 'transaction.csv'), index=False)
         pos_df.to_csv(os.path.join(out_dir, 'position.csv'), index=False)
         with open(os.path.join(out_dir, 'log.txt'), 'w', encoding='utf-8') as f:

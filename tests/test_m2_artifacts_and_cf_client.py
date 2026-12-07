@@ -54,6 +54,8 @@ def test_build_artifacts_on_v219_export(tmp_path):
     sig = json.loads((run_dir / 'signals.json').read_text(encoding='utf-8'))
     assert len(sig['rebalance_dates']) == 176
     assert len(sig['stuck_spells']) == 7
+    assert len(sig['breaker_events']) == 15
+    assert sig['breaker_events'][0]['code'] == '159992.XSHE'
 
     tx = json.loads((run_dir / 'transactions.json').read_text(encoding='utf-8'))
     assert tx['summary']['total_count'] == 519

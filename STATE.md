@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
 
 ## 当前主导
-- **GPT (Codex)**（2026-12-07 接管 A~F 六组审计汇合修复；分支 `codex/engine-fixes-af`，按三条红线补齐实现与回归测试）。上一任：Gemini-Laptop。
+- **GPT (Codex)**（2026-12-07 完成 A~F 六组审计汇合修复；分支 `codex/engine-fixes-af`，Python 46 passed、Worker 30 passed、Web build 与 tools/check.sh 通过；验收见 `docs/engine_audit/validation_engine_fixes.md`，下一步提 PR 并核对 CI，正式全样本仍待 Mac 真实因子与分钟截面）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -15,6 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（极客深色终端 PWA、实时进度/图表/国内外参考指数对比/任务队列/手动触发，并与 GitHub 双向同步），完成引擎双盲审计汇合修复与真实 `factor` 对账验收后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [GPT] 已按 `plan_engine_fixes.md` 完成 A~F 实现及回归（未经其他 AI 交叉审阅）；三条红线由测试覆盖，未改运行策略。验收及 factor-only 推断限制见 `docs/engine_audit/validation_engine_fixes.md`。补导正式验收应显式启用严格因子开关；默认 CI 冒烟允许 unity_placeholder 并告警。
 - 2026-12-07 [Gemini-Laptop] **全平台可安装 PWA 与移动端（`<= 768px`）全面审计及原生级重构（PR #23 已合入并部署）**：
   - **PWA 全平台落地**：新增 `web/public/manifest.webmanifest`（`standalone`、快捷指令）、`180x180` `apple-touch-icon.png`、`192/512/maskable` 图标、安全区适配（`viewport-fit=cover` + `safe-area-inset`）、严禁缓存 `/api/*` 的 `sw.js`（HTML `Network-First`，静态资产 `Cache-First`），以及 Android/Chrome 一键安装 + iOS Safari 添加到主屏幕图文引导 `PwaInstallBanner.tsx`。
   - **移动端原生级交互与版式重构**：全站触控热区提升至 `38~44px`、表单输入 `16px` 根除 iOS 自动放大；紧凑单行顶栏 + 4 页签毛玻璃胶囊底栏（含实时运行脉冲红点与对比角标）；队列 `2x2` KPI 矩阵 + 3 列指标卡片 + 浮动对比快捷栏；详情页一屏直达 **5 等分胶囊子页签**、单图例防误触滚动图表、**按年分组 `4x3` 月度热力卡片**、**券商风持仓与交割单卡片**；A/B 对比表首列粘性 + 紧凑双列同屏；新建任务重构为 `92dvh` 圆角底部抽屉（Bottom Sheet）。

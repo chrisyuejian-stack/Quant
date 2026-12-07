@@ -15,21 +15,23 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
-- 2026-12-07 [Gemini-Mac] **线上 GUI 与 Mac mini 双向贯通代码全部完成**：
-  - `https://quant.chrisyuejian.app` 已于 deploy run `#47780841064` 全绿上线（自动创建 D1 `quant` & R2 `quant-artifacts`、迁移 `0001_init.sql`、注入 `RUNNER_TOKEN` 与 `GITHUB_TOKEN`）。
-  - 交付 M2（分支 `gemini/mac-runner-cf-v1`）：`engine/backtester.py` 非阻塞进度回调与取消中断、`engine/artifacts.py` 预聚合 4 个前端图表 JSON、`runner/cf_client.py` 零依赖心跳/2s 实时推流/R2 上传、`runner/mac_runner.py` 与 `setup_mac.sh` 升级（30s launchd 心跳 + 连通性自检），4 项 `pytest` 全部通过。
-  - **下一步（Mac mini 端一键拉新并打通首轮全样本对账）**：
-    1. User 在 Mac mini 终端执行 `cd ~/jqsim/Quant && git checkout main && git pull && bash runner/setup_mac.sh`，验证 `✅ Cloudflare 线上控制台心跳连通成功` 并观察 `https://quant.chrisyuejian.app` 实时曲线与 `runner-results` 推送；
-    2. 排查首轮 `2026-12-02_001_v219_reconcile` 逐笔对账报告，补导复权因子（`tools/jq_export/export_factor_supplement.py`），开始 V2.19 单变量 A/B 优化。
-- 2026-12-07 [Gemini-Mac] 已交叉审阅 GPT 的 `worker/`（PR #7，`public.ts` / `runner.ts` / `github.ts` / `wrangler.toml` 与 `web/` 和 `PROTOCOL.md` 100% 接口一致），并修复自动合并后触发部署链路（PR #10）。
-- 2026-12-07 [GPT] `codex/cf-worker-v1`：Worker 协议接口已实现并通过 27 项集成测试（PR #7 已合入 `main`）。
+- 2026-12-07 [Gemini-Mac] **🎉 全链路彻底打通并完成首次 3.6 年全样本对账（耗时 13.13 秒！）**：
+  - `Web GUI (quant.chrisyuejian.app) → Worker → D1 → GitHub main → Mac mini (13.13s 本地计算) → R2 + GitHub runner-results` 已实测双向全通！
+  - **首轮对账核心结果（`2026-12-02_001_v219_reconcile`）**：
+    - Kernel 信号几乎完美一致：`raw_pos 176/176`、`conf_pos 176/176`、`raw_sc 176/176`、`conf_sc 176/176`、`raw_act 175/176`、`conf_act 174/176`；基准收益 `23.69% == 23.69%`（0.00% 误差）。
+    - **已锁定收益差异根因（本地 `8.07%` vs 聚宽 `85.74%`）**：原 `fq=None` 导出的行情 `factor` 全为 `1.0`，而 `px_index_etf.csv` 在 2026 年发生了 **4 次大幅基金拆分**（`515880` 2026-02-03 `-65.7%` 1拆3、`512480` 2026-07-03 `-50.7%` 1拆2、`515880` 2026-07-06 `-52.1%` 1拆2、`159995` 2026-07-07 `-50.1%` 1拆2）以及 `515080` 多年分红（~20%）。无真实 `factor` 导致持仓份额未按拆分调整、净值凭空腰斩并触发假熔断！
+  - 已加固 `runner/cf_client.py`（OpenSSL 3.x `OP_IGNORE_UNEXPECTED_EOF` + `Connection: close` + 自动重试 + 上传前补 `claim`）修复跨境 TLS 偶发断流。
+  - **下一步（接棒指引）**：
+    1. User 在聚宽研究环境运行 `tools/jq_export/export_factor_supplement.py` 导出真实 `factor`（`px_index_etf_factor.csv.gz` + `px_factor_2022..2026.csv.gz`），放入 `~/Documents/jq_upload` 后在 Mac mini 跑 `bash runner/setup_mac.sh` 刷新缓存；
+    2. 在 `https://quant.chrisyuejian.app` 点一键重建「V2.19 全样本对账」，验证收益与 519 笔成交收敛到聚宽官方 `85.74%`；
+    3. 对账验收通过后，正式进入 V2.19 单变量 A/B 优化队列！
 
 ## 进行中的运行（runs）
-- `2026-12-02_001_v219_reconcile`（待 Mac mini 拉新 `setup_mac.sh` 后重跑并实时推流至 `https://quant.chrisyuejian.app` 及 `runner-results`）。
+- 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。
 
 ## 接下来的队列（按优先级）
-1. Mac mini 拉新启动并验收 `https://quant.chrisyuejian.app` 实时心跳、实时净值曲线、R2 全量图表与 GitHub `runner-results` 推送。
-2. 核实 `2026-12-02_001_v219_reconcile` 逐笔对账结果；视需要补导复权因子（`tools/jq_export/export_factor_supplement.py`）。
+1. User 在聚宽研究环境补导真实复权因子（`tools/jq_export/export_factor_supplement.py`），重跑对账验收通过（目标收益逼近 `85.74%`）。
+2. 在 Cloudflare Zero Trust 为 `https://quant.chrisyuejian.app` 开启 Access 邮箱登录保护（放行 `/api/runner/*`）。
 3. 对账通过后，直接在 `https://quant.chrisyuejian.app` 上开展单变量 A/B 实验优化 V2.19（确认延迟卡档、熔断漏洞修复、先卖后买、成长腿门槛等）。
 
 ## 等待 User（一次性配置，配置完之后全程全自动）

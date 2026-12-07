@@ -14,6 +14,7 @@ import os
 import queue
 import re
 import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -30,6 +31,13 @@ ARTIFACT_CONTENT_TYPES = {
     'transaction.csv': 'text/csv; charset=utf-8',
     'position.csv': 'text/csv; charset=utf-8',
 }
+
+
+def _build_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    # OpenSSL 3.x (如 macOS Anaconda Python 3.13) 遇 Cloudflare/跨境链路提前断流时容忍意外 EOF
+    ctx.options |= getattr(ssl, 'OP_IGNORE_UNEXPECTED_EOF', 0)
+    return ctx
 
 
 def sanitize_runner_id(raw: str) -> str:
@@ -76,6 +84,7 @@ class CFClient:
         self.runner_id = sanitize_runner_id(
             runner_id or os.environ.get('RUNNER_ID') or self.hostname or 'mac-mini-main'
         )
+        self._ssl_ctx = _build_ssl_context()
 
     @property
     def enabled(self) -> bool:
@@ -88,6 +97,7 @@ class CFClient:
         body_bytes: Optional[bytes] = None,
         content_type: str = 'application/json; charset=utf-8',
         timeout: float = 10.0,
+        retries: int = 1,
     ) -> Tuple[int, Optional[dict]]:
         if not self.enabled:
             return 0, None
@@ -95,33 +105,48 @@ class CFClient:
         headers = {
             'Authorization': f'Bearer {self.runner_token}',
             'User-Agent': 'QuantMacRunner/1.0',
+            'Connection': 'close',
         }
         if body_bytes is not None:
             headers['Content-Type'] = content_type
-        req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                status = resp.getcode()
-                raw = resp.read()
-                if not raw:
-                    return status, None
-                try:
-                    return status, json.loads(raw.decode('utf-8'))
-                except Exception:
-                    return status, None
-        except urllib.error.HTTPError as e:
-            err_body = ''
-            try:
-                err_body = e.read().decode('utf-8', errors='replace')[:300]
-            except Exception:
-                pass
-            raise RuntimeError(f'CF HTTP {e.code} {method} {path}: {err_body}') from e
-        except Exception as e:
-            raise RuntimeError(f'CF request error {method} {path}: {e}') from e
 
-    def _post_json(self, path: str, payload: dict, timeout: float = 10.0) -> Optional[dict]:
+        last_err: Optional[Exception] = None
+        for attempt in range(max(1, int(retries))):
+            req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
+            try:
+                open_kwargs = {'timeout': timeout}
+                if url.startswith('https://'):
+                    open_kwargs['context'] = self._ssl_ctx
+                with urllib.request.urlopen(req, **open_kwargs) as resp:
+                    status = resp.getcode()
+                    raw = resp.read()
+                    if not raw:
+                        return status, None
+                    try:
+                        return status, json.loads(raw.decode('utf-8'))
+                    except Exception:
+                        return status, None
+            except urllib.error.HTTPError as e:
+                err_body = ''
+                try:
+                    err_body = e.read().decode('utf-8', errors='replace')[:300]
+                except Exception:
+                    pass
+                err = RuntimeError(f'CF HTTP {e.code} {method} {path}: {err_body}')
+                # 4xx（除 408/429 外）为业务错误，不重试
+                if 400 <= e.code < 500 and e.code not in (408, 429):
+                    raise err from e
+                last_err = err
+            except Exception as e:
+                last_err = RuntimeError(f'CF request error {method} {path}: {e}')
+            if attempt + 1 < retries:
+                time.sleep(min(4.0, 0.4 * (2 ** attempt)))
+        assert last_err is not None
+        raise last_err
+
+    def _post_json(self, path: str, payload: dict, timeout: float = 10.0, retries: int = 3) -> Optional[dict]:
         data = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8')
-        _, resp = self._request('POST', path, body_bytes=data, timeout=timeout)
+        _, resp = self._request('POST', path, body_bytes=data, timeout=timeout, retries=retries)
         return resp
 
     def heartbeat(
@@ -142,7 +167,7 @@ class CFClient:
             'code_sha': (code_sha or '')[:200] or None,
             'data_summary': data_summary or {},
         }
-        resp = self._post_json('/api/runner/heartbeat', payload, timeout=timeout)
+        resp = self._post_json('/api/runner/heartbeat', payload, timeout=timeout, retries=3)
         if isinstance(resp, dict) and isinstance(resp.get('commands'), list):
             return resp['commands']
         return []
@@ -164,37 +189,34 @@ class CFClient:
             'code_sha': code_sha[:200],
             'spec': norm_spec,
         }
-        resp = self._post_json(f'/api/runner/jobs/{job_id}/claim', payload, timeout=10.0)
+        resp = self._post_json(f'/api/runner/jobs/{job_id}/claim', payload, timeout=10.0, retries=4)
         return resp if isinstance(resp, dict) else {'ok': True, 'cancel_requested': False}
 
-    def send_progress(self, job_id: str, payload: dict, timeout: float = 1.5) -> dict:
+    def send_progress(self, job_id: str, payload: dict, timeout: float = 2.5) -> dict:
         if not self.enabled:
             return {'ok': True, 'cancel_requested': False}
-        resp = self._post_json(f'/api/runner/jobs/{job_id}/progress', payload, timeout=timeout)
+        resp = self._post_json(f'/api/runner/jobs/{job_id}/progress', payload, timeout=timeout, retries=2)
         return resp if isinstance(resp, dict) else {'ok': True, 'cancel_requested': False}
 
-    def upload_artifact(self, job_id: str, name: str, file_path: str, retries: int = 3) -> bool:
+    def upload_artifact(self, job_id: str, name: str, file_path: str, retries: int = 5) -> bool:
         if not self.enabled or name not in ARTIFACT_CONTENT_TYPES or not os.path.isfile(file_path):
             return False
         with open(file_path, 'rb') as f:
             raw = f.read()
         ct = ARTIFACT_CONTENT_TYPES[name]
-        last_err = None
-        for attempt in range(retries):
-            try:
-                self._request(
-                    'PUT',
-                    f'/api/runner/jobs/{job_id}/artifacts/{name}',
-                    body_bytes=raw,
-                    content_type=ct,
-                    timeout=30.0,
-                )
-                return True
-            except Exception as e:
-                last_err = e
-                time.sleep(min(4.0, 0.5 * (2 ** attempt)))
-        print(f'[CF WARN] 上传产物失败 {name}: {last_err}', flush=True)
-        return False
+        try:
+            self._request(
+                'PUT',
+                f'/api/runner/jobs/{job_id}/artifacts/{name}',
+                body_bytes=raw,
+                content_type=ct,
+                timeout=30.0,
+                retries=retries,
+            )
+            return True
+        except Exception as e:
+            print(f'[CF WARN] 上传产物失败 {name}: {e}', flush=True)
+            return False
 
     def complete_job(
         self,
@@ -218,7 +240,7 @@ class CFClient:
         if finished_at:
             payload['finished_at'] = finished_at
         try:
-            self._post_json(f'/api/runner/jobs/{job_id}/complete', payload, timeout=15.0)
+            self._post_json(f'/api/runner/jobs/{job_id}/complete', payload, timeout=15.0, retries=4)
             return True
         except Exception as e:
             print(f'[CF WARN] complete 上报失败 ({job_id}): {e}', flush=True)
@@ -228,7 +250,7 @@ class CFClient:
         if not self.enabled:
             return False
         try:
-            self._post_json(f'/api/runner/commands/{int(cmd_id)}/ack', {}, timeout=5.0)
+            self._post_json(f'/api/runner/commands/{int(cmd_id)}/ack', {}, timeout=5.0, retries=3)
             return True
         except Exception as e:
             print(f'[CF WARN] ack_command 失败 ({cmd_id}): {e}', flush=True)

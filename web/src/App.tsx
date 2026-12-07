@@ -157,6 +157,7 @@ export function App() {
         {view === 'detail' && (
           <JobDetailView
             item={detailItem}
+            runner={overview?.runner || null}
             onBack={() => setView('jobs')}
             onClone={(j) => openNewModal(j)}
             onCancel={handleCancelJob}

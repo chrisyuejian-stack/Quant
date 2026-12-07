@@ -10,7 +10,7 @@ from pathlib import Path
 
 from engine.artifacts import build_artifacts
 from engine.backtester import run_backtest
-from runner.cf_client import CFClient, ProgressReporter, sanitize_runner_id
+from runner.cf_client import CFClient, HeartbeatDaemon, ProgressReporter, sanitize_runner_id
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -207,6 +207,86 @@ def test_cf_client_and_nonblocking_progress(tmp_path):
         assert cf.complete_job('j1', status='done', summary={'job_id': 'j1', 'total_return_pct': 1.2}, artifact_files=['curve.json']) is True
         assert received['complete']['status'] == 'done'
         assert received['auth_ok'] is True
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_p0_3_heartbeat_daemon_latest_sample_and_upload_deadline(tmp_path):
+    state = {'hb': 0, 'progress': [], 'cancelled': [], 'uploads': []}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def _send(self, code, obj):
+            raw = json.dumps(obj).encode('utf-8')
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            n = int(self.headers.get('Content-Length', '0'))
+            body = json.loads(self.rfile.read(n).decode('utf-8')) if n > 0 else {}
+            if self.path == '/api/runner/heartbeat':
+                state['hb'] += 1
+                cmds = [{'id': 9, 'job_id': 'j2', 'type': 'cancel'}] if state['hb'] >= 2 else []
+                self._send(200, {'ok': True, 'commands': cmds})
+            elif self.path.endswith('/progress'):
+                state['progress'].append(body)
+                self._send(200, {'ok': True, 'cancel_requested': False})
+            else:
+                self._send(200, {'ok': True})
+
+        def do_PUT(self):
+            n = int(self.headers.get('Content-Length', '0'))
+            if n > 0:
+                self.rfile.read(n)
+            fname = self.path.rsplit('/', 1)[-1]
+            # Simulate transactions.json failing with 502 while curve.json succeeds
+            if fname == 'transactions.json':
+                self._send(502, {'error': {'code': 'UPSTREAM', 'message': 'simulated R2 error'}})
+                return
+            state['uploads'].append(fname)
+            self._send(200, {'ok': True})
+
+    server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    try:
+        cf = CFClient(api_base=f'http://127.0.0.1:{port}', runner_token='tok', runner_id='mac')
+
+        # 1. HeartbeatDaemon fires independently and delivers cancel callback
+        hb = HeartbeatDaemon(cf, job_id='j2', code_sha='sha1', interval_sec=0.08, on_cancel=lambda c: state['cancelled'].append(c['id']))
+        hb.start()
+        time.sleep(0.28)
+        hb.stop()
+        assert state['hb'] >= 2
+        assert 9 in state['cancelled']
+
+        # 2. ProgressReporter retains LATEST sample inside throttle window and flushes on stop()
+        rep = ProgressReporter(cf, job_id='j2', code_sha='sha1', min_interval_sec=5.0, timeout_sec=1.0)
+        rep.start()
+        rep.emit({'current_date': '2023-01-03', 'days_done': 1, 'total_days': 10, 'progress_pct': 10.0})
+        rep.emit({'current_date': '2023-01-05', 'days_done': 5, 'total_days': 10, 'progress_pct': 50.0})
+        rep.emit({'current_date': '2023-01-10', 'days_done': 9, 'total_days': 10, 'progress_pct': 90.0})
+        rep.stop(drain_timeout=2.0)
+        # First sample (10%) sent immediately, intermediate 50% overwritten by 90% and flushed on stop()
+        assert [p['progress_pct'] for p in state['progress']] == [10.0, 90.0]
+
+        # 3. Single artifact upload failure returns False quickly within wall deadline without blocking other files
+        f_curve = tmp_path / 'curve.json'
+        f_tx = tmp_path / 'transactions.json'
+        f_curve.write_text('{}', encoding='utf-8')
+        f_tx.write_text('{}', encoding='utf-8')
+        t0 = time.monotonic()
+        assert cf.upload_artifact('j2', 'curve.json', str(f_curve), timeout=1.0, retries=2, max_wall_sec=2.0) is True
+        assert cf.upload_artifact('j2', 'transactions.json', str(f_tx), timeout=1.0, retries=2, max_wall_sec=1.5) is False
+        assert (time.monotonic() - t0) < 3.0
+        assert state['uploads'] == ['curve.json']
     finally:
         server.shutdown()
         server.server_close()

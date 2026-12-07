@@ -233,8 +233,10 @@ export interface OverviewResponse {
     total: number;
     queued: number;
     running: number;
+    uploading?: number;
     done: number;
     failed: number;
+    cancelled?: number;
   };
   active_job: JobWithRun | null;
   recent_jobs: JobWithRun[];

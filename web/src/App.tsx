@@ -15,13 +15,18 @@ import { CompareView } from './components/CompareView';
 import { JobDetailView } from './components/JobDetailView';
 import { JobsView, type JobFilterState } from './components/JobsView';
 import { NewJobModal } from './components/NewJobModal';
+import { PwaInstallBanner, usePwaInstall } from './components/PwaInstallBanner';
 import { TopBar, type PageView } from './components/TopBar';
 import type { JobRecord, JobSpec, JobWithRun, OverviewResponse, StrategiesResponse } from './types';
 
 const PAGE_SIZE = 50;
 
 export function App() {
-  const [view, setView] = useState<PageView>('jobs');
+  const [view, setView] = useState<PageView>(() => {
+    if (typeof window === 'undefined') return 'jobs';
+    const v = new URLSearchParams(window.location.search).get('view');
+    return v === 'compare' || v === 'detail' ? v : 'jobs';
+  });
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [jobs, setJobs] = useState<JobWithRun[]>([]);
   const [totalJobs, setTotalJobs] = useState<number>(0);
@@ -39,11 +44,16 @@ export function App() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [strategiesData, setStrategiesData] = useState<StrategiesResponse>({ strategies: [], presets: [] });
 
-  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [newModalOpen, setNewModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('action') === 'new';
+  });
   const [cloneSource, setCloneSource] = useState<JobRecord | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [demo] = useState(() => isDemoMode());
   const [apiError, setApiError] = useState<string | null>(null);
+
+  const pwa = usePwaInstall();
 
   const refreshAll = useCallback(async () => {
     try {
@@ -122,9 +132,15 @@ export function App() {
     return Array.from(byId.values());
   }, [donePool, jobs]);
 
+  function handleChangeView(next: PageView) {
+    setView(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function handleSelectJob(jobId: string) {
     setActiveJobId(jobId);
     setView('detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handleToggleCompare(jobId: string) {
@@ -151,6 +167,7 @@ export function App() {
     await refreshAll();
     setActiveJobId(res.job.job_id);
     setView('detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleCancelJob(jobId: string) {
@@ -167,11 +184,13 @@ export function App() {
     setNewModalOpen(true);
   }
 
+  const hasActiveRun = Boolean(overview?.active_job);
+
   return (
     <div className="app-shell">
       <TopBar
         view={view}
-        onChangeView={setView}
+        onChangeView={handleChangeView}
         runner={overview?.runner || null}
         compareCount={compareIds.length}
         syncing={syncing}
@@ -180,6 +199,17 @@ export function App() {
         demoMode={demo}
         apiError={apiError}
         onRetry={refreshAll}
+        canInstallPwa={pwa.canInstall}
+        onInstallPwa={pwa.triggerInstall}
+      />
+
+      <PwaInstallBanner
+        shouldShowBanner={pwa.shouldShowBanner}
+        iosDevice={pwa.iosDevice}
+        showIosGuide={pwa.showIosGuide}
+        onCloseIosGuide={() => pwa.setShowIosGuide(false)}
+        onInstall={pwa.triggerInstall}
+        onDismiss={pwa.dismissBanner}
       />
 
       <main className="main-content">
@@ -193,8 +223,9 @@ export function App() {
             authors={knownAuthors}
             onChangeFilters={setFilters}
             selectedCompareIds={compareIds}
+            onClearCompare={() => setCompareIds([])}
             onToggleCompare={handleToggleCompare}
-            onOpenCompare={() => setView('compare')}
+            onOpenCompare={() => handleChangeView('compare')}
             onSelectJob={handleSelectJob}
             onCloneJob={(j) => openNewModal(j)}
             onCancelJob={handleCancelJob}
@@ -205,7 +236,7 @@ export function App() {
           <JobDetailView
             item={detailItem}
             runner={overview?.runner || null}
-            onBack={() => setView('jobs')}
+            onBack={() => handleChangeView('jobs')}
             onClone={(j) => openNewModal(j)}
             onCancel={handleCancelJob}
           />
@@ -220,21 +251,54 @@ export function App() {
         )}
       </main>
 
-      <nav className="mobile-nav" aria-label="移动端导航">
-        <button type="button" className={view === 'jobs' ? 'active' : ''} onClick={() => setView('jobs')}>
-          <LayoutList size={18} />
+      <nav className="mobile-nav" aria-label="移动端底部主导航">
+        <button
+          id="mnav-jobs"
+          type="button"
+          className={view === 'jobs' ? 'active' : ''}
+          onClick={() => handleChangeView('jobs')}
+        >
+          <span className="mnav-icon-wrap">
+            <LayoutList size={19} />
+          </span>
           <span>队列</span>
         </button>
-        <button type="button" className={view === 'detail' ? 'active' : ''} onClick={() => setView('detail')}>
-          <Activity size={18} />
+
+        <button
+          id="mnav-detail"
+          type="button"
+          className={view === 'detail' ? 'active' : ''}
+          onClick={() => handleChangeView('detail')}
+        >
+          <span className="mnav-icon-wrap">
+            <Activity size={19} />
+            {hasActiveRun && <span className="mnav-dot-live" />}
+          </span>
           <span>详情</span>
         </button>
-        <button type="button" className={view === 'compare' ? 'active' : ''} onClick={() => setView('compare')}>
-          <GitCompare size={18} />
+
+        <button
+          id="mnav-compare"
+          type="button"
+          className={view === 'compare' ? 'active' : ''}
+          onClick={() => handleChangeView('compare')}
+        >
+          <span className="mnav-icon-wrap">
+            <GitCompare size={19} />
+            {compareIds.length > 0 && <span className="mnav-badge mono">{compareIds.length}</span>}
+          </span>
           <span>对比</span>
         </button>
-        <button type="button" onClick={() => openNewModal(null)}>
-          <Plus size={18} />
+
+        <button
+          id="mnav-new"
+          type="button"
+          className="mnav-action-new"
+          onClick={() => openNewModal(null)}
+        >
+          <span className="mnav-new-pill">
+            <Plus size={18} />
+          </span>
           <span>新建</span>
         </button>
       </nav>

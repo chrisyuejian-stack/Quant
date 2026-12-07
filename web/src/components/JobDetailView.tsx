@@ -16,6 +16,7 @@ import type {
 import {
   alignReferenceToDates,
   CHART_COLORS,
+  compactJobId,
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_LEGEND_BASE,
@@ -23,6 +24,7 @@ import {
   darkDataZoom,
   darkTooltip,
   REFERENCE_INDICES,
+  useIsMobile,
   type LegendChipItem,
   type LinePattern,
 } from '../utils/chartTheme';
@@ -49,7 +51,7 @@ interface ResourceBox<T> {
 const STATUS_LABEL: Record<string, string> = {
   queued: '排队中',
   running: '运行中',
-  uploading: '上传产物中',
+  uploading: '上传中',
   done: '已完成',
   failed: '失败',
   cancelled: '已取消',
@@ -109,6 +111,7 @@ function emptyRes<T>(): ResourceBox<T> {
 }
 
 export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDetailViewProps) {
+  const isMobile = useIsMobile(768);
   const [tab, setTab] = useState<DetailTab>('overview');
   const [live, setLive] = useState<JobLiveSnapshot | null>(item?.live || null);
   const [livePaused, setLivePaused] = useState(false);
@@ -266,9 +269,11 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       liveLegend: chips,
       liveChartOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, data: [stratName, bmName] },
-        grid: { left: 54, right: 18, top: 34, bottom: 32 },
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, data: [stratName, bmName] },
+        grid: isMobile
+          ? { left: 44, right: 10, top: 12, bottom: 28 }
+          : { left: 54, right: 18, top: 34, bottom: 32 },
         xAxis: {
           type: 'category',
           data: pts.map((p) => p[0]),
@@ -302,7 +307,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         ],
       },
     };
-  }, [live, benchmarkCode]);
+  }, [live, benchmarkCode, isMobile]);
 
   const alignedRef = useMemo(() => {
     if (!refCode || !refSeries || !curve?.dates.length) return null;
@@ -405,7 +410,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       name: ddName,
       color: CHART_COLORS.drawdown,
       pattern: 'area',
-      valueText: `最低 ${minDd.toFixed(2)}%`,
+      valueText: `${minDd.toFixed(2)}%`,
     });
 
     series.push({
@@ -425,14 +430,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       equityLegend: chips,
       equityAndDdOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, type: 'scroll' },
         axisPointer: { link: [{ xAxisIndex: 'all' }] },
-        grid: [
-          { left: 56, right: 20, top: 34, height: '54%' },
-          { left: 56, right: 20, top: '68%', height: '20%' },
-        ],
-        dataZoom: darkDataZoom([0, 1]),
+        grid: isMobile
+          ? [
+              { left: 44, right: 16, top: 12, height: '55%' },
+              { left: 44, right: 16, top: '70%', height: '18%' },
+            ]
+          : [
+              { left: 56, right: 20, top: 34, height: '54%' },
+              { left: 56, right: 20, top: '68%', height: '20%' },
+            ],
+        dataZoom: darkDataZoom([0, 1], isMobile),
         xAxis: [
           {
             type: 'category',
@@ -447,7 +457,11 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             data: curve.dates,
             boundaryGap: false,
             axisLine: DARK_AXIS_LINE,
-            axisLabel: DARK_AXIS_LABEL,
+            axisLabel: {
+              ...DARK_AXIS_LABEL,
+              hideOverlap: true,
+              formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+            },
           },
         ],
         yAxis: [
@@ -467,7 +481,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         series,
       },
     };
-  }, [curve, benchmarkCode, alignedRef]);
+  }, [curve, benchmarkCode, alignedRef, isMobile]);
 
   const { positionsOption, positionsLegend } = useMemo<{
     positionsOption: EChartsOption;
@@ -492,16 +506,22 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       positionsLegend: chips,
       positionsOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, data: positions.categories },
-        grid: { left: 52, right: 18, top: 34, bottom: 48 },
-        dataZoom: darkDataZoom(0),
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, data: positions.categories },
+        grid: isMobile
+          ? { left: 42, right: 16, top: 12, bottom: 52 }
+          : { left: 52, right: 18, top: 34, bottom: 48 },
+        dataZoom: darkDataZoom(0, isMobile),
         xAxis: {
           type: 'category',
           boundaryGap: false,
           data: positions.dates,
           axisLine: DARK_AXIS_LINE,
-          axisLabel: DARK_AXIS_LABEL,
+          axisLabel: {
+            ...DARK_AXIS_LABEL,
+            hideOverlap: true,
+            formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+          },
         },
         yAxis: {
           type: 'value',
@@ -525,7 +545,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         }),
       },
     };
-  }, [positions]);
+  }, [positions, isMobile]);
 
   const { signalsOption, signalsLegend } = useMemo<{
     signalsOption: EChartsOption;
@@ -576,15 +596,21 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       signalsLegend: chips,
       signalsOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, data: [rawName, confName] },
-        grid: { left: 52, right: 18, top: 34, bottom: 48 },
-        dataZoom: darkDataZoom(0),
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, data: [rawName, confName] },
+        grid: isMobile
+          ? { left: 42, right: 16, top: 12, bottom: 52 }
+          : { left: 52, right: 18, top: 34, bottom: 48 },
+        dataZoom: darkDataZoom(0, isMobile),
         xAxis: {
           type: 'category',
           data: signals.rebalance_dates,
           axisLine: DARK_AXIS_LINE,
-          axisLabel: DARK_AXIS_LABEL,
+          axisLabel: {
+            ...DARK_AXIS_LABEL,
+            hideOverlap: true,
+            formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+          },
         },
         yAxis: {
           type: 'value',
@@ -621,8 +647,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               breakerPoints.length > 0
                 ? {
                     symbol: 'pin',
-                    symbolSize: 38,
-                    label: { fontSize: 9, color: '#080d15', fontWeight: 'bold' },
+                    symbolSize: isMobile ? 32 : 38,
+                    label: { fontSize: 8.5, color: '#080d15', fontWeight: 'bold' },
                     tooltip: {
                       formatter: '{b}',
                     },
@@ -633,7 +659,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         ],
       },
     };
-  }, [signals, signalKey]);
+  }, [signals, signalKey, isMobile]);
 
   const symbolPnlOption = useMemo<EChartsOption>(() => {
     if (!transactions) return {};
@@ -647,21 +673,31 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     return {
       backgroundColor: 'transparent',
       tooltip: {
-        ...darkTooltip({}, '¥'),
+        ...darkTooltip({}, '¥', isMobile),
         axisPointer: { type: 'shadow' },
       },
-      grid: { left: 118, right: 28, top: 12, bottom: 28 },
+      grid: isMobile
+        ? { left: 96, right: 16, top: 10, bottom: 26 }
+        : { left: 118, right: 28, top: 12, bottom: 28 },
       xAxis: {
         type: 'value',
+        splitNumber: isMobile ? 3 : 5,
         axisLine: DARK_AXIS_LINE,
-        axisLabel: { ...DARK_AXIS_LABEL, formatter: '¥{value}' },
+        axisLabel: {
+          ...DARK_AXIS_LABEL,
+          hideOverlap: true,
+          formatter: (val: number) =>
+            isMobile && Math.abs(val) >= 10000
+              ? `¥${(val / 10000).toFixed(1).replace(/\.0$/, '')}w`
+              : `¥${val}`,
+        },
         splitLine: DARK_SPLIT_LINE,
       },
       yAxis: {
         type: 'category',
         data: display.map((x) => x.name),
         axisLine: DARK_AXIS_LINE,
-        axisLabel: { ...DARK_AXIS_LABEL, color: '#c8d6e8' },
+        axisLabel: { ...DARK_AXIS_LABEL, color: '#c8d6e8', fontSize: isMobile ? 10.5 : 11 },
       },
       series: [
         {
@@ -677,7 +713,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         },
       ],
     };
-  }, [transactions]);
+  }, [transactions, isMobile]);
 
   const { reconcileCurveOption, reconcileLegend } = useMemo<{
     reconcileCurveOption: EChartsOption;
@@ -708,10 +744,12 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       reconcileLegend: chips,
       reconcileCurveOption: {
         backgroundColor: 'transparent',
-        tooltip: darkTooltip(patternMap, '%'),
-        legend: { ...DARK_LEGEND_BASE, data: [locName, refName] },
-        grid: { left: 54, right: 18, top: 34, bottom: 44 },
-        dataZoom: darkDataZoom(0),
+        tooltip: darkTooltip(patternMap, '%', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, data: [locName, refName] },
+        grid: isMobile
+          ? { left: 44, right: 10, top: 12, bottom: 52 }
+          : { left: 54, right: 18, top: 34, bottom: 44 },
+        dataZoom: darkDataZoom(0, isMobile),
         xAxis: {
           type: 'category',
           data: curve.dates,
@@ -746,7 +784,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         ],
       },
     };
-  }, [curve]);
+  }, [curve, isMobile]);
 
   const heatmapYears = useMemo(() => {
     if (!curve?.monthly_returns) return [];
@@ -828,6 +866,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   }
 
   const { job, run } = item;
+  const idParts = compactJobId(job.job_id);
   const liveStamp = live?.updated_at || job.updated_at;
   const liveAgeMs = liveStamp ? Date.now() - Date.parse(liveStamp) : 0;
   const isStalled = isRunning && (!runner?.online || (Number.isFinite(liveAgeMs) && liveAgeMs > 60_000));
@@ -874,43 +913,57 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
   const uploadedSet = new Set(run?.artifact_files || []);
 
+  const SUB_TABS: { key: DetailTab; full: string; short: string }[] = [
+    { key: 'overview', full: '收益与分段总览', short: '总览' },
+    { key: 'positions', full: '仓位堆叠与 Kernel 信号', short: '仓位·信号' },
+    { key: 'transactions', full: '成交明细与盈亏归因', short: '成交·归因' },
+    { key: 'reconcile', full: '聚宽官方对账', short: '对账' },
+    { key: 'logs', full: '完整日志与产物下载', short: '日志·下载' },
+  ];
+
   return (
     <div className="stack-v">
-      {/* Header bar */}
+      {/* Header bar — clean 2-row hierarchy on mobile */}
       <div className="panel">
-        <div className="panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div className="panel-header detail-header-bar">
+          <div className="detail-nav-row">
             <button type="button" className="btn btn-sm" onClick={onBack}>
-              <ArrowLeft size={13} /> 返回队列
+              <ArrowLeft size={14} /> 返回队列
             </button>
-            <h1 className="panel-title mono" style={{ fontSize: 15 }}>{job.job_id}</h1>
+
+            <div className="detail-actions-right">
+              <button type="button" className="btn btn-sm" onClick={() => onClone(job)}>
+                <Copy size={13} /> 复制对照
+              </button>
+              {(isRunning || job.status === 'queued') && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onCancel(job.job_id)}
+                  disabled={job.cancel_requested}
+                >
+                  <Square size={12} /> {job.cancel_requested ? '取消中...' : '终止'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="detail-title-row">
+            <h1 className="panel-title mono detail-job-title" title={job.job_id}>
+              {isMobile ? idParts.shortLabel : job.job_id}
+            </h1>
             <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
             {reconcileFailed && <span className="badge badge-failed">未通过对账</span>}
-            <span className="text-muted mono" style={{ fontSize: 12 }}>
+            <span className="text-muted mono detail-meta-line">
               {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date}
             </span>
           </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-sm" onClick={() => onClone(job)}>
-              <Copy size={13} /> 复制为对照
-            </button>
-            {(isRunning || job.status === 'queued') && (
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={() => onCancel(job.job_id)}
-                disabled={job.cancel_requested}
-              >
-                <Square size={12} /> {job.cancel_requested ? '取消中...' : '终止任务'}
-              </button>
-            )}
-          </div>
         </div>
+
         {job.notes && (
           <div
             style={{
-              padding: '9px 18px',
+              padding: '9px 16px',
               fontSize: 12,
               color: 'var(--text-secondary)',
               background: 'var(--bg-subtle)',
@@ -920,7 +973,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             <strong>备注：</strong>
             {job.notes}
             {Object.keys(job.params_override || {}).length > 0 && (
-              <span className="mono" style={{ marginLeft: 12, color: 'var(--warn)' }}>
+              <span className="mono" style={{ marginLeft: 10, color: 'var(--warn)', wordBreak: 'break-word' }}>
                 覆盖参数: {JSON.stringify(job.params_override)}
               </span>
             )}
@@ -931,19 +984,18 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       {/* Prominent top red banner when reconciliation fails (|return_diff_pp| > 1.0 pp) */}
       {reconcileFailed && (
         <div className="alert-box alert-danger" role="alert">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              <strong>RECONCILE FAILED // 未通过聚宽官方对账验收：</strong>
-              本地总收益 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
+              <strong>未通过聚宽官方对账验收：</strong>
+              本地 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
               {' vs '}
-              聚宽官方参考 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
-              （偏差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超出 ±1.00 pp 验收门槛）。
-              请勿将当前结果作为策略优化或 A/B 结论。
+              聚宽 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
+              （差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超 ±1pp 门槛）。
             </div>
           </div>
           <button type="button" className="btn btn-danger btn-sm" onClick={() => setTab('reconcile')}>
-            查看对账差异明细 →
+            对账差异明细 →
           </button>
         </div>
       )}
@@ -962,13 +1014,13 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           >
             <AlertTriangle size={15} />
             {isStalled
-              ? `上传阶段进度停滞（${!runner?.online ? 'Mac mini 当前离线' : '超过 60 秒未收到完成确认'}，最后更新 ${liveStamp || '—'}）`
+              ? `上传阶段进度停滞（${!runner?.online ? 'Mac 离线' : '逾 60s 未确认'}）`
               : '回测计算已结束，正在向 Cloudflare R2 上传产物...'}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
             {curve
-              ? '已从 R2 检测到完整净值曲线，下方直接展示已上传完成的完整图表（不再停留在半截实时预览）。'
-              : '暂未在 R2 读到完整 curve.json，下方暂显示最后一条实时采样快照。'}
+              ? '已从 R2 检测到完整净值曲线，下方直接展示完整图表。'
+              : '暂未读到完整 curve.json，下方暂显示实时采样快照。'}
           </div>
         </div>
       )}
@@ -991,26 +1043,25 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           <div className={`live-banner ${isStalled ? 'stalled' : ''}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14, color: isStalled ? 'var(--warn)' : undefined }}>
+                <div style={{ fontWeight: 600, fontSize: 13.5, color: isStalled ? 'var(--warn)' : undefined }}>
                   {isStalled ? (
                     <>
-                      进度停滞（{!runner?.online ? 'Mac mini 当前离线' : '逾 60 秒未收到新采样'}） · 最后模拟日{' '}
+                      进度停滞（{!runner?.online ? 'Mac 离线' : '逾 60s 无更新'}） · 最后模拟日{' '}
                       <span className="mono">{live?.current_date || '—'}</span>
                     </>
                   ) : (
                     <>
-                      Mac mini 正在实时运行回测 · 当前模拟交易日 <span className="mono">{live?.current_date || '准备中...'}</span>
+                      Mac mini 实时回测中 · 模拟日 <span className="mono">{live?.current_date || '准备中...'}</span>
                     </>
                   )}
                 </div>
-                <div className="text-muted mono" style={{ fontSize: 12 }}>
+                <div className="text-muted mono" style={{ fontSize: 11.5 }}>
                   进度 {live?.days_done ?? 0} / {live?.total_days ?? 0} 天 ({live?.progress_pct?.toFixed(1) ?? '0.0'}%) · seq #{live?.seq ?? 0}
-                  {live?.updated_at ? ` · 更新于 ${live.updated_at}` : ''}
                 </div>
               </div>
               <button type="button" className="btn btn-sm" onClick={() => setLivePaused((v) => !v)}>
                 {livePaused ? <Play size={13} /> : <Pause size={13} />}
-                {livePaused ? '恢复 2s 轮询' : '暂停刷新'}
+                {livePaused ? '恢复轮询' : '暂停刷新'}
               </button>
             </div>
             <div className="progress-track">
@@ -1026,21 +1077,21 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
           <div className="kpi-grid">
             <div className="kpi-card">
-              <div className="kpi-label">LIVE // 实时累计收益</div>
+              <div className="kpi-label">LIVE // 累计收益</div>
               <div className={`kpi-value mono ${toneClass(live?.strategy_ret_pct)}`}>
                 {fmtPct(live?.strategy_ret_pct)}
               </div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">BENCH // 实时基准收益</div>
+              <div className="kpi-label">BENCH // 基准收益</div>
               <div className="kpi-value mono">{fmtPct(live?.benchmark_ret_pct)}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">RISK // 实时最大回撤</div>
+              <div className="kpi-label">RISK // 最大回撤</div>
               <div className="kpi-value mono text-neg">{live ? `${live.max_dd_pct.toFixed(2)}%` : '—'}</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">EXEC // 成交笔数与报错</div>
+              <div className="kpi-label">EXEC // 成交·报错</div>
               <div className="kpi-value mono">
                 {live?.trade_count ?? 0} /{' '}
                 <span className={(live?.error_count ?? 0) > 0 ? 'text-neg' : ''}>{live?.error_count ?? 0}</span>
@@ -1053,25 +1104,25 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               <div className="panel-header">
                 <h2 className="panel-title">
                   <span className="panel-tag">LIVE CURVE</span>
-                  实时生长净值曲线（每 2 秒更新）
+                  实时生长净值曲线
                 </h2>
               </div>
               <div className="panel-body stack-v" style={{ gap: 10 }}>
                 <div className="chart-header-bar">
                   <SeriesLegendBar items={liveLegend} />
                 </div>
-                <EChartBox option={liveChartOption} height={300} />
+                <EChartBox option={liveChartOption} height={isMobile ? 260 : 300} />
               </div>
             </section>
             <section className="panel">
               <div className="panel-header">
                 <h2 className="panel-title">
                   <span className="panel-tag">STDOUT</span>
-                  实时运行日志流（最新 80 行）
+                  实时运行日志流
                 </h2>
               </div>
               <div className="panel-body">
-                <div className="log-terminal" style={{ height: 344 }}>
+                <div className="log-terminal" style={{ height: isMobile ? 260 : 344 }}>
                   {filteredLogLines.length === 0 ? '等待 Mac mini 推送首条日志...' : filteredLogLines.join('\n')}
                 </div>
               </div>
@@ -1086,17 +1137,17 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           {run && (
             <div className="kpi-grid">
               <div className="kpi-card">
-                <div className="kpi-label">RET // 总收益与年化</div>
+                <div className="kpi-label">RET // 总收益</div>
                 <div className={`kpi-value mono ${toneClass(run.total_return_pct)}`}>
                   {fmtPct(run.total_return_pct)}
                 </div>
                 <div className="kpi-sub mono">年化 {fmtPct(run.annualized_return_pct)}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">ALPHA // 超额与基准</div>
+                <div className="kpi-label">ALPHA // 超额</div>
                 <div className={`kpi-value mono ${toneClass(run.excess_return_pct)}`}>{fmtPct(run.excess_return_pct)}</div>
                 <div className="kpi-sub mono">
-                  基准 ({benchmarkCode}) {fmtPct(run.benchmark_return_pct)}
+                  基准 {fmtPct(run.benchmark_return_pct)}
                 </div>
               </div>
               <div className="kpi-card">
@@ -1104,24 +1155,24 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                 <div className={`kpi-value mono ${run.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                   {run.max_drawdown_pct !== undefined && run.max_drawdown_pct !== null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                 </div>
-                <div className="kpi-sub mono">谷底 {run.max_drawdown_date || '—'}</div>
+                <div className="kpi-sub mono">{run.max_drawdown_date || '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">SHARPE // 夏普 (4% / 0%)</div>
+                <div className="kpi-label">SHARPE // 夏普</div>
                 <div className="kpi-value mono">{run.sharpe_rf04?.toFixed(3) ?? '—'}</div>
                 <div className="kpi-sub mono">rf=0%: {run.sharpe_rf0?.toFixed(2) ?? '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">EXEC // 成交与手续费</div>
+                <div className="kpi-label">EXEC // 成交笔数</div>
                 <div className="kpi-value mono">{run.trades?.count ?? '—'}</div>
                 <div className="kpi-sub mono">费用 ¥{run.trades?.total_fee?.toFixed(0) ?? '—'}</div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">SYS // 报错与耗时</div>
+                <div className="kpi-label">SYS // 报错·耗时</div>
                 <div className={`kpi-value mono ${(run.trades?.error_count ?? 0) > 0 ? 'text-warn' : ''}`}>
                   {run.trades?.error_count ?? 0}
                 </div>
-                <div className="kpi-sub mono">耗时 {run.elapsed_seconds ? `${run.elapsed_seconds.toFixed(1)}s` : '—'}</div>
+                <div className="kpi-sub mono">{run.elapsed_seconds ? `${run.elapsed_seconds.toFixed(1)}s` : '—'}</div>
               </div>
             </div>
           )}
@@ -1137,25 +1188,18 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
           <section className="panel">
             <div className="sub-tabs" role="tablist">
-              {(
-                [
-                  ['overview', '收益与分段总览'],
-                  ['positions', '仓位堆叠与 Kernel 信号'],
-                  ['transactions', '成交明细与盈亏归因'],
-                  ['reconcile', '聚宽官方对账'],
-                  ['logs', '完整日志与产物下载'],
-                ] as [DetailTab, string][]
-              ).map(([k, label]) => (
+              {SUB_TABS.map(({ key, full, short }) => (
                 <button
-                  key={k}
+                  key={key}
                   type="button"
                   role="tab"
-                  aria-selected={tab === k}
-                  className={`sub-tab ${tab === k ? 'active' : ''}`}
-                  onClick={() => setTab(k)}
+                  aria-selected={tab === key}
+                  className={`sub-tab ${tab === key ? 'active' : ''}`}
+                  onClick={() => setTab(key)}
                 >
-                  {label}
-                  {k === 'reconcile' && reconcileFailed ? ' (!)' : ''}
+                  <span className="hide-mobile">{full}</span>
+                  <span className="show-mobile-inline">{short}</span>
+                  {key === 'reconcile' && reconcileFailed ? ' (!)' : ''}
                 </button>
               ))}
             </div>
@@ -1166,7 +1210,6 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   {curve ? (
                     <div className="stack-v" style={{ gap: 10 }}>
                       <div className="chart-header-bar">
-                        <SeriesLegendBar items={equityLegend} />
                         <ReferenceIndexSelect
                           id="detail-ref-index-select"
                           value={refCode}
@@ -1174,8 +1217,9 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           loading={refLoading}
                           error={refErr}
                         />
+                        <SeriesLegendBar items={equityLegend} />
                       </div>
-                      <EChartBox option={equityAndDdOption} height={430} />
+                      <EChartBox option={equityAndDdOption} height={isMobile ? 350 : 430} />
                     </div>
                   ) : (
                     renderMissingState('curve.json', curveRes.status, curveRes.error)
@@ -1183,16 +1227,16 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
                   <div className="grid-2">
                     <div>
-                      <h3 style={{ margin: '0 0 10px', fontSize: 13 }}>分年度与熊牛分段检验（experiment_protocol.md）</h3>
+                      <h3 style={{ margin: '0 0 10px', fontSize: 13 }}>分年度与熊牛分段检验</h3>
                       <div className="table-wrap">
-                        <table className="data-table">
+                        <table className="data-table compact-mobile-table">
                           <thead>
                             <tr>
                               <th>区间</th>
                               <th className="num">策略</th>
                               <th className="num">基准</th>
                               <th className="num">超额</th>
-                              <th className="num">最大回撤</th>
+                              <th className="num">回撤</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1201,24 +1245,26 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                 <tr key={k} className="row-segment">
                                   <td>
                                     <strong>{k === 'bear_2023_2024' ? '下跌段' : k === 'bull_2024_2026' ? '上涨段' : k}</strong>
-                                    <div className="mono text-muted" style={{ fontSize: 11 }}>{seg.start} ~ {seg.end}</div>
+                                    <div className="mono text-muted" style={{ fontSize: 10.5 }}>
+                                      {seg.start.slice(2)}~{seg.end.slice(2)}
+                                    </div>
                                   </td>
                                   <td className={`num mono ${toneClass(seg.strategy_pct)}`}>{fmtPct(seg.strategy_pct)}</td>
                                   <td className="num mono">{fmtPct(seg.benchmark_pct)}</td>
                                   <td className={`num mono ${toneClass(seg.strategy_pct - seg.benchmark_pct)}`}>
                                     {fmtPct(seg.strategy_pct - seg.benchmark_pct)}
                                   </td>
-                                  <td className="num mono text-neg">{seg.max_dd_pct.toFixed(2)}%</td>
+                                  <td className="num mono text-neg">{seg.max_dd_pct.toFixed(1)}%</td>
                                 </tr>
                               ))}
                             {run?.annual &&
                               Object.entries(run.annual).map(([yr, a]) => (
                                 <tr key={yr}>
-                                  <td className="mono">{yr} 年</td>
+                                  <td className="mono">{yr}</td>
                                   <td className={`num mono ${toneClass(a.strategy_pct)}`}>{fmtPct(a.strategy_pct)}</td>
                                   <td className="num mono">{fmtPct(a.benchmark_pct)}</td>
                                   <td className={`num mono ${toneClass(a.excess_pct)}`}>{fmtPct(a.excess_pct)}</td>
-                                  <td className="num mono text-neg">{a.max_dd_pct.toFixed(2)}%</td>
+                                  <td className="num mono text-neg">{a.max_dd_pct.toFixed(1)}%</td>
                                 </tr>
                               ))}
                           </tbody>
@@ -1228,7 +1274,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
                     <div>
                       <h3 style={{ margin: '0 0 10px', fontSize: 13 }}>月度收益热力图 (%)</h3>
-                      <div className="table-wrap">
+                      {/* Desktop 13-col heatmap */}
+                      <div className="table-wrap desktop-table-wrap">
                         <table className="heatmap-table">
                           <thead>
                             <tr>
@@ -1257,6 +1304,33 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Mobile 4x3 year-grouped heatmap cards (zero horizontal scrolling!) */}
+                      <div className="mobile-heatmap-stack">
+                        {heatmapYears.map(({ year, months }) => (
+                          <div key={year} className="mobile-heatmap-year">
+                            <div className="mono mobile-heatmap-year-hdr">{year} 年月度分布</div>
+                            <div className="mobile-heatmap-grid">
+                              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => {
+                                const val = months[m];
+                                const style = val !== undefined ? heatBg(val) : { bg: 'rgba(148,163,184,0.05)', fg: '#5f7492' };
+                                return (
+                                  <div
+                                    key={m}
+                                    className="mobile-heatmap-cell mono"
+                                    style={{ background: style.bg, color: style.fg }}
+                                  >
+                                    <span className="mhc-month">{m}月</span>
+                                    <strong className="mhc-val">
+                                      {val === undefined ? '—' : val > 0 ? `+${val.toFixed(1)}%` : `${val.toFixed(1)}%`}
+                                    </strong>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1271,7 +1345,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                         <div className="chart-header-bar">
                           <SeriesLegendBar items={positionsLegend} />
                         </div>
-                        <EChartBox option={positionsOption} height={340} />
+                        <EChartBox option={positionsOption} height={isMobile ? 290 : 340} />
                       </>
                     ) : (
                       renderMissingState('positions.json', positionsRes.status, positionsRes.error)
@@ -1279,16 +1353,16 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   </div>
 
                   <div className="stack-v" style={{ gap: 10 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div className="signal-header-row">
                       <h3 style={{ margin: 0, fontSize: 13 }}>
-                        Kernel 确认延迟与熔断诊断（红色阴影 = 连续 ≥4 期卡档；琥珀图钉 = 熔断事件）
+                        Kernel 确认延迟与熔断诊断
                       </h3>
-                      <div className="toolbar">
+                      <div className="segmented-3col">
                         {(
                           [
-                            ['total_pos', 'Layer1 总仓位'],
-                            ['smallcap', 'Layer2A 小盘权重'],
-                            ['active', 'Factor Health 主动比例'],
+                            ['total_pos', '总仓位'],
+                            ['smallcap', '小盘权重'],
+                            ['active', '主动比例'],
                           ] as ['total_pos' | 'smallcap' | 'active', string][]
                         ).map(([k, lbl]) => (
                           <button
@@ -1307,23 +1381,23 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                         <div className="chart-header-bar">
                           <SeriesLegendBar items={signalsLegend} />
                         </div>
-                        <EChartBox option={signalsOption} height={300} />
+                        <EChartBox option={signalsOption} height={isMobile ? 265 : 300} />
                         {signals.stuck_spells.length > 0 && (
-                          <div style={{ fontSize: 12, color: 'var(--neg)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--neg)', lineHeight: 1.6 }}>
                             共检测到 <strong>{signals.stuck_spells.length}</strong> 段卡档区间：
                             {signals.stuck_spells.map((sp, i) => (
-                              <span key={i} className="mono" style={{ marginLeft: 8 }}>
+                              <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
                                 [{sp.series}: {sp.start_date}~{sp.end_date} ({sp.periods}期)]
                               </span>
                             ))}
                           </div>
                         )}
                         {signals.breaker_events && signals.breaker_events.length > 0 && (
-                          <div style={{ fontSize: 12, color: 'var(--warn)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--warn)', lineHeight: 1.6 }}>
                             共触发 <strong>{signals.breaker_events.length}</strong> 次熔断事件：
                             {signals.breaker_events.map((ev, i) => (
-                              <span key={i} className="mono" style={{ marginLeft: 8 }}>
-                                [{ev.date} {ev.code}: {ev.reason}]
+                              <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
+                                [{ev.date} {ev.code}]
                               </span>
                             ))}
                           </div>
@@ -1339,7 +1413,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                       <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>
                         期末持仓快照（{positions.latest_snapshot[0].date}）
                       </h3>
-                      <div className="table-wrap">
+                      {/* Desktop Table */}
+                      <div className="table-wrap desktop-table-wrap">
                         <table className="data-table">
                           <thead>
                             <tr>
@@ -1369,6 +1444,40 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Mobile Brokerage Holding Cards */}
+                      <div className="mobile-fin-list">
+                        {positions.latest_snapshot.map((p) => (
+                          <div key={p.code} className="mobile-fin-card">
+                            <div className="mfc-top">
+                              <div>
+                                <strong>{p.name}</strong>{' '}
+                                <span className="mono text-muted" style={{ fontSize: 11.5 }}>{p.code}</span>
+                                <span className="badge badge-queued" style={{ marginLeft: 6 }}>{p.category}</span>
+                              </div>
+                              <div className="mono" style={{ fontWeight: 700 }}>
+                                {p.weight_pct.toFixed(2)}%
+                              </div>
+                            </div>
+                            <div className="mfc-grid mono">
+                              <div>
+                                <span>市值</span>
+                                <strong>¥{p.market_value.toLocaleString()}</strong>
+                              </div>
+                              <div>
+                                <span>数量 × 现价</span>
+                                <strong>{p.shares.toLocaleString()} × {p.close.toFixed(3)}</strong>
+                              </div>
+                              <div style={{ textAlign: 'right' }}>
+                                <span>浮动盈亏</span>
+                                <strong className={p.float_pnl >= 0 ? 'text-pos' : 'text-neg'}>
+                                  {p.float_pnl >= 0 ? '+' : ''}¥{p.float_pnl.toFixed(1)}
+                                </strong>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1379,17 +1488,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   {transactions ? (
                     <>
                       <div>
-                        <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>单标的平仓盈亏贡献归因（盈利 Top 8 与亏损 Bottom 6）</h3>
-                        <EChartBox option={symbolPnlOption} height={340} />
+                        <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>单标的平仓盈亏贡献归因（Top 8 与 Bottom 6）</h3>
+                        <EChartBox option={symbolPnlOption} height={isMobile ? 310 : 340} />
                       </div>
 
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                          <h3 style={{ margin: 0, fontSize: 13 }}>逐笔成交明细（匹配 {filteredTx.length} 条，页面显示前 100 条）</h3>
-                          <div className="toolbar">
+                        <div className="tx-filter-header">
+                          <h3 style={{ margin: 0, fontSize: 13 }}>
+                            逐笔成交明细（匹配 {filteredTx.length} 条，展示前 100 条）
+                          </h3>
+                          <div className="tx-filter-controls">
                             <input
                               className="input"
-                              placeholder="筛选代码/名称/日期"
+                              placeholder="搜索代码 / 名称 / 日期"
                               value={txSearch}
                               onChange={(e) => setTxSearch(e.target.value)}
                             />
@@ -1400,7 +1511,9 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             </select>
                           </div>
                         </div>
-                        <div className="table-wrap">
+
+                        {/* Desktop Table */}
+                        <div className="table-wrap desktop-table-wrap">
                           <table className="data-table">
                             <thead>
                               <tr>
@@ -1434,6 +1547,40 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             </tbody>
                           </table>
                         </div>
+
+                        {/* Mobile Brokerage Execution Cards (交割单卡片) */}
+                        <div className="mobile-fin-list">
+                          {filteredTx.slice(0, 100).map((t, idx) => (
+                            <div key={`${t.date}-${t.code}-${idx}`} className="mobile-fin-card">
+                              <div className="mfc-top">
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <span className={`badge ${t.side === '买' ? 'badge-running' : 'badge-cancelled'}`}>
+                                    {t.side}
+                                  </span>
+                                  <strong>{t.name}</strong>
+                                  <span className="mono text-muted" style={{ fontSize: 11.5 }}>{t.code}</span>
+                                </div>
+                                <span className="mono text-muted" style={{ fontSize: 11.5 }}>{t.date}</span>
+                              </div>
+                              <div className="mfc-grid mono">
+                                <div>
+                                  <span>成交价 × 股数</span>
+                                  <strong>{t.price.toFixed(3)} × {Math.abs(t.shares)}</strong>
+                                </div>
+                                <div>
+                                  <span>成交额 (费¥{t.fee.toFixed(1)})</span>
+                                  <strong>¥{Math.abs(t.amount).toLocaleString()}</strong>
+                                </div>
+                                <div style={{ textAlign: 'right' }}>
+                                  <span>平仓盈亏</span>
+                                  <strong className={t.realized_pnl > 0 ? 'text-pos' : t.realized_pnl < 0 ? 'text-neg' : 'text-muted'}>
+                                    {t.realized_pnl !== 0 ? `${t.realized_pnl > 0 ? '+' : ''}¥${t.realized_pnl.toFixed(1)}` : '—'}
+                                  </strong>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </>
                   ) : (
@@ -1448,31 +1595,31 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     <>
                       <div className="kpi-grid">
                         <div className="kpi-card">
-                          <div className="kpi-label">DIFF // 收益差（本地 - 聚宽）</div>
+                          <div className="kpi-label">DIFF // 收益差</div>
                           <div className={`kpi-value mono ${reconcileFailed ? 'text-neg' : toneClass(recDiffPp)}`}>
                             {recDiffPp !== null && recDiffPp !== undefined
                               ? `${recDiffPp >= 0 ? '+' : ''}${recDiffPp.toFixed(2)} pp`
                               : '—'}
                           </div>
-                          <div className="kpi-sub">验收门槛：|偏差| ≤ 1.00 pp</div>
+                          <div className="kpi-sub">门槛：|偏差| ≤ 1.00 pp</div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">CORR // 日收益相关系数</div>
+                          <div className="kpi-label">CORR // 日收益相关</div>
                           <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-pos' : 'text-warn'}`}>
                             {run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}
                           </div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">MATCH // 订单召回与精确率</div>
-                          <div className="kpi-value mono">
+                          <div className="kpi-label">MATCH // 召回·精确</div>
+                          <div className="kpi-value mono" style={{ fontSize: isMobile ? 16 : 20 }}>
                             {run.reconcile.transactions?.recall_pct ?? '—'}% / {run.reconcile.transactions?.precision_pct ?? '—'}%
                           </div>
                           <div className="kpi-sub mono">
-                            匹配 {run.reconcile.transactions?.matched_orders ?? '—'} / 参考 {run.reconcile.transactions?.unique_ref_orders ?? '—'} 笔
+                            匹配 {run.reconcile.transactions?.matched_orders ?? '—'} / {run.reconcile.transactions?.unique_ref_orders ?? '—'} 笔
                           </div>
                         </div>
                         <div className="kpi-card">
-                          <div className="kpi-label">FILL // 成交均价偏差</div>
+                          <div className="kpi-label">FILL // 均价偏差</div>
                           <div className="kpi-value mono">
                             {run.reconcile.transactions?.mean_price_diff_pct != null
                               ? `${run.reconcile.transactions.mean_price_diff_pct}%`
@@ -1487,7 +1634,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           <div className="chart-header-bar">
                             <SeriesLegendBar items={reconcileLegend} />
                           </div>
-                          <EChartBox option={reconcileCurveOption} height={330} />
+                          <EChartBox option={reconcileCurveOption} height={isMobile ? 290 : 330} />
                         </div>
                       ) : (
                         renderMissingState('curve.json', curveRes.status, curveRes.error)
@@ -1519,14 +1666,14 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               </div>
                             ) : (
                               <div className="table-wrap">
-                                <table className="data-table">
+                                <table className="data-table compact-mobile-table">
                                   <thead>
                                     <tr>
-                                      <th>信号调仓日</th>
-                                      <th>信号通道</th>
-                                      <th className="num">本地引擎值 (%)</th>
-                                      <th className="num">聚宽官方参考 (%)</th>
-                                      <th className="num">差值 (pp)</th>
+                                      <th>调仓日</th>
+                                      <th>通道</th>
+                                      <th className="num">本地</th>
+                                      <th className="num">聚宽</th>
+                                      <th className="num">差(pp)</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -1574,9 +1721,9 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     }}
                   >
                     <div className="mono" style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 8, color: 'var(--text-secondary)' }}>
-                      ARTIFACTS // R2 原始与预聚合产物下载（白名单 8 文件）
+                      ARTIFACTS // R2 产物直链下载（8 文件）
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <div className="artifact-download-grid">
                       {ALL_WHITE_ARTIFACTS.map((fname) => {
                         const knownPresent = uploadedSet.size === 0 || uploadedSet.has(fname);
                         return (
@@ -1584,7 +1731,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             key={fname}
                             href={getArtifactUrl(job.job_id, fname)}
                             download={`${job.job_id}_${fname}`}
-                            className="btn btn-sm mono"
+                            className="btn btn-sm mono artifact-dl-btn"
                             style={{
                               textDecoration: 'none',
                               opacity: knownPresent ? 1 : 0.55,
@@ -1600,8 +1747,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
                   {logsRes.status === 'ready' || (isRunning && live?.log_tail) ? (
                     <>
-                      <div className="toolbar" style={{ justifyContent: 'space-between' }}>
-                        <div className="toolbar">
+                      <div className="log-filter-bar">
+                        <div className="log-filter-inputs">
                           <select
                             className="select"
                             value={logLevel}
@@ -1611,43 +1758,44 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             }}
                           >
                             <option value="ALL">全部日志级别</option>
-                            <option value="ERROR">仅 ERROR（资金不足/异常）</option>
+                            <option value="ERROR">仅 ERROR</option>
                             <option value="WARNING">仅 WARNING</option>
                             <option value="INFO">仅 INFO</option>
                           </select>
                           <input
                             className="input"
-                            style={{ width: 240 }}
-                            placeholder="关键词搜索（如 熔断 / 资金 / 信号日）"
+                            placeholder="搜索关键词（如 熔断 / 资金 / 信号日）"
                             value={logSearch}
                             onChange={(e) => {
                               setLogSearch(e.target.value);
                               setLogTailLimit(400);
                             }}
                           />
-                          <span className="text-muted mono" style={{ fontSize: 12 }}>
-                            当前渲染尾部 {visibleLogLines.length} / 共 {filteredLogLines.length} 行
-                          </span>
                         </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          {filteredLogLines.length > visibleLogLines.length && (
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => setLogTailLimit((n) => n + 800)}
-                            >
-                              往前多看 800 行
-                            </button>
-                          )}
-                          {logTailLimit > 400 && (
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => setLogTailLimit(400)}
-                            >
-                              仅看尾部 400 行
-                            </button>
-                          )}
+                        <div className="log-filter-meta">
+                          <span className="text-muted mono" style={{ fontSize: 11.5 }}>
+                            尾部 {visibleLogLines.length} / 共 {filteredLogLines.length} 行
+                          </span>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {filteredLogLines.length > visibleLogLines.length && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => setLogTailLimit((n) => n + 800)}
+                              >
+                                +800 行
+                              </button>
+                            )}
+                            {logTailLimit > 400 && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() => setLogTailLimit(400)}
+                              >
+                                重置 400 行
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="log-terminal">

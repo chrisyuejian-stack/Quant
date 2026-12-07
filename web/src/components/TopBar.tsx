@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, GitCompare, LayoutList, Plus, RefreshCw, Terminal } from 'lucide-react';
+import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, RefreshCw, Terminal } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
 export type PageView = 'jobs' | 'detail' | 'compare';
@@ -14,6 +14,8 @@ interface TopBarProps {
   demoMode: boolean;
   apiError?: string | null;
   onRetry?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 export function TopBar({
@@ -27,38 +29,42 @@ export function TopBar({
   demoMode,
   apiError,
   onRetry,
+  canInstallPwa,
+  onInstallPwa,
 }: TopBarProps) {
   const dotClass = !runner || !runner.online ? 'offline' : runner.status === 'running' ? 'running' : 'online';
   const shaSuffix = runner?.code_sha ? ` · #${runner.code_sha.slice(0, 7)}` : '';
-  const runnerLabel =
+  const runnerLabelFull =
     !runner || !runner.online
       ? 'MAC-MINI // OFFLINE'
       : runner.status === 'running'
         ? `MAC-MINI // EXEC${shaSuffix}`
         : `MAC-MINI // ONLINE${shaSuffix}`;
+  const runnerLabelShort =
+    !runner || !runner.online ? 'OFFLINE' : runner.status === 'running' ? 'EXEC' : 'ONLINE';
 
   return (
     <header className="topbar">
       {apiError && (
         <div className="error-banner" role="alert">
           <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-          <span>后端接口请求异常：{apiError}（已保留上次有效数据，绝不回退演示假数据）</span>
+          <span>后端接口异常：{apiError}</span>
           {onRetry && (
-            <button type="button" className="btn btn-sm" onClick={onRetry} style={{ padding: '2px 8px' }}>
-              立即重试
+            <button type="button" className="btn btn-sm" onClick={onRetry}>
+              重试
             </button>
           )}
         </div>
       )}
       {demoMode && (
         <div className="demo-banner">
-          显式演示夹具模式（URL 含 <span className="mono">?demo=1</span>）· 当前展示静态样例（85.74% 为聚宽历史参考，非本地引擎实测结果）。移除 <span className="mono">?demo=1</span> 返回真实数据。
+          演示夹具模式（<span className="mono">?demo=1</span>）· 静态样例非本地实测结果
         </div>
       )}
       <div className="topbar-inner">
         <div className="brand" onClick={() => onChangeView('jobs')}>
-          <div className="brand-mark">Q//LAB</div>
-          <div>
+          <div className="brand-mark">Q//</div>
+          <div className="brand-text-wrap">
             <div className="brand-title">QUANT.CONSOLE</div>
             <div className="brand-sub mono">quant.chrisyuejian.app · NODE://MAC-MINI</div>
           </div>
@@ -104,23 +110,44 @@ export function TopBar({
             }
           >
             <span className={`dot ${dotClass}`} />
-            <Terminal size={12} />
-            <span>{runnerLabel}</span>
+            <Terminal size={12} className="hide-mobile" />
+            <span className="runner-label-full">{runnerLabelFull}</span>
+            <span className="runner-label-short">{runnerLabelShort}</span>
           </div>
+
+          {canInstallPwa && onInstallPwa && (
+            <button
+              id="btn-install-pwa"
+              type="button"
+              className="btn btn-sm topbar-icon-btn"
+              onClick={onInstallPwa}
+              title="安装 QuantLab 到桌面 / 主屏幕"
+              aria-label="安装应用"
+            >
+              <Download size={14} />
+              <span className="hide-mobile">安装 App</span>
+            </button>
+          )}
 
           <button
             id="btn-sync-github"
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm topbar-icon-btn"
             onClick={onSync}
             disabled={syncing}
             title="同步 GitHub 任务与结果"
+            aria-label="同步 GitHub"
           >
-            <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-            同步
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            <span className="hide-mobile">同步</span>
           </button>
 
-          <button id="btn-new-backtest" type="button" className="btn btn-primary btn-sm" onClick={onNewJob}>
+          <button
+            id="btn-new-backtest"
+            type="button"
+            className="btn btn-primary btn-sm hide-mobile-flex"
+            onClick={onNewJob}
+          >
             <Plus size={14} />
             新建回测
           </button>

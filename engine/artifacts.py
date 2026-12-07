@@ -8,6 +8,7 @@
 - transactions.json（汇总 + 单标的归因 + 逐笔明细）
 """
 import json
+import csv
 import math
 import os
 import re
@@ -93,7 +94,7 @@ def _build_curve(run_dir: str, job_id: str, ref_prefix: Optional[str], initial_c
     bench = r['基准收益'].astype(float)
     excess = r['超额收益(%)'].astype(float)
     eq = 1.0 + strat / 100.0
-    dd = (eq / eq.cummax() - 1.0) * 100.0
+    dd = (eq / eq.cummax().clip(lower=1.0) - 1.0) * 100.0
 
     dt_idx = pd.to_datetime(r['date'])
     eq_s = pd.Series(eq.values, index=dt_idx)
@@ -138,22 +139,16 @@ def _build_curve(run_dir: str, job_id: str, ref_prefix: Optional[str], initial_c
 def _read_position_df(pos_path: str) -> pd.DataFrame:
     if not os.path.isfile(pos_path) or os.path.getsize(pos_path) == 0:
         return pd.DataFrame()
-    with open(pos_path, 'r', encoding='utf-8') as f:
-        header = f.readline().strip()
-        sample = f.readline().strip()
-    if not header or not sample:
+    with open(pos_path, 'r', encoding='utf-8', newline='') as handle:
+        rows = list(csv.reader(handle))
+    if not rows or not rows[0]:
         return pd.DataFrame()
-    # 兼容聚宽官方导出（表头 16 列、数据 17 列缺“总资产”）和本地引擎导出（表头完整）
-    h_cols = header.split(',')
-    s_cols = sample.split(',')
-    if len(h_cols) == 16 and len(s_cols) == 17:
-        cols = [
-            '日期', '品种', '标的', '多空', '数量', '可用数量', '收盘价/结算价', '市值/价值',
-            '盈亏/逐笔浮盈', '开仓均价', '期货均价', '保证金', '当日盈亏', '今手数',
-            '盈亏占比', '总资产', '仓位占比',
-        ]
-        return pd.read_csv(pos_path, names=cols, skiprows=1)
-    return pd.read_csv(pos_path)
+    header, records = rows[0], rows[1:]
+    if len(header) == 16 and '总资产' not in header:
+        # Official security rows include total assets but Cash rows omit that field.
+        header = header[:-1] + ['总资产', header[-1]]
+        records = [row[:-1] + ['', row[-1]] if len(row) == 16 else row for row in records if row]
+    return pd.DataFrame(records, columns=header)
 
 
 def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
@@ -192,7 +187,7 @@ def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
             piv[c] = 0.0
     piv['现金'] = (100.0 - piv[CATEGORIES[:-1]].sum(axis=1)).clip(lower=0.0)
 
-    last_date = p['日期'].max()
+    last_date = curve_dates[-1] if curve_dates else p['日期'].max()
     last_rows = p[p['日期'] == last_date]
     latest_snapshot = []
     for _, row in last_rows.iterrows():
@@ -327,7 +322,10 @@ def _build_transactions(run_dir: str, job_id: str) -> dict:
     if not os.path.isfile(tx_path) or os.path.getsize(tx_path) == 0:
         return empty
 
-    tx = pd.read_csv(tx_path)
+    try:
+        tx = pd.read_csv(tx_path)
+    except pd.errors.EmptyDataError:
+        return empty
     if tx.empty:
         return empty
 

@@ -7,6 +7,7 @@ export interface Bindings {
   GITHUB_WEBHOOK_SECRET?: string;
   GITHUB_REPO?: string;
   ACCESS_EMAIL?: string;
+  ACCESS_ENFORCE?: string;
 }
 export type Env = { Bindings: Bindings };
 export type Row = Record<string, any>;

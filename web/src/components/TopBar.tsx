@@ -1,4 +1,4 @@
-import { Activity, GitCompare, LayoutList, Plus, RefreshCw, Server } from 'lucide-react';
+import { Activity, AlertTriangle, GitCompare, LayoutList, Plus, RefreshCw, Server } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
 export type PageView = 'jobs' | 'detail' | 'compare';
@@ -12,6 +12,8 @@ interface TopBarProps {
   onSync: () => void;
   onNewJob: () => void;
   demoMode: boolean;
+  apiError?: string | null;
+  onRetry?: () => void;
 }
 
 export function TopBar({
@@ -23,6 +25,8 @@ export function TopBar({
   onSync,
   onNewJob,
   demoMode,
+  apiError,
+  onRetry,
 }: TopBarProps) {
   const dotClass = !runner || !runner.online ? 'offline' : runner.status === 'running' ? 'running' : 'online';
   const runnerLabel = !runner || !runner.online
@@ -33,9 +37,20 @@ export function TopBar({
 
   return (
     <header className="topbar">
+      {apiError && (
+        <div className="error-banner" role="alert">
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span>后端接口请求异常：{apiError}（已保留上次有效数据，绝不回退演示假数据）</span>
+          {onRetry && (
+            <button type="button" className="btn btn-sm" onClick={onRetry} style={{ padding: '2px 8px' }}>
+              立即重试
+            </button>
+          )}
+        </div>
+      )}
       {demoMode && (
         <div className="demo-banner">
-          演示模式（Cloudflare Worker 尚未部署或本地离线预览）· 当前展示真实 Adaptive Satellite V2.19 回测数据与模拟实时流；Worker 上线后自动无缝切换真实数据。
+          显式演示夹具模式（URL 含 <span className="mono">?demo=1</span>）· 当前展示静态样例（85.74% 为聚宽历史参考，非本地引擎实测结果）。移除 <span className="mono">?demo=1</span> 返回真实数据。
         </div>
       )}
       <div className="topbar-inner">

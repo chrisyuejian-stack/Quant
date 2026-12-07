@@ -24,6 +24,18 @@ export const runnerAuth = createMiddleware<Env>(async (c, next) => {
   await next();
 });
 export const humanAuth = createMiddleware<Env>(async (c, next) => {
+  const enforceJwt =
+    c.env.ACCESS_ENFORCE === "1" ||
+    c.env.ACCESS_ENFORCE?.toLowerCase() === "true";
+  if (enforceJwt) {
+    const jwt = (c.req.header("Cf-Access-Jwt-Assertion") ?? "").trim();
+    if (!jwt || jwt.split(".").length !== 3)
+      fail(
+        401,
+        "ACCESS_REQUIRED",
+        "Cloudflare Access JWT assertion required",
+      );
+  }
   if (
     c.env.ACCESS_EMAIL &&
     !(await constantTimeEqual(

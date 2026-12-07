@@ -247,7 +247,7 @@ body {
   font-size: 12px;
 }
 
-/* Demo banner */
+/* Demo & Error banners */
 .demo-banner {
   background: #fffbeb;
   border-bottom: 1px solid #fde68a;
@@ -255,6 +255,20 @@ body {
   font-size: 12px;
   padding: 6px 20px;
   text-align: center;
+}
+
+.error-banner {
+  background: var(--neg-bg);
+  border-bottom: 1px solid #fecaca;
+  color: var(--neg);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* Main container */

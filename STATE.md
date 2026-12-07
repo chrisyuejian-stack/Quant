@@ -1,13 +1,13 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Grok]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
 
 ## 当前主导
-- **Grok**（2026-12-07 审查已上线 GUI，写出 `docs/web_gui/review_grok_v1.md` 交给 Gemini 落地）。上一任：Gemini-Mac。
+- **Gemini-Laptop**（2026-12-07 接棒 Grok `docs/web_gui/review_grok_v1.md`，按 P0 → P1 分小步 PR 逐项落地）。上一任：Grok。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
-  - `Grok (Cursor)`（M2 `engine/artifacts.py` + `runner/cf_client.py` 已在 `main` 的 `c6ff01d`；本轮只交审查简报，不改功能代码）
+  - `Grok (Cursor)`（M2 `engine/artifacts.py` + `runner/cf_client.py` 已在 `main` 的 `c6ff01d`；已完成 `docs/web_gui/review_grok_v1.md` v1 审查简报）
   - `GPT (Codex)`（已完成 M1 `worker/`，PR #7 已合入 `main` 并通过 `Gemini-Mac` 交叉审阅）
   - `Claude`（额度恢复后可随时接回）
 
@@ -15,6 +15,10 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [Gemini-Laptop] **第 1 波 PR（`P0-1` + `P0-2`）已落地**：
+  - `P0-1`：`worker/src/middleware/auth.ts` 的 `humanAuth` 新增 `ACCESS_ENFORCE` 失败关闭开关（设为 `"1"` 时强制校验非空三段式 `Cf-Access-Jwt-Assertion`，覆盖全部人类读写与产物下载接口；`worker/wrangler.toml` 按审查要求暂置 `"0"`，待 User 在 Zero Trust 套上 Access 并仅 Bypass `/api/runner/*` 与 `/api/webhook/github` 后即刻切 `"1"`）；`GET /api/overview` 的 `runner` 严格按 `RunnerStatus` 字段白名单输出，剥离 `data_summary_json` 原文与宿主机 `data_dir` 绝对路径。
+  - `P0-2`：彻底移除 `web/src/api/client.ts` 请求失败时自动回退到 `85.74%` 演示夹具的生产路径（夹具仅在 URL 显式带 `?demo=1` 时开启），接口报错改为顶栏红色错误横幅 + 重试按钮并保留上次有效状态，杜绝真假数据混杂。
+  - **紧接下一步（第 2 波 PR）**：落地 `P0-3`（Runner 独立 15s 心跳守护、节流窗口保留最新进度、先推 Git `runner-results` 再传 R2、单文件超时不堵队列、Worker `PUT` 同步更新 `runs.status='uploading'` 与 `artifact_files`、UI `uploading` 加载已有 R2 曲线与停滞告警）。
 - 2026-12-07 [Grok] 已对照最新 `main`（`e36fcad`）和 `https://quant.chrisyuejian.app` 写完 v1 审查：`docs/web_gui/review_grok_v1.md`。**下一步给 Gemini**：按该文 P0 → P1 做小 PR，不要重写文中第 2 节点名保留的部分。P0 没关掉之前，不要把控制台上的收益当成对账通过或 A/B 结论。审查时生产上 `2026-12-07_8ca8d107de6c4f94_gui` 停在 `uploading`（live 冻结在 55.94% / 2025-01-09，R2 已有曲线但缺 `transactions.json`，`runner-results` 无此任务），人类 API 仍无 Access。
 - 2026-12-07 [Gemini-Mac] **🎉 全链路彻底打通并完成首次 3.6 年全样本对账（耗时 13.13 秒！）**：
   - `Web GUI (quant.chrisyuejian.app) → Worker → D1 → GitHub main → Mac mini (13.13s 本地计算) → R2 + GitHub runner-results` 已实测双向全通！

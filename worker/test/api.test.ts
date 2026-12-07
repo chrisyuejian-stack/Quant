@@ -138,7 +138,38 @@ describe("authentication and validation", () => {
       ).status,
     ).toBe(401);
   });
-  it("enforces optional Access identity and browser same origin", async () => {
+  it("enforces fail-closed ACCESS_ENFORCE JWT, optional ACCESS_EMAIL, and browser same origin", async () => {
+    for (const [path, method] of [
+      ["/overview", "GET"],
+      ["/jobs", "GET"],
+      ["/jobs", "POST"],
+      ["/jobs/job_001/cancel", "POST"],
+      ["/jobs/job_001/artifacts/log.txt", "GET"],
+    ] as const) {
+      const noJwt = await app.request(
+        "https://quant.test/api" + path,
+        { method },
+        { ...env, ACCESS_ENFORCE: "1" },
+        createExecutionContext(),
+      );
+      expect(noJwt.status).toBe(401);
+      expect((await json(noJwt)).error.code).toBe("ACCESS_REQUIRED");
+    }
+    const badJwt = await app.request(
+      "https://quant.test/api/overview",
+      { headers: { "Cf-Access-Jwt-Assertion": "not-a-jwt" } },
+      { ...env, ACCESS_ENFORCE: "1" },
+      createExecutionContext(),
+    );
+    expect(badJwt.status).toBe(401);
+    const okJwt = await app.request(
+      "https://quant.test/api/overview",
+      { headers: { "Cf-Access-Jwt-Assertion": "hdr.payload.sig" } },
+      { ...env, ACCESS_ENFORCE: "1" },
+      createExecutionContext(),
+    );
+    expect(okJwt.status).toBe(200);
+
     const r = await app.request(
       "https://quant.test/api/jobs",
       {},
@@ -236,7 +267,7 @@ describe("runner lifecycle", () => {
         runner_id: "mac",
         status: "idle",
         hostname: "mac",
-        data_summary: { days: 100 },
+        data_summary: { days: 100, data_dir: "/Users/chen/jqsim/data" },
       },
       true,
     );
@@ -313,6 +344,8 @@ describe("runner lifecycle", () => {
     ).toBe(200);
     const overview = await json(await req("/overview"));
     expect(overview.runner.online).toBe(true);
+    expect(overview.runner.data_summary_json).toBeUndefined();
+    expect(overview.runner.data_summary).toEqual({ days: 100 });
     expect(overview.stats.done).toBe(1);
   });
   it("ignores duplicate/old progress; retains only last 80 log lines", async () => {

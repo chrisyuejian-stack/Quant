@@ -29,21 +29,26 @@ export function App() {
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [cloneSource, setCloneSource] = useState<JobRecord | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [demo, setDemo] = useState(false);
+  const [demo] = useState(() => isDemoMode());
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const refreshAll = useCallback(async () => {
-    const [ov, list] = await Promise.all([getOverview(), getJobs()]);
-    setOverview(ov);
-    setJobs(list);
-    setDemo(isDemoMode());
-    if (!activeJobId && list.length > 0) {
-      setActiveJobId(ov.active_job?.job.job_id || list[0].job.job_id);
+    try {
+      const [ov, list] = await Promise.all([getOverview(), getJobs()]);
+      setOverview(ov);
+      setJobs(list);
+      setApiError(null);
+      setActiveJobId((prev) => prev || ov.active_job?.job.job_id || list[0]?.job.job_id || null);
+    } catch (err) {
+      setApiError((err as Error).message || '请求后端 API 失败');
     }
-  }, [activeJobId]);
+  }, []);
 
   useEffect(() => {
     refreshAll();
-    getStrategies().then(setStrategiesData);
+    getStrategies()
+      .then(setStrategiesData)
+      .catch((err) => setApiError((prev) => prev || (err as Error).message || '读取策略列表失败'));
   }, [refreshAll]);
 
   // Background adaptive polling: 2.5s when a job is running, 15s when idle
@@ -62,9 +67,13 @@ export function App() {
       return;
     }
     let alive = true;
-    getJobDetail(activeJobId).then((res) => {
-      if (alive) setDetailItem(res);
-    });
+    getJobDetail(activeJobId)
+      .then((res) => {
+        if (alive) setDetailItem(res);
+      })
+      .catch((err) => {
+        if (alive) setApiError((err as Error).message || '读取任务详情失败');
+      });
     return () => {
       alive = false;
     };
@@ -88,6 +97,8 @@ export function App() {
     try {
       await triggerSync();
       await refreshAll();
+    } catch (err) {
+      setApiError((err as Error).message || '手动同步失败');
     } finally {
       setSyncing(false);
     }
@@ -101,8 +112,12 @@ export function App() {
   }
 
   async function handleCancelJob(jobId: string) {
-    await cancelJob(jobId);
-    await refreshAll();
+    try {
+      await cancelJob(jobId);
+      await refreshAll();
+    } catch (err) {
+      setApiError((err as Error).message || '取消任务失败');
+    }
   }
 
   function openNewModal(source: JobRecord | null = null) {
@@ -121,6 +136,8 @@ export function App() {
         onSync={handleSync}
         onNewJob={() => openNewModal(null)}
         demoMode={demo}
+        apiError={apiError}
+        onRetry={refreshAll}
       />
 
       <main className="main-content">

@@ -1,0 +1,74 @@
+name: Deploy Cloudflare GUI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'worker/**'
+      - '.github/workflows/deploy-cloudflare.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build Web & Deploy Worker to quant.chrisyuejian.app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check deployment readiness
+        id: ready
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ ! -f worker/wrangler.toml ] || [ ! -f worker/package.json ]; then
+            echo "worker not initialized yet; skipping deploy."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret not set yet; skipping deploy."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build frontend (web/)
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          if [ -f web/package.json ]; then
+            cd web
+            npm ci
+            npm run build
+          fi
+
+      - name: Install worker dependencies
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          cd worker
+          npm ci
+
+      - name: Apply D1 migrations
+        if: steps.ready.outputs.go == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd worker
+          npx wrangler d1 migrations apply DB --remote
+
+      - name: Deploy Worker & Static Assets
+        if: steps.ready.outputs.go == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd worker
+          npx wrangler deploy

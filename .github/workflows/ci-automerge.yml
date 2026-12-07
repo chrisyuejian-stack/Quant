@@ -1,0 +1,88 @@
+name: CI & Auto-Merge
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  python-check:
+    name: Python Engine & Data Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install Python deps
+        run: pip install -q numpy pandas pytest
+      - name: Run tools/check.sh
+        run: bash tools/check.sh
+      - name: Run pytest (if tests/ exists)
+        run: |
+          if [ -d tests ] && [ -n "$(find tests -name 'test_*.py')" ]; then
+            pytest -q
+          else
+            echo "No pytest files yet, skipping."
+          fi
+
+  worker-check:
+    name: Cloudflare Worker Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Typecheck & test worker (if present)
+        run: |
+          if [ -f worker/package.json ]; then
+            cd worker
+            npm ci
+            npm run typecheck
+            npm test
+          else
+            echo "worker/package.json not created yet, skipping."
+          fi
+
+  web-check:
+    name: Web GUI Build & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build web (if present)
+        run: |
+          if [ -f web/package.json ]; then
+            cd web
+            npm ci
+            npm run build
+          else
+            echo "web/package.json not created yet, skipping."
+          fi
+
+  auto-merge:
+    name: Auto-Merge Trusted PR to main
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != 'runner-results'
+    needs: [python-check, worker-check, web-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Squash-merge PR via gh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch

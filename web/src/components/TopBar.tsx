@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, GitCompare, LayoutList, Plus, RefreshCw, Server } from 'lucide-react';
+import { Activity, AlertTriangle, GitCompare, LayoutList, Plus, RefreshCw, Terminal } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
 export type PageView = 'jobs' | 'detail' | 'compare';
@@ -29,11 +29,13 @@ export function TopBar({
   onRetry,
 }: TopBarProps) {
   const dotClass = !runner || !runner.online ? 'offline' : runner.status === 'running' ? 'running' : 'online';
-  const runnerLabel = !runner || !runner.online
-    ? 'Mac mini 离线'
-    : runner.status === 'running'
-      ? `回测运行中 · ${runner.hostname || 'Mac mini'}`
-      : `Mac mini 空闲在线`;
+  const shaSuffix = runner?.code_sha ? ` · #${runner.code_sha.slice(0, 7)}` : '';
+  const runnerLabel =
+    !runner || !runner.online
+      ? 'MAC-MINI // OFFLINE'
+      : runner.status === 'running'
+        ? `MAC-MINI // EXEC${shaSuffix}`
+        : `MAC-MINI // ONLINE${shaSuffix}`;
 
   return (
     <header className="topbar">
@@ -55,53 +57,70 @@ export function TopBar({
       )}
       <div className="topbar-inner">
         <div className="brand" onClick={() => onChangeView('jobs')}>
-          <div className="brand-mark">Q</div>
+          <div className="brand-mark">Q//LAB</div>
           <div>
-            <div className="brand-title">Quant Lab</div>
-            <div className="brand-sub mono">quant.chrisyuejian.app · Mac mini 本地算力</div>
+            <div className="brand-title">QUANT.CONSOLE</div>
+            <div className="brand-sub mono">quant.chrisyuejian.app · NODE://MAC-MINI</div>
           </div>
         </div>
 
         <nav className="nav-tabs" aria-label="主导航">
           <button
+            id="nav-jobs"
             type="button"
             className={`nav-tab ${view === 'jobs' ? 'active' : ''}`}
             onClick={() => onChangeView('jobs')}
           >
-            <LayoutList size={15} />
+            <LayoutList size={14} />
             任务队列
           </button>
           <button
+            id="nav-detail"
             type="button"
             className={`nav-tab ${view === 'detail' ? 'active' : ''}`}
             onClick={() => onChangeView('detail')}
           >
-            <Activity size={15} />
+            <Activity size={14} />
             实时与详情
           </button>
           <button
+            id="nav-compare"
             type="button"
             className={`nav-tab ${view === 'compare' ? 'active' : ''}`}
             onClick={() => onChangeView('compare')}
           >
-            <GitCompare size={15} />
+            <GitCompare size={14} />
             A/B 对比{compareCount > 0 ? ` (${compareCount})` : ''}
           </button>
         </nav>
 
         <div className="topbar-right">
-          <div className="runner-pill" title={runner?.last_seen_at ? `上次心跳: ${runner.last_seen_at}` : '暂无心跳'}>
+          <div
+            className="runner-pill"
+            title={
+              runner?.last_seen_at
+                ? `主机: ${runner.hostname || 'Mac mini'} · 上次心跳: ${runner.last_seen_at}`
+                : '暂无心跳'
+            }
+          >
             <span className={`dot ${dotClass}`} />
-            <Server size={13} />
+            <Terminal size={12} />
             <span>{runnerLabel}</span>
           </div>
 
-          <button type="button" className="btn btn-sm" onClick={onSync} disabled={syncing} title="同步 GitHub 任务与结果">
+          <button
+            id="btn-sync-github"
+            type="button"
+            className="btn btn-sm"
+            onClick={onSync}
+            disabled={syncing}
+            title="同步 GitHub 任务与结果"
+          >
             <RefreshCw size={13} className={syncing ? 'spin' : ''} />
             同步
           </button>
 
-          <button type="button" className="btn btn-primary btn-sm" onClick={onNewJob}>
+          <button id="btn-new-backtest" type="button" className="btn btn-primary btn-sm" onClick={onNewJob}>
             <Plus size={14} />
             新建回测
           </button>

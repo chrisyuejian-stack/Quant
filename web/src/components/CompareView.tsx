@@ -1,8 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { AlertTriangle } from 'lucide-react';
-import { getCompare } from '../api/client';
-import type { CompareResponse, JobWithRun } from '../types';
+import { getCompare, getReferenceIndex } from '../api/client';
+import type { CompareResponse, JobWithRun, ReferenceSeriesResponse } from '../types';
+import {
+  alignReferenceToDates,
+  CHART_COLORS,
+  DARK_AXIS_LABEL,
+  DARK_AXIS_LINE,
+  DARK_LEGEND_BASE,
+  DARK_SPLIT_LINE,
+  darkDataZoom,
+  darkTooltip,
+  REFERENCE_INDICES,
+  type LegendChipItem,
+  type LinePattern,
+} from '../utils/chartTheme';
+import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 
 interface CompareViewProps {
@@ -10,8 +24,6 @@ interface CompareViewProps {
   selectedIds: string[];
   onChangeSelected: (ids: string[]) => void;
 }
-
-const COLORS = ['#1d4ed8', '#0f766e', '#d97706', '#dc2626'];
 
 const SPEC_LABELS: Record<string, string> = {
   strategy: '策略文件',
@@ -38,12 +50,69 @@ function fmtDelta(v?: number | null, base?: number | null, suffix = ' pp'): stri
   return `${d >= 0 ? '+' : ''}${d.toFixed(2)}${suffix}`;
 }
 
+function lastFinite(arr?: (number | null)[]): number | null {
+  if (!arr) return null;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const v = arr[i];
+    if (v !== null && v !== undefined && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+
 export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: CompareViewProps) {
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const [refCode, setRefCode] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('quant_ref_idx') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [refSeries, setRefSeries] = useState<ReferenceSeriesResponse | null>(null);
+  const [refLoading, setRefLoading] = useState(false);
+  const [refErr, setRefErr] = useState<string | null>(null);
+
   const activeIds = useMemo(() => selectedIds.slice(0, 4), [selectedIds]);
+
+  function handleChangeRef(code: string) {
+    setRefCode(code);
+    try {
+      window.localStorage.setItem('quant_ref_idx', code);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  useEffect(() => {
+    if (!refCode) {
+      setRefSeries(null);
+      setRefErr(null);
+      setRefLoading(false);
+      return;
+    }
+    let alive = true;
+    setRefLoading(true);
+    setRefErr(null);
+    getReferenceIndex(refCode)
+      .then((res) => {
+        if (alive) setRefSeries(res);
+      })
+      .catch((e) => {
+        if (alive) {
+          setRefSeries(null);
+          setRefErr((e as Error).message || '加载参考指数失败');
+        }
+      })
+      .finally(() => {
+        if (alive) setRefLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refCode]);
 
   useEffect(() => {
     if (activeIds.length < 2) {
@@ -87,35 +156,64 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
 
   const specDiffSet = useMemo(() => new Set(specDiff.map((d) => d.key)), [specDiff]);
 
-  const overlayOption = useMemo<EChartsOption>(() => {
-    if (!dates.length || !items.length) return {};
+  const alignedRef = useMemo(() => {
+    if (!refCode || !refSeries || !dates.length) return null;
+    const meta = REFERENCE_INDICES.find((x) => x.code === refCode);
+    const values = alignReferenceToDates(refSeries.points, dates);
+    const label = `参考: ${meta?.name || refSeries.name} (${meta?.ticker || refSeries.ticker})`;
+    return { label, values };
+  }, [refCode, refSeries, dates]);
+
+  const { overlayOption, overlayLegend } = useMemo<{
+    overlayOption: EChartsOption;
+    overlayLegend: LegendChipItem[];
+  }>(() => {
+    if (!dates.length || !items.length) return { overlayOption: {}, overlayLegend: [] };
     const retSeries: NonNullable<EChartsOption['series']> = [];
     const ddSeries: NonNullable<EChartsOption['series']> = [];
+    const chips: LegendChipItem[] = [];
+    const patternMap: Record<string, LinePattern> = {};
 
     items.forEach((it, idx) => {
       const c = curves[it.job.job_id];
-      const color = COLORS[idx % COLORS.length];
+      const color = CHART_COLORS.compare[idx % CHART_COLORS.compare.length];
+      const tag = `[${String.fromCharCode(65 + idx)}] ${it.job.job_id}`;
+      const ddName = `[${String.fromCharCode(65 + idx)}] 回撤`;
+
+      patternMap[tag] = 'solid';
+      patternMap[ddName] = 'area';
+      chips.push({
+        name: tag,
+        color,
+        pattern: 'solid',
+        valueText: fmtPct(it.run?.total_return_pct ?? lastFinite(c?.strategy_ret)),
+      });
+
       retSeries.push({
-        name: it.job.job_id,
+        name: tag,
         type: 'line',
+        color,
+        itemStyle: { color },
         showSymbol: false,
         connectNulls: false,
         data: c?.strategy_ret || [],
-        lineStyle: { width: idx === 0 ? 2.4 : 1.9, color },
+        lineStyle: { width: idx === 0 ? 2.4 : 2.0, color },
       });
       ddSeries.push({
-        name: `${it.job.job_id} 回撤`,
+        name: ddName,
         type: 'line',
+        color,
+        itemStyle: { color },
         xAxisIndex: 1,
         yAxisIndex: 1,
         showSymbol: false,
         connectNulls: false,
         data: c?.drawdown || [],
         lineStyle: { width: 1.3, color },
+        areaStyle: { color: `${color}1f` },
       });
     });
 
-    // Group benchmarks by actual benchmark code instead of hardcoding "中证1000"
     const seenBench = new Set<string>();
     items.forEach((it) => {
       const bmCode = it.job.benchmark || '000852.XSHG';
@@ -123,70 +221,159 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
       const c = curves[it.job.job_id];
       if (!c?.benchmark_ret) return;
       seenBench.add(bmCode);
+      const bmName = `基准 (${bmCode})`;
+      patternMap[bmName] = 'dashed';
+      chips.push({
+        name: bmName,
+        color: CHART_COLORS.benchmark,
+        pattern: 'dashed',
+        valueText: fmtPct(lastFinite(c.benchmark_ret)),
+      });
       retSeries.push({
-        name: `基准 (${bmCode})`,
+        name: bmName,
         type: 'line',
+        color: CHART_COLORS.benchmark,
+        itemStyle: { color: CHART_COLORS.benchmark },
         showSymbol: false,
         connectNulls: false,
         data: c.benchmark_ret,
-        lineStyle: { width: 1.3, type: 'dashed', color: '#94a3b8' },
+        lineStyle: { width: 1.4, type: 'dashed', color: CHART_COLORS.benchmark },
       });
     });
 
-    return {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-      legend: { top: 0, type: 'scroll' },
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
-      grid: [
-        { left: 52, right: 20, top: 38, height: '52%' },
-        { left: 52, right: 20, top: '66%', height: '22%' },
-      ],
-      dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1] },
-        { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 18 },
-      ],
-      xAxis: [
-        { type: 'category', data: dates, boundaryGap: false, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: dates, boundaryGap: false },
-      ],
-      yAxis: [
-        { type: 'value', axisLabel: { formatter: '{value}%' } },
-        { type: 'value', gridIndex: 1, max: 0, axisLabel: { formatter: '{value}%' } },
-      ],
-      series: [...retSeries, ...ddSeries],
-    };
-  }, [items, dates, curves]);
+    if (alignedRef && alignedRef.values.some((v) => v !== null)) {
+      patternMap[alignedRef.label] = 'dotted';
+      chips.push({
+        name: alignedRef.label,
+        color: CHART_COLORS.compareRef,
+        pattern: 'dotted',
+        valueText: fmtPct(lastFinite(alignedRef.values)),
+      });
+      retSeries.push({
+        name: alignedRef.label,
+        type: 'line',
+        color: CHART_COLORS.compareRef,
+        itemStyle: { color: CHART_COLORS.compareRef },
+        showSymbol: false,
+        connectNulls: true,
+        data: alignedRef.values,
+        lineStyle: { width: 1.8, type: 'dotted', color: CHART_COLORS.compareRef },
+      });
+    }
 
-  const relativeOption = useMemo<EChartsOption>(() => {
+    return {
+      overlayLegend: chips,
+      overlayOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
+        axisPointer: { link: [{ xAxisIndex: 'all' }] },
+        grid: [
+          { left: 54, right: 18, top: 34, height: '52%' },
+          { left: 54, right: 18, top: '66%', height: '21%' },
+        ],
+        dataZoom: darkDataZoom([0, 1]),
+        xAxis: [
+          {
+            type: 'category',
+            data: dates,
+            boundaryGap: false,
+            axisLine: DARK_AXIS_LINE,
+            axisLabel: { show: false },
+          },
+          {
+            type: 'category',
+            gridIndex: 1,
+            data: dates,
+            boundaryGap: false,
+            axisLine: DARK_AXIS_LINE,
+            axisLabel: DARK_AXIS_LABEL,
+          },
+        ],
+        yAxis: [
+          {
+            type: 'value',
+            axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+            splitLine: DARK_SPLIT_LINE,
+          },
+          {
+            type: 'value',
+            gridIndex: 1,
+            max: 0,
+            axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+            splitLine: DARK_SPLIT_LINE,
+          },
+        ],
+        series: [...retSeries, ...ddSeries],
+      },
+    };
+  }, [items, dates, curves, alignedRef]);
+
+  const { relativeOption, relativeLegend } = useMemo<{
+    relativeOption: EChartsOption;
+    relativeLegend: LegendChipItem[];
+  }>(() => {
     const baseItem = items[0];
     const baseCurve = baseItem ? curves[baseItem.job.job_id] : null;
-    if (!baseCurve?.strategy_ret || !dates.length || items.length < 2) return {};
+    if (!baseCurve?.strategy_ret || !dates.length || items.length < 2) {
+      return { relativeOption: {}, relativeLegend: [] };
+    }
+    const chips: LegendChipItem[] = [];
+    const patternMap: Record<string, LinePattern> = {};
+
+    const series = items.slice(1).map((it, idx) => {
+      const c = curves[it.job.job_id];
+      const color = CHART_COLORS.compare[(idx + 1) % CHART_COLORS.compare.length];
+      const sName = `[${String.fromCharCode(66 + idx)}] / [A] 相对超额`;
+      const rel: (number | null)[] = dates.map((_, i) => {
+        const ra = baseCurve.strategy_ret?.[i];
+        const rb = c?.strategy_ret?.[i];
+        if (ra === null || ra === undefined || rb === null || rb === undefined) return null;
+        const baseEq = 1 + ra / 100;
+        if (baseEq <= 0) return null;
+        return Number((((1 + rb / 100) / baseEq - 1) * 100).toFixed(2));
+      });
+      patternMap[sName] = 'solid';
+      chips.push({
+        name: sName,
+        color,
+        pattern: 'solid',
+        valueText: fmtPct(lastFinite(rel)),
+      });
+      return {
+        name: sName,
+        type: 'line' as const,
+        color,
+        itemStyle: { color },
+        showSymbol: false,
+        connectNulls: false,
+        data: rel,
+        lineStyle: { width: 2.1, color },
+      };
+    });
+
     return {
-      tooltip: { trigger: 'axis' },
-      legend: { top: 0, type: 'scroll' },
-      grid: { left: 52, right: 20, top: 38, bottom: 44 },
-      dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 4, height: 18 }],
-      xAxis: { type: 'category', data: dates, boundaryGap: false },
-      yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
-      series: items.slice(1).map((it, idx) => {
-        const c = curves[it.job.job_id];
-        const rel: (number | null)[] = dates.map((_, i) => {
-          const ra = baseCurve.strategy_ret?.[i];
-          const rb = c?.strategy_ret?.[i];
-          if (ra === null || ra === undefined || rb === null || rb === undefined) return null;
-          const baseEq = 1 + ra / 100;
-          if (baseEq <= 0) return null;
-          return Number((((1 + rb / 100) / baseEq - 1) * 100).toFixed(2));
-        });
-        return {
-          name: `${it.job.job_id} / 基线A - 1`,
-          type: 'line',
-          showSymbol: false,
-          connectNulls: false,
-          data: rel,
-          lineStyle: { width: 2, color: COLORS[(idx + 1) % COLORS.length] },
-        };
-      }),
+      relativeLegend: chips,
+      relativeOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '%'),
+        legend: { ...DARK_LEGEND_BASE, type: 'scroll' },
+        grid: { left: 54, right: 18, top: 34, bottom: 44 },
+        dataZoom: darkDataZoom(0),
+        xAxis: {
+          type: 'category',
+          data: dates,
+          boundaryGap: false,
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: DARK_AXIS_LABEL,
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
+          splitLine: DARK_SPLIT_LINE,
+        },
+        series,
+      },
     };
   }, [items, dates, curves]);
 
@@ -219,8 +406,11 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
       <section className="panel">
         <div className="panel-header">
           <div>
-            <h1 className="panel-title">A/B 多任务日期对齐对比（首个选中任务为基线 A，最多 4 个）</h1>
-            <div className="text-muted" style={{ fontSize: 12, marginTop: 2 }}>
+            <h1 className="panel-title">
+              <span className="panel-tag">COMPARE // A/B</span>
+              多任务交易日对齐对比（首个选中任务为基线 A，最多 4 个）
+            </h1>
+            <div className="text-muted" style={{ fontSize: 12, marginTop: 3 }}>
               走服务端 <span className="mono">GET /api/compare</span> 按交易日并集对齐（缺失区间自动留白断点，绝不按下标错位拼接）
             </div>
           </div>
@@ -237,11 +427,21 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
             {allDoneJobs.map(({ job, run }) => {
               const idx = selectedIds.indexOf(job.job_id);
               const active = idx >= 0;
+              const chipColor = active ? CHART_COLORS.compare[idx % CHART_COLORS.compare.length] : undefined;
               return (
                 <button
                   key={job.job_id}
                   type="button"
-                  className={`btn btn-sm mono ${active ? 'btn-primary' : ''}`}
+                  className="btn btn-sm mono"
+                  style={
+                    active
+                      ? {
+                          borderColor: chipColor,
+                          color: chipColor,
+                          background: 'rgba(14, 165, 233, 0.12)',
+                        }
+                      : undefined
+                  }
                   disabled={!active && selectedIds.length >= 4}
                   onClick={() => toggleId(job.job_id)}
                   title={`${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
@@ -276,38 +476,24 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
             </div>
           )}
 
-          {err && (
-            <div style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--neg-bg)', color: 'var(--neg)', fontSize: 13 }}>
-              加载对比数据失败：{err}
-            </div>
-          )}
+          {err && <div className="alert-box alert-danger">加载对比数据失败：{err}</div>}
 
           {loading && activeIds.length >= 2 && (
-            <div className="text-muted" style={{ padding: 24, textAlign: 'center' }}>
-              正在按交易日对齐净值与回撤序列...
+            <div className="text-muted mono" style={{ padding: 24, textAlign: 'center' }}>
+              SYNCING // 正在按交易日对齐净值与回撤序列...
             </div>
           )}
 
           {!loading && items.length >= 2 && (
             <>
               {anyReconcileFail && (
-                <div
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    background: 'var(--neg-bg)',
-                    border: '1px solid #fecaca',
-                    color: 'var(--neg)',
-                    fontSize: 12,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <AlertTriangle size={15} style={{ flexShrink: 0 }} />
-                  <span>
-                    <strong>注意：</strong>所选对比任务中包含<strong>未通过聚宽官方对账（收益偏差 &gt; 1pp）</strong>的运行，请先完成复权因子对账验收再下策略结论。
-                  </span>
+                <div className="alert-box alert-danger">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                    <span>
+                      <strong>注意：</strong>所选对比任务中包含<strong>未通过聚宽官方对账（收益偏差 &gt; 1pp）</strong>的运行，请先完成复权因子对账验收再下策略结论。
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -319,19 +505,25 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       <th>指标 / 规格</th>
                       {items.map((it, idx) => (
                         <th key={it.job.job_id} className="num">
-                          <span className="mono">{idx === 0 ? '[基线 A] ' : `[变体 ${String.fromCharCode(65 + idx)}] `}{it.job.job_id}</span>
+                          <span
+                            className="mono"
+                            style={{ color: CHART_COLORS.compare[idx % CHART_COLORS.compare.length] }}
+                          >
+                            {idx === 0 ? '[基线 A] ' : `[变体 ${String.fromCharCode(65 + idx)}] `}
+                            {it.job.job_id}
+                          </span>
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    <tr style={specDiffSet.has('strategy') ? { background: '#fffbeb' } : undefined}>
+                    <tr className={specDiffSet.has('strategy') ? 'row-highlight' : undefined}>
                       <td>策略文件</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className="num mono">{it.job.strategy.split('/').pop()}</td>
                       ))}
                     </tr>
-                    <tr style={specDiffSet.has('start_date') || specDiffSet.has('end_date') ? { background: '#fffbeb' } : undefined}>
+                    <tr className={specDiffSet.has('start_date') || specDiffSet.has('end_date') ? 'row-highlight' : undefined}>
                       <td>回测区间</td>
                       {items.map((it) => (
                         <td key={it.job.job_id} className="num mono">
@@ -343,7 +535,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       specDiff
                         .filter((d) => ['initial_cash', 'benchmark', 'price_mode'].includes(d.key))
                         .map((d) => (
-                          <tr key={d.key} style={{ background: '#fffbeb' }}>
+                          <tr key={d.key} className="row-highlight">
                             <td style={{ color: 'var(--warn)', fontWeight: 600 }}>
                               {SPEC_LABELS[d.key] || d.key}（存在差异）
                             </td>
@@ -438,7 +630,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                       </tr>
                     )}
                     {paramsDiff.map((d) => (
-                      <tr key={d.key} style={{ background: '#fffbeb' }}>
+                      <tr key={d.key} className="row-highlight">
                         <td className="mono" style={{ color: 'var(--warn)', fontWeight: 600 }}>params.{d.key}</td>
                         {items.map((it) => {
                           const val = d.values[it.job.job_id];
@@ -455,12 +647,26 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
               </div>
 
               <div className="grid-2">
-                <div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>多策略累计收益与动态回撤叠加（按交易日对齐）</h3>
+                <div className="stack-v" style={{ gap: 10 }}>
+                  <div className="chart-header-bar">
+                    <SeriesLegendBar items={overlayLegend} />
+                    <ReferenceIndexSelect
+                      id="compare-ref-index-select"
+                      value={refCode}
+                      onChange={handleChangeRef}
+                      loading={refLoading}
+                      error={refErr}
+                    />
+                  </div>
                   <EChartBox option={overlayOption} height={400} />
                 </div>
-                <div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>相对基线 A 日期对齐超额曲线 ((1+R_B)/(1+R_A) - 1)</h3>
+                <div className="stack-v" style={{ gap: 10 }}>
+                  <div className="chart-header-bar">
+                    <SeriesLegendBar items={relativeLegend} />
+                    <span className="mono text-muted" style={{ fontSize: 11 }}>
+                      REL // ((1+R_B)/(1+R_A) - 1)
+                    </span>
+                  </div>
                   <EChartBox option={relativeOption} height={400} />
                 </div>
               </div>
@@ -471,4 +677,3 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
     </div>
   );
 }
-

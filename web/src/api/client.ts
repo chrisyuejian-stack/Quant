@@ -10,6 +10,7 @@ import type {
   JobWithRun,
   OverviewResponse,
   PositionsArtifact,
+  ReferenceSeriesResponse,
   SignalsArtifact,
   StrategiesResponse,
   TransactionsArtifact,
@@ -593,4 +594,55 @@ export async function triggerSync(): Promise<void> {
   if (!EXPLICIT_DEMO_MODE) {
     await fetchJson('/api/sync', { method: 'POST' });
   }
+}
+
+const referenceCache = new Map<string, Promise<ReferenceSeriesResponse>>();
+
+export async function getReferenceIndex(code: string): Promise<ReferenceSeriesResponse> {
+  const key = code.trim().toUpperCase();
+  const cached = referenceCache.get(key);
+  if (cached) return cached;
+
+  const task = (async (): Promise<ReferenceSeriesResponse> => {
+    if (!EXPLICIT_DEMO_MODE) {
+      return await fetchJson<ReferenceSeriesResponse>(
+        `/api/market/reference?code=${encodeURIComponent(key)}`,
+      );
+    }
+    // Demo mode (?demo=1) synthetic reference series aligned to FIXTURE.curve.dates
+    const dates = FIXTURE.curve.dates;
+    const driftByCode: Record<string, [number, number]> = {
+      CSI300: [0.00012, 0.85],
+      CSI500: [0.00018, 0.95],
+      CSI1000: [0.00024, 1.0],
+      SSE50: [0.00008, 0.75],
+      SPX: [0.00068, 0.65],
+      NDX: [0.00092, 0.82],
+      HSI: [0.00015, 0.9],
+    };
+    const [drift, beta] = driftByCode[key] || [0.0004, 0.75];
+    let px = 1000;
+    const points: [string, number][] = dates.map((d, i) => {
+      const bmPrev = i > 0 ? 1 + FIXTURE.curve.benchmark_ret[i - 1] / 100 : 1;
+      const bmCur = 1 + FIXTURE.curve.benchmark_ret[i] / 100;
+      const r = (bmCur / bmPrev - 1) * beta * 0.45 + drift + 0.002 * Math.sin(i / 17);
+      px = px * (1 + r);
+      return [d, Number(px.toFixed(2))];
+    });
+    return {
+      code: key,
+      name: key,
+      ticker: key,
+      group: ['CSI300', 'CSI500', 'CSI1000', 'SSE50', 'SSEC', 'CHINEXT', 'STAR50'].includes(key)
+        ? 'CN'
+        : 'GLOBAL',
+      points,
+    };
+  })().catch((err) => {
+    referenceCache.delete(key);
+    throw err;
+  });
+
+  referenceCache.set(key, task);
+  return task;
 }

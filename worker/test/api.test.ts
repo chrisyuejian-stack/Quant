@@ -745,4 +745,57 @@ describe("comparison, filtering and webhook", () => {
       ).status,
     ).toBe(401);
   });
+
+  it("serves domestic and global reference index series and rejects unknown codes", async () => {
+    const cat = await json(await req("/market/reference"));
+    expect(cat.indices.length).toBeGreaterThanOrEqual(12);
+    expect(cat.indices.some((x: any) => x.code === "CSI300" && x.group === "CN")).toBe(true);
+    expect(cat.indices.some((x: any) => x.code === "SPX" && x.group === "GLOBAL")).toBe(true);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (url.includes("web.ifzq.gtimg.cn")) {
+        return Response.json({
+          code: 0,
+          data: {
+            sh000300: {
+              day: [
+                ["2022-12-30", "3850", "3871.63", "3880", "3840", "100"],
+                ["2023-01-03", "3870", "3887.90", "3895", "3860", "110"],
+                ["2023-01-04", "3888", "3892.95", "3900", "3880", "120"],
+                ["2023-01-05", "3910", "3968.58", "3975", "3905", "130"],
+                ["2023-01-06", "3969", "3980.89", "3990", "3960", "140"],
+              ],
+            },
+          },
+        });
+      }
+      if (url.includes("finance.yahoo.com")) {
+        return Response.json({
+          chart: {
+            result: [
+              {
+                meta: { gmtoffset: -18000 },
+                timestamp: [1672410600, 1672756200, 1672842600, 1672929000, 1673015400],
+                indicators: { quote: [{ close: [3839.5, 3824.14, 3852.97, 3808.1, 3895.08] }] },
+              },
+            ],
+          },
+        });
+      }
+      return Response.json({}, { status: 404 });
+    });
+
+    const cn = await json(await req("/market/reference?code=CSI300"));
+    expect(cn.code).toBe("CSI300");
+    expect(cn.points).toHaveLength(5);
+    expect(cn.points[0]).toEqual(["2022-12-30", 3871.63]);
+
+    const gl = await json(await req("/market/reference?code=SPX"));
+    expect(gl.code).toBe("SPX");
+    expect(gl.points).toHaveLength(5);
+    expect(gl.points[0][1]).toBe(3839.5);
+
+    expect((await req("/market/reference?code=UNKNOWN_IDX")).status).toBe(400);
+  });
 });

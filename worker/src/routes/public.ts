@@ -46,12 +46,31 @@ publicRoutes.get("/overview", async (c) => {
   ]);
   const online =
     !!runner && Date.now() - Date.parse(runner.last_seen_at) <= 90000;
+  let sanitizedSummary: Record<string, unknown> = {};
+  if (runner?.data_summary_json) {
+    try {
+      const parsed = JSON.parse(runner.data_summary_json);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const { data_dir: _omitDir, ...safeRest } = parsed as Record<
+          string,
+          unknown
+        >;
+        sanitizedSummary = safeRest;
+      }
+    } catch {
+      sanitizedSummary = {};
+    }
+  }
   const runnerStatus = runner
     ? {
-        ...runner,
-        online,
+        runner_id: runner.runner_id,
+        hostname: runner.hostname ?? null,
         status: online ? runner.status : "offline",
-        data_summary: JSON.parse(runner.data_summary_json || "{}"),
+        online,
+        current_job_id: runner.current_job_id ?? null,
+        code_sha: runner.code_sha ?? null,
+        data_summary: sanitizedSummary,
+        last_seen_at: runner.last_seen_at ?? null,
       }
     : { runner_id: "", status: "offline", online: false, last_seen_at: null };
   const counts: Row = {

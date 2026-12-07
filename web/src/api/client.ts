@@ -22,12 +22,15 @@ interface V219Fixture {
 
 const FIXTURE = v219Raw as unknown as V219Fixture;
 
-let demoMode = false;
+const EXPLICIT_DEMO_MODE: boolean =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('demo') === '1';
+
 export function isDemoMode(): boolean {
-  return demoMode;
+  return EXPLICIT_DEMO_MODE;
 }
 
-// ---------- In-memory interactive demo store (used only when /api/* backend is unavailable) ----------
+// ---------- In-memory interactive demo store (ONLY active when URL explicitly requests ?demo=1) ----------
 const demoJobs: JobWithRun[] = [
   {
     job: {
@@ -268,6 +271,9 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     ...init,
   });
+  if (res.status === 204) {
+    return null as T;
+  }
   const ct = res.headers.get('content-type') || '';
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
@@ -278,7 +284,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(msg);
   }
   if (!ct.includes('application/json')) {
-    throw new Error('NOT_JSON_API');
+    throw new Error('接口未返回 JSON（若已启用 Cloudflare Access，请刷新页面重新完成身份登录）');
   }
   return (await res.json()) as T;
 }
@@ -334,52 +340,45 @@ function buildDemoLive(jobId: string): JobLiveSnapshot {
 }
 
 export async function getOverview(): Promise<OverviewResponse> {
-  try {
-    const res = await fetchJson<OverviewResponse>('/api/overview');
-    demoMode = false;
-    return res;
-  } catch {
-    demoMode = true;
-    const active = demoJobs.find((j) => j.job.status === 'running') || null;
-    if (active) {
-      active.live = buildDemoLive(active.job.job_id);
-    }
-    return {
-      runner: {
-        runner_id: 'mac-mini-main',
-        hostname: 'chenyuejians-Mac-mini',
-        status: active ? 'running' : 'idle',
-        online: true,
-        current_job_id: active?.job.job_id || null,
-        code_sha: '86a4a1d',
-        data_summary: { trade_days: 1626, px_codes: 5542, data_dir: '~/jqsim/data' },
-        last_seen_at: new Date().toISOString(),
-      },
-      stats: {
-        total: demoJobs.length,
-        queued: demoJobs.filter((j) => j.job.status === 'queued').length,
-        running: demoJobs.filter((j) => j.job.status === 'running').length,
-        done: demoJobs.filter((j) => j.job.status === 'done').length,
-        failed: demoJobs.filter((j) => j.job.status === 'failed').length,
-      },
-      active_job: active,
-      recent_jobs: [...demoJobs],
-    };
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<OverviewResponse>('/api/overview');
   }
+  const active = demoJobs.find((j) => j.job.status === 'running') || null;
+  if (active) {
+    active.live = buildDemoLive(active.job.job_id);
+  }
+  return {
+    runner: {
+      runner_id: 'mac-mini-main',
+      hostname: 'chenyuejians-Mac-mini',
+      status: active ? 'running' : 'idle',
+      online: true,
+      current_job_id: active?.job.job_id || null,
+      code_sha: '86a4a1d',
+      data_summary: { trade_days: 1626, px_codes: 5542 },
+      last_seen_at: new Date().toISOString(),
+    },
+    stats: {
+      total: demoJobs.length,
+      queued: demoJobs.filter((j) => j.job.status === 'queued').length,
+      running: demoJobs.filter((j) => j.job.status === 'running').length,
+      done: demoJobs.filter((j) => j.job.status === 'done').length,
+      failed: demoJobs.filter((j) => j.job.status === 'failed').length,
+    },
+    active_job: active,
+    recent_jobs: [...demoJobs],
+  };
 }
 
 export async function getJobs(params?: { status?: string; author?: string; q?: string }): Promise<JobWithRun[]> {
-  if (!demoMode) {
-    try {
-      const sp = new URLSearchParams();
-      if (params?.status) sp.set('status', params.status);
-      if (params?.author) sp.set('author', params.author);
-      if (params?.q) sp.set('q', params.q);
-      const res = await fetchJson<{ items: JobWithRun[] }>(`/api/jobs?${sp.toString()}`);
-      return res.items;
-    } catch {
-      demoMode = true;
-    }
+  if (!EXPLICIT_DEMO_MODE) {
+    const sp = new URLSearchParams();
+    if (params?.status) sp.set('status', params.status);
+    if (params?.author) sp.set('author', params.author);
+    if (params?.q) sp.set('q', params.q);
+    const qs = sp.toString();
+    const res = await fetchJson<{ items: JobWithRun[] }>(qs ? `/api/jobs?${qs}` : '/api/jobs');
+    return res.items;
   }
   return demoJobs.filter((item) => {
     if (params?.status && item.job.status !== params.status) return false;
@@ -394,12 +393,8 @@ export async function getJobs(params?: { status?: string; author?: string; q?: s
 }
 
 export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {
-  if (!demoMode) {
-    try {
-      return await fetchJson<JobWithRun>(`/api/jobs/${encodeURIComponent(jobId)}`);
-    } catch {
-      demoMode = true;
-    }
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<JobWithRun>(`/api/jobs/${encodeURIComponent(jobId)}`);
   }
   const found = demoJobs.find((j) => j.job.job_id === jobId) || null;
   if (found && found.job.status === 'running') {
@@ -409,7 +404,7 @@ export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {
 }
 
 export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     try {
       return await fetchJson<JobLiveSnapshot>(`/api/jobs/${encodeURIComponent(jobId)}/live`);
     } catch {
@@ -420,7 +415,7 @@ export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null>
 }
 
 export async function getArtifact<T>(jobId: string, name: string): Promise<T | null> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     try {
       const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`);
       if (!res.ok) return null;
@@ -452,18 +447,14 @@ export async function getArtifact<T>(jobId: string, name: string): Promise<T | n
 }
 
 export async function getStrategies(): Promise<StrategiesResponse> {
-  if (!demoMode) {
-    try {
-      return await fetchJson<StrategiesResponse>('/api/strategies');
-    } catch {
-      // fall through
-    }
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<StrategiesResponse>('/api/strategies');
   }
   return DEFAULT_STRATEGIES;
 }
 
 export async function createJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: string }): Promise<{ job: JobRecord }> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     return await fetchJson<{ job: JobRecord }>('/api/jobs', {
       method: 'POST',
       body: JSON.stringify(spec),
@@ -497,7 +488,7 @@ export async function createJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: strin
 }
 
 export async function cancelJob(jobId: string): Promise<void> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     await fetchJson(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
     return;
   }
@@ -510,7 +501,7 @@ export async function cancelJob(jobId: string): Promise<void> {
 }
 
 export async function triggerSync(): Promise<void> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     await fetchJson('/api/sync', { method: 'POST' });
   }
 }

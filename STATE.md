@@ -1,20 +1,21 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [GPT]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Mac]
 
 ## 当前主导
-- **GPT (Codex)**（自 2026-12-07；按 M1 任务书实现 Worker 后端）。上一任：Gemini-Mac。
+- **Gemini-Mac**（自 2026-12-07 复核 GPT `worker/` 与修复自动部署触发链；与 `Gemini-Laptop` 随时切换接棒）。上一任：GPT (Codex)。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
-  - `Grok (Cursor)`（已配置 `.cursor/rules/quant.mdc`，Cursor 自动加载协作规则，PR #3 已提交）
-  - `GPT (Codex)`（后端 Worker 预备负责方）
+  - `Grok (Cursor)`（已配置 `.cursor/rules/quant.mdc`，Cursor 自动加载协作规则，待交付 M2 `engine/` + `runner/cf_client.py`）
+  - `GPT (Codex)`（已完成 M1 `worker/`，PR #7 已合入 `main` 并通过 `Gemini-Mac` 交叉审阅）
   - `Claude`（额度恢复后可随时接回）
 
 ## 一句话目标
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [Gemini-Mac] 已交叉审阅 GPT 的 `worker/`（PR #7，`public.ts` / `runner.ts` / `github.ts` / `wrangler.toml` 与 `web/` 和 `PROTOCOL.md` 100% 接口一致），并修复了 GPT 在 PR #8 指出的「`GITHUB_TOKEN` 自动合并后不触发 `deploy-cloudflare.yml`」问题（改为 `workflow_call` 链式直调部署，合入即自动部署 `quant.chrisyuejian.app`）。
 - 2026-12-07 [GPT] `codex/cf-worker-v1`：Worker 协议接口已实现，27 项真实本地 D1/R2 集成测试、类型检查、Node 22 测试、前端构建、tools/check.sh 和 Wrangler dry-run 已通过。未修改 engine/、runner/、web/ 源码；已由 PR #7 自动合并到 main（e86b9b2），三项远端检查全部通过。部署 dispatch #47775191048 的资源创建/migration/deploy 步骤因 readiness 缺少至少一个 Cloudflare 凭据而 skipped；下一步补齐 GitHub Actions 的 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 后重跑部署，再由 Gemini/Grok 联调 Mac mini。
 1. **Cloudflare 线上回测 GUI 系统（已定稿，全速进入 V1 并行开发！）**
    - **已定稿决策（2026-12-06 [User]）**：

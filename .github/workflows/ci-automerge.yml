@@ -79,10 +79,28 @@ jobs:
       github.event.pull_request.head.ref != 'runner-results'
     needs: [python-check, worker-check, web-check]
     runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.merge.outputs.should_deploy }}
     steps:
       - name: Squash-merge PR via gh
+        id: merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          CHANGED=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path')
+          echo "Changed files:"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(web/|worker/|\.github/workflows/deploy-cloudflare\.yml)'; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
+
+  deploy-after-merge:
+    name: Auto-Deploy Cloudflare After Merge
+    needs: [auto-merge]
+    if: needs.auto-merge.outputs.should_deploy == 'true'
+    uses: ./.github/workflows/deploy-cloudflare.yml
+    secrets: inherit

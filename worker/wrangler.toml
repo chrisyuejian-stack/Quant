@@ -1,0 +1,39 @@
+# Quant 线上回测 GUI — Cloudflare Worker（PROTOCOL v1）
+# 计算不在这里发生。本 Worker 只做 API、D1 镜像、R2 产物透传和静态前端。
+# 部署前：
+#   npx wrangler d1 create quant          # 把返回的 database_id 填到下面
+#   npx wrangler r2 bucket create quant-artifacts
+#   npx wrangler secret put RUNNER_TOKEN
+#   npx wrangler secret put GITHUB_TOKEN
+#   npx wrangler secret put GITHUB_WEBHOOK_SECRET   # 可选
+
+name = "quant"
+main = "src/index.ts"
+compatibility_date = "2026-01-15"
+
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quant"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "ARTIFACTS_BUCKET"
+bucket_name = "quant-artifacts"
+
+[[routes]]
+pattern = "quant.chrisyuejian.app"
+custom_domain = true
+
+[triggers]
+crons = ["*/2 * * * *"]
+
+[vars]
+GITHUB_OWNER = "chrisyuejian-stack"
+GITHUB_REPO = "Quant"

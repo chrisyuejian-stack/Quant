@@ -12,3 +12,4 @@ __pycache__/
 node_modules/
 web/dist/
 .wrangler/
+.dev.vars

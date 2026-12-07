@@ -21,14 +21,14 @@ export interface ReferenceSeriesResponse extends ReferenceIndexMeta {
 }
 
 const CONFIGS: ReferenceIndexConfig[] = [
-  // 国内核心指数 (A-Share)
-  { code: "CSI300", name: "沪深300", ticker: "000300.SH", group: "CN", provider: "tencent", symbol: "sh000300" },
-  { code: "CSI500", name: "中证500", ticker: "000905.SH", group: "CN", provider: "tencent", symbol: "sh000905" },
-  { code: "CSI1000", name: "中证1000", ticker: "000852.SH", group: "CN", provider: "tencent", symbol: "sh000852" },
-  { code: "SSE50", name: "上证50", ticker: "000016.SH", group: "CN", provider: "tencent", symbol: "sh000016" },
+  // 国内核心指数 (A-Share, Tencent primary + Yahoo ETF/Index adjclose fallback)
+  { code: "CSI300", name: "沪深300", ticker: "000300.SH", group: "CN", provider: "tencent", symbol: "sh000300", fallbackYahoo: "510300.SS" },
+  { code: "CSI500", name: "中证500", ticker: "000905.SH", group: "CN", provider: "tencent", symbol: "sh000905", fallbackYahoo: "510500.SS" },
+  { code: "CSI1000", name: "中证1000", ticker: "000852.SH", group: "CN", provider: "tencent", symbol: "sh000852", fallbackYahoo: "512100.SS" },
+  { code: "SSE50", name: "上证50", ticker: "000016.SH", group: "CN", provider: "tencent", symbol: "sh000016", fallbackYahoo: "510050.SS" },
   { code: "SSEC", name: "上证综指", ticker: "000001.SH", group: "CN", provider: "tencent", symbol: "sh000001", fallbackYahoo: "000001.SS" },
-  { code: "CHINEXT", name: "创业板指", ticker: "399006.SZ", group: "CN", provider: "tencent", symbol: "sz399006" },
-  { code: "STAR50", name: "科创50", ticker: "000688.SH", group: "CN", provider: "tencent", symbol: "sh000688" },
+  { code: "CHINEXT", name: "创业板指", ticker: "399006.SZ", group: "CN", provider: "tencent", symbol: "sz399006", fallbackYahoo: "159915.SZ" },
+  { code: "STAR50", name: "科创50", ticker: "000688.SH", group: "CN", provider: "tencent", symbol: "sh000688", fallbackYahoo: "588000.SS" },
   // 国际与港股核心指数 (Global & HK)
   { code: "SPX", name: "标普500", ticker: "S&P 500", group: "GLOBAL", provider: "yahoo", symbol: "^GSPC" },
   { code: "NDX", name: "纳斯达克100", ticker: "NASDAQ 100", group: "GLOBAL", provider: "yahoo", symbol: "^NDX" },
@@ -67,9 +67,10 @@ function normalizePoints(raw: [string, number][]): [string, number][] {
 
 async function fetchTencentDaily(symbol: string): Promise<[string, number][]> {
   const isHk = symbol.startsWith("hk");
+  // 注意：腾讯日线接口单次最大条数上限为 2000（传 >2000 会返回 msg="param error"）
   const endpoint = isHk
     ? `https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=${symbol},day,2019-01-01,2030-12-31,2000,qfq`
-    : `https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=${symbol},day,2019-01-01,2030-12-31,2200`;
+    : `https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=${symbol},day,2019-01-01,2030-12-31,2000`;
   const resp = await fetch(endpoint, {
     headers: { "User-Agent": "Mozilla/5.0 QuantLab/1.0" },
     cf: { cacheTtl: 3600 },
@@ -116,13 +117,18 @@ async function fetchYahooDaily(symbol: string): Promise<[string, number][]> {
           result?: Array<{
             meta?: { gmtoffset?: number };
             timestamp?: number[];
-            indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+            indicators?: {
+              quote?: Array<{ close?: Array<number | null> }>;
+              adjclose?: Array<{ adjclose?: Array<number | null> }>;
+            };
           }>;
         };
       };
       const result = payload?.chart?.result?.[0];
       const ts = result?.timestamp ?? [];
-      const closes = result?.indicators?.quote?.[0]?.close ?? [];
+      const adjCloses = result?.indicators?.adjclose?.[0]?.adjclose;
+      const rawCloses = result?.indicators?.quote?.[0]?.close ?? [];
+      const closes = adjCloses && adjCloses.length === ts.length ? adjCloses : rawCloses;
       const gmtOffset = Number(result?.meta?.gmtoffset ?? 0);
       const out: [string, number][] = [];
       for (let i = 0; i < ts.length; i++) {

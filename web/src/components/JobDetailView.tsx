@@ -17,12 +17,16 @@ import {
   alignReferenceToDates,
   CHART_COLORS,
   compactJobId,
+  computeAllocationExperience,
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_LEGEND_BASE,
   DARK_SPLIT_LINE,
   darkDataZoom,
   darkTooltip,
+  DYNAMIC_SLEEVE_PALETTE,
+  getCategoryColor,
+  inferTrackInfo,
   REFERENCE_INDICES,
   useIsMobile,
   type LegendChipItem,
@@ -141,6 +145,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   const logs = logsRes.data || '';
 
   const [signalKey, setSignalKey] = useState<'total_pos' | 'smallcap' | 'active'>('total_pos');
+  const [selectedRecordKeys, setSelectedRecordKeys] = useState<string[]>([]);
   const [txSearch, setTxSearch] = useState('');
   const [txSide, setTxSide] = useState('all');
   const [logLevel, setLogLevel] = useState('ALL');
@@ -202,8 +207,21 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     setSignalsRes(emptyRes());
     setTransactionsRes(emptyRes());
     setLogsRes(emptyRes());
+    setSelectedRecordKeys([]);
     setLogTailLimit(400);
   }, [jobId]);
+
+  useEffect(() => {
+    const keys = signals?.custom_series ? Object.keys(signals.custom_series) : [];
+    if (keys.length > 0) {
+      setSelectedRecordKeys((prev) => {
+        const valid = prev.filter((k) => keys.includes(k));
+        return valid.length > 0 ? valid : keys.slice(0, 4);
+      });
+    } else {
+      setSelectedRecordKeys([]);
+    }
+  }, [signals]);
 
   // 2s polling when running or uploading
   useEffect(() => {
@@ -490,8 +508,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   }>(() => {
     if (!positions) return { positionsOption: {}, positionsLegend: [] };
     const patternMap: Record<string, LinePattern> = {};
-    const chips: LegendChipItem[] = positions.categories.map((cat) => {
-      const color = CHART_COLORS.alloc[cat] || '#64748b';
+    const chips: LegendChipItem[] = positions.categories.map((cat, idx) => {
+      const color = getCategoryColor(cat, idx);
       patternMap[cat] = 'area';
       const arr = positions.weights[cat] || [];
       const latest = arr.length ? arr[arr.length - 1] : null;
@@ -508,7 +526,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       positionsOption: {
         backgroundColor: 'transparent',
         tooltip: darkTooltip(patternMap, '%', isMobile),
-        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, data: positions.categories },
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, type: 'scroll', data: positions.categories },
         grid: isMobile
           ? { left: 42, right: 16, top: 12, bottom: 52 }
           : { left: 52, right: 18, top: 34, bottom: 48 },
@@ -530,8 +548,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           axisLabel: { ...DARK_AXIS_LABEL, formatter: '{value}%' },
           splitLine: DARK_SPLIT_LINE,
         },
-        series: positions.categories.map((cat) => {
-          const color = CHART_COLORS.alloc[cat] || '#64748b';
+        series: positions.categories.map((cat, idx) => {
+          const color = getCategoryColor(cat, idx);
           return {
             name: cat,
             type: 'line' as const,
@@ -547,6 +565,116 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       },
     };
   }, [positions, isMobile]);
+
+  const isRecordMode = Boolean(
+    signals?.custom_series && Object.keys(signals.custom_series).length > 0,
+  );
+
+  const { recordSignalsOption, recordSignalsLegend } = useMemo<{
+    recordSignalsOption: EChartsOption;
+    recordSignalsLegend: LegendChipItem[];
+  }>(() => {
+    if (!signals?.custom_series) return { recordSignalsOption: {}, recordSignalsLegend: [] };
+    const allKeys = Object.keys(signals.custom_series);
+    const activeKeys = selectedRecordKeys.filter((k) => k in signals.custom_series!);
+    const plotKeys = activeKeys.length > 0 ? activeKeys : allKeys.slice(0, 1);
+
+    const patternMap: Record<string, LinePattern> = {};
+    const chips: LegendChipItem[] = [];
+
+    const seriesList: NonNullable<EChartsOption['series']> = plotKeys.map((key, idx) => {
+      const entry = signals.custom_series![key]!;
+      const allIdx = allKeys.indexOf(key);
+      const color = DYNAMIC_SLEEVE_PALETTE[(allIdx >= 0 ? allIdx : idx) % DYNAMIC_SLEEVE_PALETTE.length];
+      const label = entry.label || key;
+      patternMap[label] = 'solid';
+      const latest = lastFinite(entry.values);
+      chips.push({
+        name: label,
+        color,
+        pattern: 'solid',
+        valueText:
+          latest !== null
+            ? Number.isInteger(latest)
+              ? String(latest)
+              : latest.toFixed(4).replace(/\.?0+$/, '')
+            : undefined,
+      });
+
+      const breakerPoints =
+        idx === 0
+          ? (signals.breaker_events || [])
+              .map((ev) => {
+                if (!signals.rebalance_dates.length) return null;
+                let dIdx = 0;
+                for (let i = 0; i < signals.rebalance_dates.length; i++) {
+                  if (signals.rebalance_dates[i] <= ev.date) dIdx = i;
+                  else break;
+                }
+                const yVal = entry.values[dIdx] ?? latest ?? 0;
+                return {
+                  name: `${ev.date} ${ev.code}: ${ev.reason}`,
+                  coord: [signals.rebalance_dates[dIdx], yVal],
+                  value: '事件',
+                  itemStyle: { color: '#f59e0b' },
+                };
+              })
+              .filter(Boolean)
+          : [];
+
+      return {
+        name: label,
+        type: 'line' as const,
+        color,
+        itemStyle: { color },
+        showSymbol: signals.rebalance_dates.length <= 45,
+        symbolSize: 5,
+        connectNulls: true,
+        data: entry.values,
+        lineStyle: { width: 2.2, color },
+        markPoint:
+          breakerPoints.length > 0
+            ? {
+                symbol: 'pin',
+                symbolSize: isMobile ? 32 : 38,
+                label: { fontSize: 8.5, color: '#080d15', fontWeight: 'bold' as const },
+                tooltip: { formatter: '{b}' },
+                data: breakerPoints as never,
+              }
+            : undefined,
+      };
+    });
+
+    return {
+      recordSignalsLegend: chips,
+      recordSignalsOption: {
+        backgroundColor: 'transparent',
+        tooltip: darkTooltip(patternMap, '', isMobile),
+        legend: isMobile ? { show: false } : { ...DARK_LEGEND_BASE, type: 'scroll' },
+        grid: isMobile
+          ? { left: 44, right: 16, top: 12, bottom: 52 }
+          : { left: 54, right: 18, top: 34, bottom: 48 },
+        dataZoom: darkDataZoom(0, isMobile),
+        xAxis: {
+          type: 'category',
+          data: signals.rebalance_dates,
+          axisLine: DARK_AXIS_LINE,
+          axisLabel: {
+            ...DARK_AXIS_LABEL,
+            hideOverlap: true,
+            formatter: isMobile ? (v: string) => v.slice(2) : undefined,
+          },
+        },
+        yAxis: {
+          type: 'value',
+          scale: true,
+          axisLabel: DARK_AXIS_LABEL,
+          splitLine: DARK_SPLIT_LINE,
+        },
+        series: seriesList,
+      },
+    };
+  }, [signals, selectedRecordKeys, isMobile]);
 
   const { signalsOption, signalsLegend } = useMemo<{
     signalsOption: EChartsOption;
@@ -880,6 +1008,18 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   const reconcileFailed = recEval.failed;
   const factorEval = evaluateFactorOverlay(run?.factor_overlay);
   const priceSourceText = run?.price_sources?.length ? run.price_sources.join('+') : job.price_mode || 'open';
+  const trackInfo = inferTrackInfo(job.strategy);
+  const allocExp = computeAllocationExperience(run, curve);
+  const groupingModeLabel =
+    positions?.grouping_mode === 'custom_groups'
+      ? '策略自声明子腿'
+      : positions?.grouping_mode === 'by_asset'
+        ? '按单标的直出'
+        : positions?.grouping_mode === 'by_asset_class'
+          ? '大类资产自动归类'
+          : positions?.grouping_mode === 'v219_sleeves'
+            ? '核心卫星 6 子腿'
+            : null;
 
   function renderMissingState(name: string, st: LoadStatus, errText?: string) {
     if (!shouldLoadR2) {
@@ -918,7 +1058,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
   const SUB_TABS: { key: DetailTab; full: string; short: string }[] = [
     { key: 'overview', full: '收益与分段总览', short: '总览' },
-    { key: 'positions', full: '仓位堆叠与 Kernel 信号', short: '仓位·信号' },
+    { key: 'positions', full: '仓位结构与策略信号', short: '仓位·信号' },
     { key: 'transactions', full: '成交明细与盈亏归因', short: '成交·归因' },
     { key: 'reconcile', full: '聚宽官方对账', short: '对账' },
     { key: 'logs', full: '完整日志与产物下载', short: '日志·下载' },
@@ -956,6 +1096,12 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               {isMobile ? idParts.shortLabel : job.job_id}
             </h1>
             <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
+            <span
+              className={`badge mono ${trackInfo.track === 'track2' ? 'badge-uploading' : 'badge-running'}`}
+              title={job.strategy}
+            >
+              {trackInfo.shortBadge}
+            </span>
             {recEval.tier !== 'none' && (
               <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
                 {recEval.shortLabel}
@@ -1191,6 +1337,15 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                 <div className="kpi-sub mono">rf=0%: {run.sharpe_rf0?.toFixed(2) ?? '—'}</div>
               </div>
               <div className="kpi-card">
+                <div className="kpi-label">CALMAR // 卡玛·水下期</div>
+                <div className={`kpi-value mono ${toneClass(allocExp.calmar)}`}>
+                  {allocExp.calmar !== null ? allocExp.calmar.toFixed(2) : '—'}
+                </div>
+                <div className="kpi-sub mono">
+                  最长水下 {allocExp.maxUnderwaterDays !== null ? `${allocExp.maxUnderwaterDays}d` : '—'}
+                </div>
+              </div>
+              <div className="kpi-card">
                 <div className="kpi-label">EXEC // 成交笔数</div>
                 <div className="kpi-value mono">{run.trades?.count ?? '—'}</div>
                 <div className="kpi-sub mono">费用 ¥{run.trades?.total_fee?.toFixed(0) ?? '—'}</div>
@@ -1367,7 +1522,14 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               {tab === 'positions' && (
                 <div className="stack-v">
                   <div className="stack-v" style={{ gap: 10 }}>
-                    <h3 style={{ margin: 0, fontSize: 13 }}>6 大类资产仓位堆叠面积图（期末占比直显于图例）</h3>
+                    <div className="signal-header-row">
+                      <h3 style={{ margin: 0, fontSize: 13 }}>
+                        动态仓位结构堆叠图（期末占比直显于图例）
+                      </h3>
+                      {groupingModeLabel && (
+                        <span className="badge badge-queued mono">{groupingModeLabel}</span>
+                      )}
+                    </div>
                     {positions ? (
                       <>
                         <div className="chart-header-bar">
@@ -1381,48 +1543,56 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   </div>
 
                   <div className="stack-v" style={{ gap: 10 }}>
-                    <div className="signal-header-row">
-                      <h3 style={{ margin: 0, fontSize: 13 }}>
-                        Kernel 确认延迟与熔断诊断
-                      </h3>
-                      <div className="segmented-3col">
-                        {(
-                          [
-                            ['total_pos', '总仓位'],
-                            ['smallcap', '小盘权重'],
-                            ['active', '主动比例'],
-                          ] as ['total_pos' | 'smallcap' | 'active', string][]
-                        ).map(([k, lbl]) => (
-                          <button
-                            key={k}
-                            type="button"
-                            className={`btn btn-sm ${signalKey === k ? 'btn-primary' : ''}`}
-                            onClick={() => setSignalKey(k)}
-                          >
-                            {lbl}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {signals ? (
+                    {isRecordMode && signals?.custom_series ? (
                       <>
-                        <div className="chart-header-bar">
-                          <SeriesLegendBar items={signalsLegend} />
+                        <div className="signal-header-row">
+                          <h3 style={{ margin: 0, fontSize: 13 }}>
+                            策略内部信号与配置遥测 (<span className="mono">record</span>)
+                          </h3>
+                          <span className="badge badge-running mono">
+                            RECORD // {Object.keys(signals.custom_series).length} 路序列
+                          </span>
                         </div>
-                        <EChartBox option={signalsOption} height={isMobile ? 265 : 300} />
-                        {signals.stuck_spells.length > 0 && (
-                          <div style={{ fontSize: 12, color: 'var(--neg)', lineHeight: 1.6 }}>
-                            共检测到 <strong>{signals.stuck_spells.length}</strong> 段卡档区间：
-                            {signals.stuck_spells.map((sp, i) => (
-                              <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
-                                [{sp.series}: {sp.start_date}~{sp.end_date} ({sp.periods}期)]
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        <div className="signal-chip-pool" role="group" aria-label="选择展示的 record 指标序列">
+                          {Object.entries(signals.custom_series).map(([k, entry], idx) => {
+                            const active = selectedRecordKeys.includes(k);
+                            const color = DYNAMIC_SLEEVE_PALETTE[idx % DYNAMIC_SLEEVE_PALETTE.length];
+                            return (
+                              <button
+                                key={k}
+                                type="button"
+                                className={`btn btn-sm mono ${active ? 'btn-primary' : ''}`}
+                                style={active ? { borderColor: color } : undefined}
+                                onClick={() =>
+                                  setSelectedRecordKeys((prev) => {
+                                    if (prev.includes(k)) {
+                                      return prev.length > 1 ? prev.filter((x) => x !== k) : prev;
+                                    }
+                                    return [...prev, k];
+                                  })
+                                }
+                              >
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    width: 8,
+                                    height: 8,
+                                    borderRadius: '50%',
+                                    background: color,
+                                  }}
+                                />
+                                {entry.label || k}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="chart-header-bar">
+                          <SeriesLegendBar items={recordSignalsLegend} />
+                        </div>
+                        <EChartBox option={recordSignalsOption} height={isMobile ? 265 : 305} />
                         {signals.breaker_events && signals.breaker_events.length > 0 && (
                           <div style={{ fontSize: 12, color: 'var(--warn)', lineHeight: 1.6 }}>
-                            共触发 <strong>{signals.breaker_events.length}</strong> 次熔断事件：
+                            共捕获 <strong>{signals.breaker_events.length}</strong> 条关键事件：
                             {signals.breaker_events.map((ev, i) => (
                               <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
                                 [{ev.date} {ev.code}]
@@ -1431,8 +1601,75 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           </div>
                         )}
                       </>
+                    ) : signals && (signals.mode === 'empty' || signals.rebalance_dates.length === 0) ? (
+                      <>
+                        <div className="signal-header-row">
+                          <h3 style={{ margin: 0, fontSize: 13 }}>策略内部信号与配置遥测</h3>
+                        </div>
+                        <div className="alert-box alert-info" style={{ fontSize: 12.5, lineHeight: 1.65 }}>
+                          <div>
+                            当前回测未输出 <span className="mono">record()</span> 遥测指标。在任意策略中调用聚宽标准{' '}
+                            <code className="mono">record(指标名=数值, ...)</code>（及可选{' '}
+                            <code className="mono">g.asset_groups = &#123;&apos;权益腿&apos;: [...]&#125;</code>），平台将自动生成可交互的多路信号曲线与子腿仓位归因，无需修改前端代码。
+                          </div>
+                        </div>
+                      </>
                     ) : (
-                      renderMissingState('signals.json', signalsRes.status, signalsRes.error)
+                      <>
+                        <div className="signal-header-row">
+                          <h3 style={{ margin: 0, fontSize: 13 }}>
+                            Kernel 确认延迟与熔断诊断
+                          </h3>
+                          <div className="segmented-3col">
+                            {(
+                              [
+                                ['total_pos', '总仓位'],
+                                ['smallcap', '小盘权重'],
+                                ['active', '主动比例'],
+                              ] as ['total_pos' | 'smallcap' | 'active', string][]
+                            ).map(([k, lbl]) => (
+                              <button
+                                key={k}
+                                type="button"
+                                className={`btn btn-sm ${signalKey === k ? 'btn-primary' : ''}`}
+                                onClick={() => setSignalKey(k)}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {signals ? (
+                          <>
+                            <div className="chart-header-bar">
+                              <SeriesLegendBar items={signalsLegend} />
+                            </div>
+                            <EChartBox option={signalsOption} height={isMobile ? 265 : 300} />
+                            {signals.stuck_spells.length > 0 && (
+                              <div style={{ fontSize: 12, color: 'var(--neg)', lineHeight: 1.6 }}>
+                                共检测到 <strong>{signals.stuck_spells.length}</strong> 段卡档区间：
+                                {signals.stuck_spells.map((sp, i) => (
+                                  <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
+                                    [{sp.series}: {sp.start_date}~{sp.end_date} ({sp.periods}期)]
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {signals.breaker_events && signals.breaker_events.length > 0 && (
+                              <div style={{ fontSize: 12, color: 'var(--warn)', lineHeight: 1.6 }}>
+                                共触发 <strong>{signals.breaker_events.length}</strong> 次熔断事件：
+                                {signals.breaker_events.map((ev, i) => (
+                                  <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
+                                    [{ev.date} {ev.code}]
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          renderMissingState('signals.json', signalsRes.status, signalsRes.error)
+                        )}
+                      </>
                     )}
                   </div>
 

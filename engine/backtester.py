@@ -53,6 +53,8 @@ def _build_jqdata_module(rt: JQRuntime) -> types.ModuleType:
     mod.set_order_cost = rt.set_order_cost
     mod.unschedule_all = rt.unschedule_all
     mod.run_daily = rt.run_daily
+    mod.run_weekly = rt.run_weekly
+    mod.run_monthly = rt.run_monthly
     mod.record = rt.record
 
     mod.get_trade_days = rt.get_trade_days
@@ -100,7 +102,8 @@ def _compute_metrics(result_df: pd.DataFrame, tx_df: pd.DataFrame, starting_cash
 
     eq = 1.0 + result_df['策略收益'] / 100.0
     bm = 1.0 + result_df['基准收益'] / 100.0
-    dd = eq / eq.cummax().clip(lower=1.0) - 1.0
+    peaks = eq.cummax().clip(lower=1.0)
+    dd = eq / peaks - 1.0
     dr = eq / eq.shift(1, fill_value=1.0) - 1.0
     yrs = max(len(eq) / 244.0, 1e-6)
 
@@ -110,6 +113,17 @@ def _compute_metrics(result_df: pd.DataFrame, tx_df: pd.DataFrame, starting_cash
     ann_ret = float(((eq.iloc[-1] ** (1.0 / yrs)) - 1.0) * 100.0) if eq.iloc[-1] > 0 else -100.0
     max_dd = float(dd.min() * 100.0)
     max_dd_date = str(dd.idxmin().date()) if hasattr(dd.idxmin(), 'date') else str(dd.idxmin())[:10]
+    calmar_ratio = round(ann_ret / abs(max_dd), 3) if max_dd < -1e-6 else None
+
+    max_uw = 0
+    cur_uw = 0
+    for is_under in (dd < -1e-9).tolist():
+        if is_under:
+            cur_uw += 1
+            if cur_uw > max_uw:
+                max_uw = cur_uw
+        else:
+            cur_uw = 0
 
     std = float(dr.std()) if len(dr) > 1 else 0.0
     sharpe_rf0 = float(dr.mean() / std * np.sqrt(244)) if std > 0 else 0.0
@@ -164,6 +178,8 @@ def _compute_metrics(result_df: pd.DataFrame, tx_df: pd.DataFrame, starting_cash
         'annualized_return_pct': round(ann_ret, 2),
         'max_drawdown_pct': round(max_dd, 2),
         'max_drawdown_date': max_dd_date,
+        'calmar_ratio': calmar_ratio,
+        'max_underwater_days': int(max_uw),
         'sharpe_rf0': round(sharpe_rf0, 3),
         'sharpe_rf04': round(sharpe_rf04, 3),
         'final_value': round(float(starting_cash * eq.iloc[-1]), 2),
@@ -237,6 +253,13 @@ def run_backtest(
         if not np.isfinite(bm_base_factor) or bm_base_factor <= 0:
             bm_base_factor = 1.0
 
+        week_days_map: Dict[tuple, List[Any]] = {}
+        month_days_map: Dict[tuple, List[Any]] = {}
+        for td in ds.trade_days:
+            iso = td.isocalendar()
+            week_days_map.setdefault((int(iso[0]), int(iso[1])), []).append(td)
+            month_days_map.setdefault((int(td.year), int(td.month)), []).append(td)
+
         result_rows: List[dict] = []
         position_rows: List[dict] = []
         prev_total = float(initial_cash)
@@ -297,8 +320,19 @@ def run_backtest(
                 if np.isfinite(px) and px > 0:
                     pos.price = px
 
-            # 执行定时任务
-            for func, t_str in sorted(list(rt.scheduled_daily), key=lambda task: _parse_time_str(task[1])):
+            # 汇总当日应触发的定时任务（run_daily + run_weekly + run_monthly）
+            due_tasks: List[tuple] = list(rt.scheduled_daily)
+            if rt.scheduled_periodic:
+                iso = d.isocalendar()
+                w_bucket = week_days_map.get((int(iso[0]), int(iso[1])), [])
+                m_bucket = month_days_map.get((int(d.year), int(d.month)), [])
+                for freq, func, idx, t_str in rt.scheduled_periodic:
+                    bucket = w_bucket if freq == 'weekly' else m_bucket
+                    pos_i = (idx - 1) if idx > 0 else (len(bucket) + idx)
+                    if 0 <= pos_i < len(bucket) and bucket[pos_i] == d:
+                        due_tasks.append((func, t_str))
+
+            for func, t_str in sorted(due_tasks, key=lambda task: _parse_time_str(task[1])):
                 hh, mm = _parse_time_str(t_str)
                 rt.context.current_dt = dt.datetime.combine(d, dt.time(hh, mm, 0))
                 rt.log.current_dt = rt.context.current_dt
@@ -405,6 +439,29 @@ def run_backtest(
         tx_df = pd.DataFrame(rt.transactions, columns=['日期','委托时间','品种','标的','code','交易类型','下单类型','成交数量','成交价','成交额','平仓盈亏','手续费','状态'])
         pos_df = pd.DataFrame(position_rows)
 
+        strat_meta = getattr(strat, '__QUANT_META__', None)
+        if not isinstance(strat_meta, dict):
+            sidecar_path = os.path.splitext(strategy_path)[0] + '.meta.json'
+            if os.path.isfile(sidecar_path):
+                try:
+                    with open(sidecar_path, 'r', encoding='utf-8') as mf:
+                        loaded_meta = json.load(mf)
+                    if isinstance(loaded_meta, dict):
+                        strat_meta = loaded_meta
+                except Exception:
+                    strat_meta = None
+
+        raw_groups = getattr(rt.g, 'asset_groups', None)
+        if not isinstance(raw_groups, dict) and isinstance(strat_meta, dict):
+            raw_groups = strat_meta.get('asset_groups')
+        clean_asset_groups: Optional[Dict[str, List[str]]] = None
+        if isinstance(raw_groups, dict) and raw_groups:
+            clean_asset_groups = {
+                str(g_name): [str(c) for c in codes]
+                for g_name, codes in raw_groups.items()
+                if isinstance(codes, (list, tuple, set))
+            }
+
         summary = _compute_metrics(metrics_df, tx_df, initial_cash, rt)
         summary.update({
             'strategy': strategy_path,
@@ -422,6 +479,12 @@ def run_backtest(
             'annualization_days': 244,
             'risk_free_rate': 0.04,
         })
+        if clean_asset_groups:
+            summary['asset_groups'] = clean_asset_groups
+        if isinstance(strat_meta, dict):
+            summary['strategy_meta'] = {
+                k: v for k, v in strat_meta.items() if k in ('name', 'track', 'category', 'record_labels')
+            }
 
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
@@ -431,6 +494,43 @@ def run_backtest(
             pos_df.to_csv(os.path.join(out_dir, 'position.csv'), index=False)
             with open(os.path.join(out_dir, 'log.txt'), 'w', encoding='utf-8') as f:
                 f.write('\n'.join(rt.log.lines) + '\n')
+            if rt.records_by_date:
+                rec_dates = sorted(rt.records_by_date.keys())
+                num_keys: List[str] = []
+                rec_events: List[dict] = []
+                for rd in rec_dates:
+                    dmap = rt.records_by_date[rd]
+                    for rk, rv in dmap.items():
+                        if isinstance(rv, str) and rv.strip():
+                            rec_events.append({'date': rd, 'code': rk, 'reason': rv.strip()[:120]})
+                        elif (isinstance(rv, (int, float)) or rv is None) and rk not in num_keys:
+                            num_keys.append(rk)
+                rec_series = {
+                    rk: [
+                        rt.records_by_date[rd].get(rk)
+                        if isinstance(rt.records_by_date[rd].get(rk), (int, float))
+                        else None
+                        for rd in rec_dates
+                    ]
+                    for rk in num_keys
+                }
+                rec_labels = (
+                    strat_meta.get('record_labels')
+                    if isinstance(strat_meta, dict) and isinstance(strat_meta.get('record_labels'), dict)
+                    else {}
+                )
+                with open(os.path.join(out_dir, 'records.json'), 'w', encoding='utf-8') as rf:
+                    json.dump(
+                        {
+                            'dates': rec_dates,
+                            'series': rec_series,
+                            'labels': rec_labels,
+                            'events': rec_events,
+                        },
+                        rf,
+                        ensure_ascii=False,
+                        indent=2,
+                    )
             with open(os.path.join(out_dir, 'summary.json'), 'w', encoding='utf-8') as f:
                 json.dump(summary, f, ensure_ascii=False, indent=2)
 

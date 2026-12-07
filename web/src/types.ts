@@ -116,6 +116,8 @@ export interface RunSummary {
   annualized_return_pct?: number | null;
   max_drawdown_pct?: number | null;
   max_drawdown_date?: string | null;
+  calmar_ratio?: number | null;
+  max_underwater_days?: number | null;
   sharpe_rf0?: number | null;
   sharpe_rf04?: number | null;
   final_value?: number | null;
@@ -124,6 +126,8 @@ export interface RunSummary {
   price_sources?: string[];
   annualization_days?: number;
   risk_free_rate?: number;
+  asset_groups?: Record<string, string[]>;
+  strategy_meta?: Record<string, unknown>;
   annual?: Record<string, AnnualMetric>;
   segments?: Record<string, SegmentMetric>;
   trades?: TradeStats;
@@ -175,8 +179,11 @@ export interface CurveArtifact {
   monthly_returns: { year: number; month: number; ret_pct: number }[];
 }
 
+export type PositionGroupingMode = 'custom_groups' | 'v219_sleeves' | 'by_asset' | 'by_asset_class';
+
 export interface PositionsArtifact {
   job_id: string;
+  grouping_mode?: PositionGroupingMode;
   dates: string[];
   categories: string[];
   weights: Record<string, number[]>;
@@ -194,9 +201,18 @@ export interface PositionsArtifact {
   }[];
 }
 
+export type SignalArtifactMode = 'record' | 'v219_kernel' | 'empty';
+
+export interface CustomSignalSeries {
+  label: string;
+  values: (number | null)[];
+}
+
 export interface SignalsArtifact {
   job_id: string;
+  mode?: SignalArtifactMode;
   rebalance_dates: string[];
+  custom_series?: Record<string, CustomSignalSeries>;
   series: {
     total_pos: { raw: (number | null)[]; confirmed: (number | null)[] };
     smallcap: { raw: (number | null)[]; confirmed: (number | null)[] };
@@ -282,8 +298,32 @@ export interface StrategyPreset {
   spec: Partial<JobSpec>;
 }
 
+export interface StrategyParamField {
+  key: string;
+  label: string;
+  type?: 'int' | 'float' | 'boolean' | 'string' | 'select';
+  default?: number | boolean | string;
+  placeholder?: string;
+  options?: { label: string; value: string | number }[];
+}
+
+export interface StrategyItem {
+  path: string;
+  label: string;
+  version?: string;
+  track?: 'track1' | 'track2';
+  idea_group?: string;
+  category?: string;
+  description?: string;
+  benchmark?: string;
+  price_mode?: 'open' | 'mid' | '10:30' | 'px_1030';
+  reconcile_against?: string | null;
+  params?: StrategyParamField[];
+  presets?: StrategyPreset[];
+}
+
 export interface StrategiesResponse {
-  strategies: { path: string; label: string; version?: string }[];
+  strategies: StrategyItem[];
   presets: StrategyPreset[];
 }
 

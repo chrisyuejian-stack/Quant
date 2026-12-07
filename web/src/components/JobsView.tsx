@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Activity, ChevronLeft, ChevronRight, Copy, GitCompare, Search, Square, X } from 'lucide-react';
 import type { JobRecord, JobWithRun, OverviewResponse } from '../types';
-import { compactJobId } from '../utils/chartTheme';
+import { compactJobId, inferTrackInfo } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 
 export interface JobFilterState {
+  track: 'all' | 'track1' | 'track2';
   status: string;
   author: string;
   q: string;
@@ -200,11 +201,38 @@ export function JobsView({
         </div>
       </div>
 
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div className="track-workspace-bar" role="tablist" aria-label="双主线工作区切换">
+          {(
+            [
+              ['all', 'ALL · 全部主线'],
+              ['track1', 'T1 · 实盘主策略'],
+              ['track2', 'T2 · 新想法实验室'],
+            ] as const
+          ).map(([tk, label]) => (
+            <button
+              key={tk}
+              type="button"
+              role="tab"
+              aria-selected={filters.track === tk}
+              className={`track-pill ${filters.track === tk ? 'active' : ''}`}
+              onClick={() => onChangeFilters({ ...filters, track: tk, page: 1 })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <section className="panel">
         <div className="panel-header queue-panel-header">
           <h1 className="panel-title">
             <span className="panel-tag">QUEUE</span>
-            回测任务队列
+            {filters.track === 'track1'
+              ? 'Track 1 · 实盘主策略演进队列'
+              : filters.track === 'track2'
+                ? 'Track 2 · 新想法研究队列'
+                : '研究与回测任务队列'}
           </h1>
           <div className="queue-filter-bar">
             <div className="queue-search-wrap">
@@ -367,8 +395,15 @@ export function JobsView({
                       </div>
                     </td>
                     <td>
-                      <div className="mono" style={{ fontSize: 12 }}>{stratShort}</div>
-                      <div className="mono text-muted" style={{ fontSize: 11 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        <span
+                          className={`badge ${inferTrackInfo(job.strategy).track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}
+                        >
+                          {inferTrackInfo(job.strategy).shortBadge}
+                        </span>
+                        <span className="mono" style={{ fontSize: 12 }}>{stratShort}</span>
+                      </div>
+                      <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
                         {job.start_date} ~ {job.end_date}
                       </div>
                     </td>
@@ -444,6 +479,7 @@ export function JobsView({
             const idParts = compactJobId(job.job_id);
             const recEval = evaluateReconcile(run?.reconcile);
             const factorEval = evaluateFactorOverlay(run?.factor_overlay);
+            const tkInfo = inferTrackInfo(job.strategy);
             const queuedAgeMs = Date.now() - Date.parse(job.created_at);
             const showOfflineWait =
               job.status === 'queued' &&
@@ -462,6 +498,9 @@ export function JobsView({
                     )}
                   </div>
                   <div className="mobile-card-badges">
+                    <span className={`badge ${tkInfo.track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}>
+                      {tkInfo.track === 'track2' ? `T2·${tkInfo.ideaGroup || 'lab'}` : 'T1·实盘'}
+                    </span>
                     {job.cancel_requested && canCancel ? (
                       <span className="badge badge-cancelled">取消中</span>
                     ) : (

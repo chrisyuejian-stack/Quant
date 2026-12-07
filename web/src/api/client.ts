@@ -378,6 +378,7 @@ export async function getOverview(): Promise<OverviewResponse> {
 export interface JobsQuery {
   status?: string;
   author?: string;
+  track?: 'track1' | 'track2';
   q?: string;
   limit?: number;
   offset?: number;
@@ -388,6 +389,7 @@ export async function getJobsPage(params?: JobsQuery): Promise<JobListResponse> 
     const sp = new URLSearchParams();
     if (params?.status) sp.set('status', params.status);
     if (params?.author) sp.set('author', params.author);
+    if (params?.track) sp.set('track', params.track);
     if (params?.q) sp.set('q', params.q);
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     if (params?.offset !== undefined) sp.set('offset', String(params.offset));
@@ -397,6 +399,8 @@ export async function getJobsPage(params?: JobsQuery): Promise<JobListResponse> 
   const matched = demoJobs.filter((item) => {
     if (params?.status && item.job.status !== params.status) return false;
     if (params?.author && item.job.author !== params.author) return false;
+    if (params?.track === 'track1' && !item.job.strategy.startsWith('track1_live/')) return false;
+    if (params?.track === 'track2' && !item.job.strategy.startsWith('track2_research/')) return false;
     if (params?.q) {
       const q = params.q.toLowerCase();
       const hay = `${item.job.job_id} ${item.job.strategy} ${item.job.notes || ''} ${item.job.author}`.toLowerCase();

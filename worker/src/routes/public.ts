@@ -106,6 +106,12 @@ publicRoutes.get("/jobs", async (c) => {
       params.push(v);
     }
   }
+  const track = c.req.query("track");
+  if (track === "track1") {
+    where.push("strategy LIKE 'track1_live/%'");
+  } else if (track === "track2") {
+    where.push("strategy LIKE 'track2_research/%'");
+  }
   if (c.req.query("q")) {
     where.push(
       "(job_id LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\' OR strategy LIKE ? ESCAPE '\\')",

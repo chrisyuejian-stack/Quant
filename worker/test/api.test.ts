@@ -802,4 +802,73 @@ describe("comparison, filtering and webhook", () => {
 
     expect((await req("/market/reference?code=UNKNOWN_IDX")).status).toBe(400);
   });
+
+  it("discovers arbitrary Track 2 .py strategies with optional .meta.json sidecar and filters jobs by track", async () => {
+    mockGit({
+      main: {
+        "track1_live/strategy/adaptive_satellite_v2.19.py": {},
+        "track2_research/ideas/001_all_weather/all_weather_v1.py": {},
+        "track2_research/ideas/001_all_weather/all_weather_v1.meta.json": {
+          name: "全天候四象限 ETF 配置 v1",
+          category: "asset_allocation",
+          benchmark: "000300.XSHG",
+          price_mode: "open",
+          params: [
+            { key: "bond_floor", label: "债券底仓", type: "float", default: 0.4 },
+          ],
+        },
+        "track2_research/_template/idea_template.py": {},
+        "track2_research/ideas/001_all_weather/test_helper.py": {},
+      },
+    });
+
+    const stratRes = await json(await req("/strategies"));
+    expect(stratRes.strategies).toHaveLength(2);
+    const t1 = stratRes.strategies.find((s: any) => s.track === "track1");
+    const t2 = stratRes.strategies.find((s: any) => s.track === "track2");
+    expect(t1.path).toBe("track1_live/strategy/adaptive_satellite_v2.19.py");
+    expect(t1.params.length).toBeGreaterThanOrEqual(4);
+    expect(t2.path).toBe("track2_research/ideas/001_all_weather/all_weather_v1.py");
+    expect(t2.idea_group).toBe("001_all_weather");
+    expect(t2.label).toContain("全天候四象限 ETF 配置 v1");
+    expect(t2.benchmark).toBe("000300.XSHG");
+    expect(t2.params).toEqual([
+      { key: "bond_floor", label: "债券底仓", type: "float", default: 0.4, placeholder: undefined, options: undefined },
+    ]);
+
+    // Submit a Track 2 job using non-'strategy*' filename and filter GET /api/jobs?track=track1|track2
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ commit: { sha: "commit_t2" } }),
+    );
+    await seed("job_t1");
+    const createT2 = await req("/jobs", "POST", {
+      strategy: "track2_research/ideas/001_all_weather/all_weather_v1.py",
+      start_date: "2023-01-01",
+      end_date: "2026-03-27",
+      initial_cash: 100000,
+      benchmark: "000300.XSHG",
+      params_override: { bond_floor: 0.45 },
+    });
+    expect(createT2.status).toBe(201);
+
+    // Reject underscore/template paths
+    const rejectTpl = await req("/jobs", "POST", {
+      strategy: "track2_research/_template/idea_template.py",
+      start_date: "2023-01-01",
+      end_date: "2026-03-27",
+      initial_cash: 100000,
+    });
+    expect(rejectTpl.status).toBe(400);
+
+    const onlyT1 = await json(await req("/jobs?track=track1"));
+    expect(onlyT1.total).toBe(1);
+    expect(onlyT1.items[0].job.job_id).toBe("job_t1");
+
+    const onlyT2 = await json(await req("/jobs?track=track2"));
+    expect(onlyT2.total).toBe(1);
+    expect(onlyT2.items[0].job.strategy).toBe(
+      "track2_research/ideas/001_all_weather/all_weather_v1.py",
+    );
+  });
 });

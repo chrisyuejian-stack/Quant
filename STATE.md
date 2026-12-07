@@ -29,8 +29,8 @@
 - 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。等待明日 User 在 Mac mini 补充导出真实 `factor` 后重跑对账验收。
 
 ## 接下来的队列（按优先级）
-1. **[双盲引擎审计汇合修复 + 回归测试]**（两份独立报告 `review_gpt_engine.md` 与 `review_grok_engine.md` 已齐备）：
-   - 交叉核验并一次性修复全部有效问题：① **P0-01** 修复 `backtester.py` 日初时钟与 `CurrentDataProxy` 创建顺序错位；② **因子搬运完整性闸门**（防止缺文件/同大小替换静默退化为 `factor=1.0`）；③ **`avoid_future_data` 时点夹逼**（保持 `ref_date=current_dt.date()` 动态前复权锚点不变，夹逼历史数据 `end_date <= previous_date`，`mid` 明确标记为事后研究近似）；④ **除权边界加固**（高股息 vs `10送1`、`prev_close` 为 `NaN` 防护、缩股守恒）与 **平仓盈亏卖出手续费/首日回撤口径对齐**；补齐单测并通过验收后合入 `main`（Mac mini `launchd` 每 30 秒自动热拉取生效）。
+1. **[GPT 执行双盲引擎审计汇合修复 + 回归测试]**（交叉核验定稿方案已写入 `docs/engine_audit/plan_engine_fixes.md`）：
+   - 由 **GPT (Codex)** 按 `docs/engine_audit/plan_engine_fixes.md` 一次性落地 A~F 共 6 组修复（① **P0-01** 修复 `backtester.py` 日初时钟与 `CurrentDataProxy` 创建顺序错位；② **`avoid_future_data` 时点夹逼**且严格保持 `ref_date=current_dt.date()` 动态前复权锚点不变；③ **公司行动边界加固**（高股息、10送1下沿、缩股守恒、停牌 `NaN` 昨收防护，保留基于 `factor` 的默认路径）；④ **因子导出/搬运 SHA-256 与缓存签名加固**（兼容 CI `tools/check.sh`）；⑤ **平仓盈亏毛价差口径、时点 `is_st`、`FilterExpr` NULL 语义与 `Order.status` 对齐**；⑥ **首日净值回撤基准、对账数量闸门与零成交/持仓 CSV 健壮性**），补齐 `pytest` 回归测试并提 PR 合入 `main`（Mac mini `launchd` 每 30 秒自动热拉取生效）。
 2. **[User 明日在 Mac mini 补导真实复权因子 + 对账验收]** 在聚宽研究环境运行 `tools/jq_export/export_factor_supplement.py` 导出真实 `factor`（`px_index_etf_factor.csv.gz` + `px_factor_2022..2026.csv.gz`；视需要一并评估 `10:30` 分钟价补充），放入 Mac mini `~/Documents/jq_upload` 后执行 `bash runner/setup_mac.sh`，随后在 `https://quant.chrisyuejian.app` 一键提交「V2.19 全样本对账」。
 3. **[AI / User 研究主线]** 对账验收通过后，按 `docs/experiment_protocol.md` 与 `track1_live/MEMORY.md` 待办队列，在 `https://quant.chrisyuejian.app` 开展 V2.19 单变量分段 A/B 优化（① 确认延迟卡档修复、② 跨腿先卖后买消除 32 笔废单、③ 熔断跟踪漏洞修复、④ 成长腿弱动量门槛）。
 

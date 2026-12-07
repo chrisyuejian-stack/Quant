@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
 
 ## 当前主导
-- **GPT (Codex)**（2026-12-07 接手双盲引擎审计；分支 `codex/engine-audit`，未读取 Grok 引擎审计报告，不修改 engine/）。上一任：Gemini-Laptop。
+- **GPT (Codex)**（2026-12-07 完成双盲引擎独立审计；分支 `codex/engine-audit`，报告 `docs/engine_audit/review_gpt_engine.md` 已完成并提交审核。未读取 Grok 引擎审计报告，未修改 engine/；下一步待双方报告汇合后交叉核验并另行修复）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md`；待领双盲引擎审计 `docs/engine_audit/task_engine_audit.md` → `review_grok_engine.md`）

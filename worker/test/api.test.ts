@@ -1,0 +1,613 @@
+import { env } from "cloudflare:workers";
+import {
+  createExecutionContext,
+  waitOnExecutionContext,
+} from "cloudflare:test";
+import { describe, it, expect, vi } from "vitest";
+import worker, { app } from "../src/index";
+import { insertJob, detail } from "../src/services/db";
+import { syncGitHub } from "../src/services/sync";
+import { specSchema } from "../src/validation";
+const spec = {
+  job_id: "job_001",
+  author: "GPT",
+  strategy: "track1_live/strategy/adaptive_satellite_v2.19.py",
+  start_date: "2023-01-03",
+  end_date: "2026-08-14",
+  initial_cash: 100000,
+  params_override: {},
+  notes: "测试",
+};
+async function seed(jobId = spec.job_id) {
+  await insertJob(
+    env.DB,
+    specSchema.parse({ ...spec, job_id: jobId }),
+    "github",
+  ).run();
+}
+function req(
+  path: string,
+  method = "GET",
+  value?: unknown,
+  auth = false,
+  extra: Record<string, string> = {},
+) {
+  return app.request(
+    "https://quant.test/api" + path,
+    {
+      method,
+      headers: {
+        ...(auth ? { Authorization: `Bearer ${env.RUNNER_TOKEN}` } : {}),
+        ...(value === undefined ? {} : { "Content-Type": "application/json" }),
+        ...extra,
+      },
+      body: value === undefined ? undefined : JSON.stringify(value),
+    },
+    env,
+    createExecutionContext(),
+  );
+}
+async function claim(jobId = spec.job_id) {
+  return req(
+    `/runner/jobs/${jobId}/claim`,
+    "POST",
+    {
+      runner_id: "mac",
+      host: "mac",
+      pid: 42,
+      code_sha: "abc",
+      spec: { ...spec, job_id: jobId },
+    },
+    true,
+  );
+}
+const snapshot = {
+  seq: 1,
+  current_date: "2023-01-03",
+  days_done: 1,
+  total_days: 10,
+  progress_pct: 10,
+  strategy_ret_pct: 2,
+  benchmark_ret_pct: 1,
+  max_dd_pct: -1,
+  trade_count: 1,
+  error_count: 0,
+  curve_point: ["2023-01-03", 2, 1, -1],
+  log_lines: ["hello"],
+};
+const json = (response: Response) => response.json<any>();
+function mockGit(files: Record<string, Record<string, unknown>>) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const path = new URL(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url,
+    ).pathname;
+    if (path.endsWith("/commits/main")) return Response.json({ sha: "main" });
+    const branch = path.match(/\/git\/trees\/([^/]+)$/)?.[1];
+    if (branch) {
+      const entries = files[branch];
+      return Response.json(
+        entries
+          ? {
+              tree: Object.keys(entries).map((p, i) => ({
+                path: p,
+                sha: branch + "_" + i,
+                type: "blob",
+              })),
+              truncated: false,
+            }
+          : { message: "Not found" },
+        { status: entries ? 200 : 404 },
+      );
+    }
+    const blob = path.match(/\/git\/blobs\/([^/]+)$/)?.[1];
+    if (blob) {
+      const [b, index] = blob.split("_");
+      const value = Object.values(files[b])[Number(index)];
+      return Response.json({
+        encoding: "base64",
+        content: btoa(
+          Array.from(new TextEncoder().encode(JSON.stringify(value)), (b) =>
+            String.fromCharCode(b),
+          ).join(""),
+        ),
+      });
+    }
+    throw new Error("Unexpected GitHub request " + path);
+  });
+}
+describe("authentication and validation", () => {
+  it("rejects every runner route without correct bearer", async () => {
+    for (const [path, method] of [
+      ["/runner/heartbeat", "POST"],
+      ["/runner/jobs/job_001/claim", "POST"],
+      ["/runner/jobs/job_001/progress", "POST"],
+      ["/runner/jobs/job_001/artifacts/log.txt", "PUT"],
+      ["/runner/jobs/job_001/complete", "POST"],
+      ["/runner/commands/1/ack", "POST"],
+    ])
+      expect((await req(path, method, {})).status).toBe(401);
+    expect(
+      (
+        await req("/runner/heartbeat", "POST", {}, false, {
+          Authorization: "Bearer wrong",
+        })
+      ).status,
+    ).toBe(401);
+  });
+  it("enforces optional Access identity and browser same origin", async () => {
+    const r = await app.request(
+      "https://quant.test/api/jobs",
+      {},
+      { ...env, ACCESS_EMAIL: "chen@example.test" },
+      createExecutionContext(),
+    );
+    expect(r.status).toBe(401);
+    expect(
+      (
+        await req("/sync", "POST", undefined, false, {
+          Origin: "https://evil.test",
+        })
+      ).status,
+    ).toBe(401);
+  });
+  it("returns JSON errors for invalid specs and missing endpoints", async () => {
+    expect(
+      (await req("/jobs", "POST", { ...spec, job_id: "../escape" })).status,
+    ).toBe(400);
+    expect(
+      (await req("/jobs", "POST", { ...spec, start_date: "2027-01-01" }))
+        .status,
+    ).toBe(400);
+    expect((await req("/jobs?limit=-1")).status).toBe(400);
+    const r = await req("/missing");
+    expect(r.status).toBe(404);
+    expect((await json(r)).error.code).toBe("NOT_FOUND");
+  });
+});
+describe("GitHub-first creation", () => {
+  it("commits spec on main before D1 insert, preserving UTF-8", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      expect(await detail(env.DB, spec.job_id)).toBeNull();
+      const b = JSON.parse(init!.body as string);
+      expect(b.branch).toBe("main");
+      expect(b.sha).toBeUndefined();
+      expect(
+        new TextDecoder().decode(
+          Uint8Array.from(atob(b.content), (c) => c.charCodeAt(0)),
+        ),
+      ).toContain("测试");
+      return Response.json({ commit: { sha: "commit-sha" } }, { status: 201 });
+    });
+    const response = await req("/jobs", "POST", spec);
+    expect(response.status).toBe(201);
+    expect((await json(response)).github_commit_sha).toBe("commit-sha");
+    expect((await detail(env.DB, spec.job_id))?.job.source).toBe("gui");
+  });
+  it.each([403, 409, 422, 500])(
+    "does not write D1 when GitHub returns %s",
+    async (status) => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json({ message: "failure" }, { status }),
+      );
+      expect((await req("/jobs", "POST", spec)).status).toBe(
+        [409, 422].includes(status) ? 409 : 502,
+      );
+      expect(await detail(env.DB, spec.job_id)).toBeNull();
+    },
+  );
+  it("retains the committed spec on a D1 failure and recovers via sync", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ commit: { sha: "committed" } }),
+    );
+    await env.DB.exec(
+      "CREATE TRIGGER reject_jobs BEFORE INSERT ON jobs BEGIN SELECT RAISE(ABORT, 'simulated outage'); END;",
+    );
+    const r = await req("/jobs", "POST", spec);
+    expect(r.status).toBe(503);
+    expect((await json(r)).error.code).toBe("JOB_MIRROR_PENDING");
+    expect(await detail(env.DB, spec.job_id)).toBeNull();
+    await env.DB.exec("DROP TRIGGER reject_jobs");
+    vi.restoreAllMocks();
+    mockGit({ main: { "jobs/job_001/spec.json": spec } });
+    await syncGitHub(env);
+    expect(await detail(env.DB, spec.job_id)).not.toBeNull();
+  });
+  it("rejects duplicate jobs locally and generates optional job_id", async () => {
+    await seed();
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ commit: { sha: "new" } }));
+    expect((await req("/jobs", "POST", spec)).status).toBe(409);
+    expect(spy).not.toHaveBeenCalled();
+    const { job_id, ...withoutId } = spec;
+    expect((await req("/jobs", "POST", withoutId)).status).toBe(201);
+  });
+});
+describe("runner lifecycle", () => {
+  it("heartbeats, claims, reports, uploads, completes and streams artifacts", async () => {
+    let response = await req(
+      "/runner/heartbeat",
+      "POST",
+      {
+        runner_id: "mac",
+        status: "idle",
+        hostname: "mac",
+        data_summary: { days: 100 },
+      },
+      true,
+    );
+    expect(response.status).toBe(200);
+    expect((await json(response)).commands).toEqual([]);
+    expect((await claim()).status).toBe(200); // missing mirror is filled from supplied Git spec
+    expect((await claim()).status).toBe(200);
+    expect(
+      (await req("/runner/jobs/job_001/progress", "POST", snapshot, true))
+        .status,
+    ).toBe(200);
+    expect((await json(await req("/jobs/job_001/live"))).live_curve).toEqual([
+      snapshot.curve_point,
+    ]);
+    expect((await req("/jobs/job_001/live?since_seq=1")).status).toBe(204);
+    const upload = await app.request(
+      "https://quant.test/api/runner/jobs/job_001/artifacts/log.txt",
+      {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${env.RUNNER_TOKEN}`,
+          "Content-Type": "text/html",
+        },
+        body: "完整日志",
+      },
+      env,
+      createExecutionContext(),
+    );
+    expect(upload.status).toBe(200);
+    expect((await detail(env.DB, "job_001"))?.job.status).toBe("uploading");
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/complete",
+          "POST",
+          {
+            status: "done",
+            summary: { total_return_pct: 85.74, final_value: 185740 },
+            artifact_files: ["log.txt"],
+          },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+    const d = await json(await req("/jobs/job_001"));
+    expect(d.job.status).toBe("done");
+    expect(d.run.total_return_pct).toBe(85.74);
+    expect(d.run.final_value).toBe(185740);
+    expect(d.live).toBeNull();
+    const artifact = await req("/jobs/job_001/artifacts/log.txt");
+    expect(await artifact.text()).toBe("完整日志");
+    expect(artifact.headers.get("Content-Type")).toContain("text/plain");
+    expect(artifact.headers.get("Cache-Control")).toContain("max-age=300");
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/progress",
+          "POST",
+          { ...snapshot, seq: 10 },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+    expect((await detail(env.DB, "job_001"))?.live).toBeNull();
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/complete",
+          "POST",
+          { status: "done" },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+    const overview = await json(await req("/overview"));
+    expect(overview.runner.online).toBe(true);
+    expect(overview.stats.done).toBe(1);
+  });
+  it("ignores duplicate/old progress; retains only last 80 log lines", async () => {
+    await claim();
+    await req("/runner/jobs/job_001/progress", "POST", snapshot, true);
+    await req(
+      "/runner/jobs/job_001/progress",
+      "POST",
+      {
+        ...snapshot,
+        seq: 2,
+        log_lines: Array.from({ length: 80 }, (_, i) => String(i)),
+      },
+      true,
+    );
+    await req(
+      "/runner/jobs/job_001/progress",
+      "POST",
+      { ...snapshot, seq: 1 },
+      true,
+    );
+    const live = (await detail(env.DB, "job_001"))!.live!;
+    expect(live.seq).toBe(2);
+    expect(live.live_curve).toHaveLength(2);
+    expect(live.log_tail.split("\n")).toHaveLength(80);
+    expect(live.log_tail).not.toContain("hello");
+  });
+  it("prevents a different process claiming an existing run", async () => {
+    await claim();
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/claim",
+          "POST",
+          { runner_id: "other", host: "other", pid: 43, code_sha: "abc", spec },
+          true,
+        )
+      ).status,
+    ).toBe(409);
+  });
+  it("delivers cancellation once, acknowledges idempotently, prevents queued claim", async () => {
+    await seed();
+    await req("/jobs/job_001/cancel", "POST");
+    await req("/jobs/job_001/cancel", "POST");
+    let hb = await json(
+      await req(
+        "/runner/heartbeat",
+        "POST",
+        { runner_id: "mac", status: "idle" },
+        true,
+      ),
+    );
+    expect(hb.commands).toHaveLength(1);
+    expect((await json(await claim())).cancel_requested).toBe(true);
+    expect((await detail(env.DB, "job_001"))!.job.status).toBe("queued");
+    const cmd = hb.commands[0].id;
+    expect(
+      (await req(`/runner/commands/${cmd}/ack`, "POST", {}, true)).status,
+    ).toBe(200);
+    expect(
+      (await req(`/runner/commands/${cmd}/ack`, "POST", {}, true)).status,
+    ).toBe(200);
+    hb = await json(
+      await req(
+        "/runner/heartbeat",
+        "POST",
+        { runner_id: "mac", status: "idle" },
+        true,
+      ),
+    );
+    expect(hb.commands).toHaveLength(0);
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/complete",
+          "POST",
+          { status: "cancelled" },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+  });
+  it("returns running cancellation through progress", async () => {
+    await claim();
+    await req("/jobs/job_001/cancel", "POST");
+    expect(
+      (
+        await json(
+          await req("/runner/jobs/job_001/progress", "POST", snapshot, true),
+        )
+      ).cancel_requested,
+    ).toBe(true);
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_001/complete",
+          "POST",
+          { status: "cancelled" },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+  });
+  it.each([
+    "secret.json",
+    "..%2Fcurve.json",
+    "%2e%2e%5ccurve.json",
+    "curve.json%00",
+  ])("rejects unlisted artifact %s for read and write", async (name) => {
+    await claim();
+    expect((await req(`/jobs/job_001/artifacts/${name}`)).status).toBe(400);
+    expect(
+      (await req(`/runner/jobs/job_001/artifacts/${name}`, "PUT", {}, true))
+        .status,
+    ).toBe(400);
+    expect((await env.ARTIFACTS_BUCKET.list()).objects).toHaveLength(0);
+  });
+});
+describe("GitHub synchronization", () => {
+  it("mirrors specs and terminal run results without writing GitHub", async () => {
+    const spy = mockGit({
+      main: { "jobs/job_001/spec.json": spec },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          job_id: "job_001",
+          status: "done",
+          updated_at: "2026-12-01T00:00:00Z",
+        },
+        "runs/job_001/summary.json": { total_return_pct: 85.74 },
+        "runs/job_001/reconcile.json": { signals: { ok: true } },
+      },
+    });
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 1, runs: 1 });
+    const d = await detail(env.DB, "job_001");
+    expect(d?.job.status).toBe("done");
+    expect(d?.run?.total_return_pct).toBe(85.74);
+    expect(d?.run?.reconcile?.signals).toEqual({ ok: true });
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 0, runs: 1 });
+    expect(spy.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+  });
+  it("does not regress a newer completed run from stale Git status", async () => {
+    await claim();
+    await req(
+      "/runner/jobs/job_001/complete",
+      "POST",
+      { status: "done", summary: { total_return_pct: 5 } },
+      true,
+    );
+    mockGit({
+      main: { "jobs/job_001/spec.json": spec },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          status: "running",
+          updated_at: "2020-01-01T00:00:00Z",
+        },
+      },
+    });
+    await syncGitHub(env);
+    expect((await detail(env.DB, "job_001"))?.job.status).toBe("done");
+    expect((await detail(env.DB, "job_001"))?.run?.total_return_pct).toBe(5);
+  });
+  it("imports authoritative Git metrics for the same completed run despite second-resolution timestamps", async () => {
+    await claim();
+    await req(
+      "/runner/jobs/job_001/complete",
+      "POST",
+      { status: "done", summary: { total_return_pct: 5 } },
+      true,
+    );
+    const before = (await detail(env.DB, "job_001"))!.run!;
+    mockGit({
+      main: { "jobs/job_001/spec.json": spec },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          status: "done",
+          updated_at: "2020-01-01T00:00:00Z",
+        },
+        "runs/job_001/summary.json": { total_return_pct: 6 },
+      },
+    });
+    await syncGitHub(env);
+    const after = (await detail(env.DB, "job_001"))!;
+    expect(after.run?.total_return_pct).toBe(6);
+    expect(after.run?.updated_at).toBe(before.updated_at);
+    expect(after.job.github_commit_sha).toBe("main");
+  });
+  it("allows missing results branch but rejects truncated trees", async () => {
+    mockGit({ main: { "jobs/job_001/spec.json": spec } });
+    expect((await syncGitHub(env)).jobs).toBe(1);
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).includes("/commits/")
+        ? Response.json({ sha: "main" })
+        : Response.json({ tree: [], truncated: true }),
+    );
+    expect((await req("/sync", "POST")).status).toBe(502);
+  });
+  it("lists and caches strategy paths with baseline presets", async () => {
+    const spy = mockGit({
+      main: {
+        "track1_live/strategy/adaptive_satellite_v2.19.py": {},
+        "track2_research/test/strategy_a.py": {},
+        "engine/backtester.py": {},
+      },
+    });
+    let r = await json(await req("/strategies"));
+    expect(r.strategies).toHaveLength(2);
+    expect(r.presets).toHaveLength(1);
+    await req("/strategies");
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it("runs the scheduled sync handler", async () => {
+    mockGit({ main: { "jobs/job_001/spec.json": spec } });
+    const ctx = createExecutionContext();
+    worker.scheduled({} as ScheduledController, env, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(await detail(env.DB, "job_001")).not.toBeNull();
+  });
+});
+describe("comparison, filtering and webhook", () => {
+  it("aligns different dates with nulls and reports differing params", async () => {
+    await seed();
+    await insertJob(
+      env.DB,
+      specSchema.parse({
+        ...spec,
+        job_id: "job_002",
+        params_override: { threshold: 1 },
+      }),
+      "github",
+    ).run();
+    for (const [jobId, dates, values] of [
+      ["job_001", ["2023-01-03", "2023-01-04"], [1, 2]],
+      ["job_002", ["2023-01-04", "2023-01-05"], [3, 4]],
+    ] as const)
+      await env.ARTIFACTS_BUCKET.put(
+        `runs/${jobId}/curve.json`,
+        JSON.stringify({
+          job_id: jobId,
+          dates,
+          strategy_ret: values,
+          benchmark_ret: values,
+        }),
+      );
+    const r = await json(await req("/compare?ids=job_001,job_002"));
+    expect(r.dates).toHaveLength(3);
+    expect(r.curves.job_002.strategy_ret).toEqual([null, 3, 4]);
+    expect(r.params_diff[0].key).toBe("threshold");
+    expect((await req("/compare?ids=a,b,c,d,e")).status).toBe(400);
+    const list = await json(await req("/jobs?author=GPT&q=job_001&limit=1"));
+    expect(list.items).toHaveLength(1);
+    expect(list.total).toBe(1);
+  });
+  it("fails closed on unsigned webhooks and accepts a signed ping", async () => {
+    expect((await req("/webhook/github", "POST", {})).status).toBe(503);
+    const bindings = { ...env, GITHUB_WEBHOOK_SECRET: "test-webhook-secret" },
+      payload = JSON.stringify({ zen: "hello" });
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(bindings.GITHUB_WEBHOOK_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const bytes = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(payload),
+    );
+    const hex = Array.from(new Uint8Array(bytes), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    const headers = {
+      "X-Hub-Signature-256": "sha256=" + hex,
+      "X-GitHub-Event": "ping",
+    };
+    expect(
+      (
+        await app.request(
+          "https://quant.test/api/webhook/github",
+          { method: "POST", headers, body: payload },
+          bindings,
+          createExecutionContext(),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request(
+          "https://quant.test/api/webhook/github",
+          { method: "POST", headers, body: payload + " " },
+          bindings,
+          createExecutionContext(),
+        )
+      ).status,
+    ).toBe(401);
+  });
+});

@@ -28,6 +28,7 @@ import {
   type LegendChipItem,
   type LinePattern,
 } from '../utils/chartTheme';
+import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 
@@ -875,8 +876,10 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
   const recCurve = run?.reconcile?.curve;
   const recDiffPp = recCurve?.return_diff_pp;
-  const reconcileFailed =
-    recDiffPp !== null && recDiffPp !== undefined && Number.isFinite(recDiffPp) && Math.abs(recDiffPp) > 1.0;
+  const recEval = evaluateReconcile(run?.reconcile);
+  const reconcileFailed = recEval.failed;
+  const factorEval = evaluateFactorOverlay(run?.factor_overlay);
+  const priceSourceText = run?.price_sources?.length ? run.price_sources.join('+') : job.price_mode || 'open';
 
   function renderMissingState(name: string, st: LoadStatus, errText?: string) {
     if (!shouldLoadR2) {
@@ -953,7 +956,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               {isMobile ? idParts.shortLabel : job.job_id}
             </h1>
             <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
-            {reconcileFailed && <span className="badge badge-failed">未通过对账</span>}
+            {recEval.tier !== 'none' && (
+              <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
+                {recEval.shortLabel}
+              </span>
+            )}
+            {factorEval.show && (
+              <span className={`badge ${factorEval.badgeClass}`} title={factorEval.detailText}>
+                {factorEval.shortLabel}
+              </span>
+            )}
+            <span className="badge badge-queued mono" title="实际撮合与估值价格列来源">
+              PX // {priceSourceText}
+            </span>
             <span className="text-muted mono detail-meta-line">
               {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date}
             </span>
@@ -981,7 +996,20 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
         )}
       </div>
 
-      {/* Prominent top red banner when reconciliation fails (|return_diff_pp| > 1.0 pp) */}
+      {/* Prominent warning banner when factor_overlay is placeholder or partial */}
+      {factorEval.isWarning && (
+        <div className="alert-box alert-warn" role="status">
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>复权因子未完全就绪（<span className="mono">factor_overlay={run?.factor_overlay}</span>）：</strong>
+              {factorEval.detailText}。
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Prominent top red banner when 3-gate reconciliation fails */}
       {reconcileFailed && (
         <div className="alert-box alert-danger" role="alert">
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
@@ -991,7 +1019,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               本地 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
               {' vs '}
               聚宽 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
-              （差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超 ±1pp 门槛）。
+              {recEval.reason ? `（${recEval.reason}）` : ''}。
             </div>
           </div>
           <button type="button" className="btn btn-danger btn-sm" onClick={() => setTab('reconcile')}>
@@ -1593,37 +1621,120 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                 <div className="stack-v">
                   {run?.reconcile ? (
                     <>
+                      <div
+                        className={`alert-box ${
+                          recEval.tier === 'strict_pass'
+                            ? 'alert-success'
+                            : recEval.failed
+                              ? 'alert-danger'
+                              : 'alert-warn'
+                        }`}
+                      >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                          <strong>{recEval.shortLabel}：</strong>
+                          <span>{recEval.reason}</span>
+                          {run.reconcile.curve?.passed !== undefined && (
+                            <span className="mono" style={{ fontSize: 11.5, opacity: 0.9 }}>
+                              [净值·日历门: {run.reconcile.curve.passed ? 'PASS' : 'FAIL'} | 成交股数·价差门:{' '}
+                              {run.reconcile.transactions?.passed ? 'PASS' : 'FAIL'} | 6路信号门:{' '}
+                              {run.reconcile.signals?.passed ? 'PASS' : 'FAIL'}]
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
                       <div className="kpi-grid">
                         <div className="kpi-card">
-                          <div className="kpi-label">DIFF // 收益差</div>
+                          <div className="kpi-label">DIFF // 终点收益差</div>
                           <div className={`kpi-value mono ${reconcileFailed ? 'text-neg' : toneClass(recDiffPp)}`}>
                             {recDiffPp !== null && recDiffPp !== undefined
                               ? `${recDiffPp >= 0 ? '+' : ''}${recDiffPp.toFixed(2)} pp`
                               : '—'}
                           </div>
-                          <div className="kpi-sub">门槛：|偏差| ≤ 1.00 pp</div>
+                          <div className="kpi-sub mono">
+                            {run.reconcile.curve?.max_return_diff_pp != null
+                              ? `峰值日差 ${run.reconcile.curve.max_return_diff_pp.toFixed(2)} pp`
+                              : '门槛：|偏差| ≤ 1.00 pp'}
+                          </div>
                         </div>
+
                         <div className="kpi-card">
                           <div className="kpi-label">CORR // 日收益相关</div>
                           <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-pos' : 'text-warn'}`}>
                             {run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}
                           </div>
+                          <div className="kpi-sub mono">
+                            跟踪误差 {run.reconcile.curve?.annualized_tracking_error_pct ?? '—'}%
+                          </div>
                         </div>
+
                         <div className="kpi-card">
                           <div className="kpi-label">MATCH // 召回·精确</div>
-                          <div className="kpi-value mono" style={{ fontSize: isMobile ? 16 : 20 }}>
+                          <div className="kpi-value mono" style={{ fontSize: isMobile ? 15.5 : 19 }}>
                             {run.reconcile.transactions?.recall_pct ?? '—'}% / {run.reconcile.transactions?.precision_pct ?? '—'}%
                           </div>
                           <div className="kpi-sub mono">
                             匹配 {run.reconcile.transactions?.matched_orders ?? '—'} / {run.reconcile.transactions?.unique_ref_orders ?? '—'} 笔
                           </div>
                         </div>
+
                         <div className="kpi-card">
-                          <div className="kpi-label">FILL // 均价偏差</div>
+                          <div className="kpi-label">QTY // 股数一致率</div>
+                          <div
+                            className={`kpi-value mono ${
+                              run.reconcile.transactions?.qty_match_rate === undefined
+                                ? 'text-muted'
+                                : run.reconcile.transactions.qty_match_rate === 100
+                                  ? 'text-pos'
+                                  : 'text-neg'
+                            }`}
+                          >
+                            {run.reconcile.transactions?.qty_match_rate !== undefined
+                              ? `${run.reconcile.transactions.qty_match_rate}%`
+                              : '历史未计'}
+                          </div>
+                          <div className="kpi-sub mono">
+                            {run.reconcile.transactions?.max_qty_diff !== undefined
+                              ? `最大差 ${run.reconcile.transactions.max_qty_diff} 股 · ${
+                                  run.reconcile.transactions.order_sequence_match ? '顺序一致' : '顺序有异'
+                                }`
+                              : '新任务自动校验股数'}
+                          </div>
+                        </div>
+
+                        <div className="kpi-card">
+                          <div className="kpi-label">FILL // 成交价·费差</div>
                           <div className="kpi-value mono">
                             {run.reconcile.transactions?.mean_price_diff_pct != null
                               ? `${run.reconcile.transactions.mean_price_diff_pct}%`
                               : '—'}
+                          </div>
+                          <div className="kpi-sub mono">
+                            {run.reconcile.transactions?.max_fee_diff !== undefined
+                              ? `费差≤¥${run.reconcile.transactions.max_fee_diff.toFixed(2)} · 额差≤¥${(
+                                  run.reconcile.transactions.max_amount_diff ?? 0
+                                ).toFixed(1)}`
+                              : `中位价差 ${run.reconcile.transactions?.median_price_diff_pct ?? '—'}%`}
+                          </div>
+                        </div>
+
+                        <div className="kpi-card">
+                          <div className="kpi-label">COV // 日历·信号覆盖</div>
+                          <div
+                            className={`kpi-value mono ${
+                              run.reconcile.curve?.calendar_match === false ? 'text-neg' : 'text-pos'
+                            }`}
+                            style={{ fontSize: isMobile ? 15.5 : 19 }}
+                          >
+                            {run.reconcile.curve?.calendar_coverage_pct !== undefined
+                              ? `${run.reconcile.curve.calendar_coverage_pct}%`
+                              : `${run.reconcile.curve?.common_days ?? '—'}天`}
+                          </div>
+                          <div className="kpi-sub mono">
+                            信号覆盖{' '}
+                            {run.reconcile.signals?.coverage_pct !== undefined
+                              ? `${run.reconcile.signals.coverage_pct}%`
+                              : `${run.reconcile.signals?.common_rebalance_days ?? '—'}期`}
                           </div>
                         </div>
                       </div>

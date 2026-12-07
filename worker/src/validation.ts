@@ -26,7 +26,7 @@ export const specSchema = z
     end_date: date,
     initial_cash: z.number().positive().max(1e12),
     benchmark: z.string().max(64).optional(),
-    price_mode: z.enum(["open", "mid"]).default("open"),
+    price_mode: z.enum(["open", "mid", "10:30", "px_1030"]).default("open"),
     params_override: z.record(z.string(), z.unknown()).default({}),
     reconcile_against: repoPath.nullable().optional(),
     notes: z.string().max(10000).default(""),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, GitCompare, LayoutList, Plus } from 'lucide-react';
 import {
   cancelJob,
@@ -11,13 +11,20 @@ import {
   isDemoMode,
   triggerSync,
 } from './api/client';
-import { CompareView } from './components/CompareView';
-import { JobDetailView } from './components/JobDetailView';
 import { JobsView, type JobFilterState } from './components/JobsView';
-import { NewJobModal } from './components/NewJobModal';
 import { PwaInstallBanner, usePwaInstall } from './components/PwaInstallBanner';
 import { TopBar, type PageView } from './components/TopBar';
 import type { JobRecord, JobSpec, JobWithRun, OverviewResponse, StrategiesResponse } from './types';
+
+const JobDetailView = lazy(() =>
+  import('./components/JobDetailView').then((m) => ({ default: m.JobDetailView })),
+);
+const CompareView = lazy(() =>
+  import('./components/CompareView').then((m) => ({ default: m.CompareView })),
+);
+const NewJobModal = lazy(() =>
+  import('./components/NewJobModal').then((m) => ({ default: m.NewJobModal })),
+);
 
 const PAGE_SIZE = 50;
 
@@ -233,21 +240,41 @@ export function App() {
         )}
 
         {view === 'detail' && (
-          <JobDetailView
-            item={detailItem}
-            runner={overview?.runner || null}
-            onBack={() => handleChangeView('jobs')}
-            onClone={(j) => openNewModal(j)}
-            onCancel={handleCancelJob}
-          />
+          <Suspense
+            fallback={
+              <div className="panel">
+                <div className="panel-body text-muted mono" style={{ padding: 36, textAlign: 'center' }}>
+                  LOADING // 正在按需加载图表模块...
+                </div>
+              </div>
+            }
+          >
+            <JobDetailView
+              item={detailItem}
+              runner={overview?.runner || null}
+              onBack={() => handleChangeView('jobs')}
+              onClone={(j) => openNewModal(j)}
+              onCancel={handleCancelJob}
+            />
+          </Suspense>
         )}
 
         {view === 'compare' && (
-          <CompareView
-            allDoneJobs={doneJobs}
-            selectedIds={compareIds}
-            onChangeSelected={setCompareIds}
-          />
+          <Suspense
+            fallback={
+              <div className="panel">
+                <div className="panel-body text-muted mono" style={{ padding: 36, textAlign: 'center' }}>
+                  LOADING // 正在按需加载对比图表模块...
+                </div>
+              </div>
+            }
+          >
+            <CompareView
+              allDoneJobs={doneJobs}
+              selectedIds={compareIds}
+              onChangeSelected={setCompareIds}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -303,13 +330,17 @@ export function App() {
         </button>
       </nav>
 
-      <NewJobModal
-        open={newModalOpen}
-        onClose={() => setNewModalOpen(false)}
-        strategiesData={strategiesData}
-        cloneSource={cloneSource}
-        onSubmit={handleCreateJob}
-      />
+      {newModalOpen && (
+        <Suspense fallback={null}>
+          <NewJobModal
+            open={newModalOpen}
+            onClose={() => setNewModalOpen(false)}
+            strategiesData={strategiesData}
+            cloneSource={cloneSource}
+            onSubmit={handleCreateJob}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

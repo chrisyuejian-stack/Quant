@@ -18,6 +18,7 @@ import {
   type LegendChipItem,
   type LinePattern,
 } from '../utils/chartTheme';
+import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 
@@ -415,10 +416,8 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
   }
 
   const baseRun = items[0]?.run;
-  const anyReconcileFail = items.some((it) => {
-    const diff = it.run?.reconcile?.curve?.return_diff_pp;
-    return diff !== null && diff !== undefined && Math.abs(diff) > 1.0;
-  });
+  const anyReconcileFail = items.some((it) => evaluateReconcile(it.run?.reconcile).failed);
+  const anyFactorWarn = items.some((it) => evaluateFactorOverlay(it.run?.factor_overlay).isWarning);
 
   return (
     <div className="stack-v">
@@ -511,12 +510,15 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
 
           {!loading && items.length >= 2 && (
             <>
-              {anyReconcileFail && (
-                <div className="alert-box alert-danger">
+              {(anyReconcileFail || anyFactorWarn) && (
+                <div className={`alert-box ${anyReconcileFail ? 'alert-danger' : 'alert-warn'}`}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <AlertTriangle size={15} style={{ flexShrink: 0 }} />
                     <span>
-                      <strong>注意：</strong>包含<strong>未通过聚宽官方对账（偏差 &gt; 1pp）</strong>的运行，请先完成复权对账验收再下结论。
+                      <strong>注意：</strong>
+                      {anyReconcileFail
+                        ? '对比项中包含未通过聚宽官方对账（收益/股数/日历/信号门未过）的运行，请先完成对账验收再下结论。'
+                        : '对比项中包含未加载完整真实复权因子（factor=1.0 占位或部分覆盖）的运行，拆分/分红区间可能存在偏差。'}
                     </span>
                   </div>
                 </div>
@@ -543,6 +545,23 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                     </tr>
                   </thead>
                   <tbody>
+                    {items.some((it) => it.run?.factor_overlay || it.run?.price_sources?.length) && (
+                      <tr>
+                        <td className="sticky-col">{isMobile ? '复权/价源' : '复权因子 / 价格源'}</td>
+                        {items.map((it) => {
+                          const fe = evaluateFactorOverlay(it.run?.factor_overlay);
+                          const ps = it.run?.price_sources?.join('+') || it.job.price_mode || 'open';
+                          return (
+                            <td
+                              key={it.job.job_id}
+                              className={`num mono ${fe.isWarning ? 'text-warn' : fe.show ? 'text-pos' : 'text-muted'}`}
+                            >
+                              {it.run?.factor_overlay || '—'} · {ps}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    )}
                     <tr className={specDiffSet.has('strategy') ? 'row-highlight' : undefined}>
                       <td className="sticky-col">策略文件</td>
                       {items.map((it) => {

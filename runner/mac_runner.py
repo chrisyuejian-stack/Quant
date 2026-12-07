@@ -195,9 +195,11 @@ def execute_job(
 
     # 1. 检查排队期是否已被取消
     pre_cancelled = any(c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands)
+    claimed_ok = False
     if cf.enabled and not pre_cancelled:
         try:
             claim_resp = cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)
+            claimed_ok = True
             if claim_resp.get('cancel_requested'):
                 pre_cancelled = True
         except Exception as e:
@@ -221,7 +223,7 @@ def execute_job(
         except Exception:
             pass
 
-    reporter = ProgressReporter(cf, job_id=job_id, code_sha=code_sha, min_interval_sec=2.0, timeout_sec=1.5)
+    reporter = ProgressReporter(cf, job_id=job_id, code_sha=code_sha, min_interval_sec=2.0, timeout_sec=2.5)
     reporter.start()
 
     def on_progress(snap: dict):
@@ -291,6 +293,12 @@ def execute_job(
         built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
         uploaded_files: List[str] = []
         if cf.enabled:
+            if not claimed_ok:
+                try:
+                    cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)
+                    claimed_ok = True
+                except Exception as e:
+                    print(f'[CF WARN] 上传前补 claim 失败 ({job_id}): {e}', flush=True)
             candidates = built_jsons + ['log.txt', 'result.csv', 'transaction.csv', 'position.csv']
             for fname in candidates:
                 fpath = os.path.join(run_dir_abs, fname)

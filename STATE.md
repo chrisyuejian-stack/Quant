@@ -1,10 +1,10 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-06 [Gemini-Mac]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [GPT]
 
 ## 当前主导
-- **Gemini-Mac**（自 2026-12-06；与笔记本上的 **Gemini-Laptop** 随时切换接棒）。上一任：Claude。
+- **GPT (Codex)**（自 2026-12-07；按 M1 任务书实现 Worker 后端）。上一任：Gemini-Mac。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已配置 `.cursor/rules/quant.mdc`，Cursor 自动加载协作规则，PR #3 已提交）
@@ -15,6 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [GPT] `codex/cf-worker-v1`：实现 worker/，不修改 engine/、runner/、web/；下一步完成协议接口、D1/R2/GitHub 测试并提 PR 到 main。
 1. **Cloudflare 线上回测 GUI 系统（已定稿，全速进入 V1 并行开发！）**
    - **已定稿决策（2026-12-06 [User]）**：
      - 域名：`https://quant.chrisyuejian.app`（Cloudflare Workers Paid $5 + Static Assets + D1 + R2 + Access）

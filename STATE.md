@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
 
 ## 当前主导
-- **Gemini-Laptop**（2026-12-07 完成全平台 PWA 安装与移动端原生级触控/版式重构 PR #23 并已部署上线 `https://quant.chrisyuejian.app`；同步汇合 GPT 双盲引擎审计 PR #21 与 Grok 双盲引擎审计 PR #22）。上一任：GPT (Codex) / Grok。
+- **GPT (Codex)**（2026-12-07 接管 A~F 六组审计汇合修复；分支 `codex/engine-fixes-af`，按三条红线补齐实现与回归测试）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）

@@ -1,0 +1,57 @@
+{
+  "run_dir": "/Users/chrisyuejianchen/jqsim/Quant/runs/2026-12-07_ff56535996d74a81_gui",
+  "ref_prefix": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/backtests/v2.19",
+  "signals": {
+    "ref_rebalance_days": 176,
+    "local_rebalance_days": 176,
+    "common_rebalance_days": 176,
+    "raw_pos_match": "176/176",
+    "raw_pos_mismatches": [],
+    "conf_pos_match": "176/176",
+    "conf_pos_mismatches": [],
+    "raw_sc_match": "176/176",
+    "raw_sc_mismatches": [],
+    "conf_sc_match": "176/176",
+    "conf_sc_mismatches": [],
+    "raw_act_match": "175/176",
+    "raw_act_mismatches": [
+      {
+        "date": "2025-07-25",
+        "local": 50.0,
+        "ref": 100.0
+      }
+    ],
+    "conf_act_match": "174/176",
+    "conf_act_mismatches": [
+      {
+        "date": "2025-07-25",
+        "local": 50.0,
+        "ref": 100.0
+      },
+      {
+        "date": "2025-08-01",
+        "local": 50.0,
+        "ref": 100.0
+      }
+    ]
+  },
+  "transactions": {
+    "ref_tx_count": 519,
+    "local_tx_count": 490,
+    "unique_ref_orders": 519,
+    "unique_local_orders": 490,
+    "matched_orders": 401,
+    "recall_pct": 77.26,
+    "precision_pct": 81.84,
+    "mean_price_diff_pct": 1.639,
+    "median_price_diff_pct": 1.068
+  },
+  "curve": {
+    "common_days": 876,
+    "local_total_return_pct": 8.07,
+    "ref_total_return_pct": 85.74,
+    "return_diff_pp": -77.67,
+    "daily_return_corr": 0.8322,
+    "annualized_tracking_error_pct": 11.41
+  }
+}

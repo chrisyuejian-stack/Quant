@@ -1,2 +1,3 @@
 run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdown,notes
 2026-12-02_001_v219_reconcile,2026-12-07,Antigravity,c6ff01d,{},jq_local,2023-01-03~2026-08-14,8.07%,-29.58%,V2.19 全样本基线本地对账（Mac mini 首次全量运行）
+2026-12-07_ff56535996d74a81_gui,2026-12-07,User,6ff55ae,{},jq_local,2023-01-03~2026-08-14,8.07%,-29.58%,对照 2026-12-02_001_v219_reconcile:

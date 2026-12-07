@@ -1,0 +1,516 @@
+import type {
+  CurveArtifact,
+  JobLiveSnapshot,
+  JobRecord,
+  JobSpec,
+  JobWithRun,
+  OverviewResponse,
+  PositionsArtifact,
+  SignalsArtifact,
+  StrategiesResponse,
+  TransactionsArtifact,
+} from '../types';
+import v219Raw from '../mock/v219Data.json';
+
+interface V219Fixture {
+  curve: CurveArtifact;
+  positions: PositionsArtifact;
+  signals: SignalsArtifact;
+  transactions: TransactionsArtifact;
+  sample_logs: string;
+}
+
+const FIXTURE = v219Raw as unknown as V219Fixture;
+
+let demoMode = false;
+export function isDemoMode(): boolean {
+  return demoMode;
+}
+
+// ---------- In-memory interactive demo store (used only when /api/* backend is unavailable) ----------
+const demoJobs: JobWithRun[] = [
+  {
+    job: {
+      job_id: '2026-12-06_002_confirm_fix_live',
+      source: 'gui',
+      author: 'User',
+      strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+      start_date: '2023-01-03',
+      end_date: '2026-08-14',
+      initial_cash: 100000,
+      benchmark: '000852.XSHG',
+      price_mode: 'open',
+      params_override: { defend_confirm_mode: 'any_lower', growth_min_score: 0.01 },
+      reconcile_against: 'track1_live/backtests/v2.19',
+      notes: '演示运行中任务：实时模拟 2s 净值生长与日志流',
+      status: 'running',
+      cancel_requested: false,
+      created_at: new Date(Date.now() - 45_000).toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    run: {
+      job_id: '2026-12-06_002_confirm_fix_live',
+      status: 'running',
+      host: 'chenyuejians-Mac-mini',
+      code_sha: '86a4a1d',
+      started_at: new Date(Date.now() - 40_000).toISOString(),
+    },
+  },
+  {
+    job: {
+      job_id: '2026-12-02_001_v219_reconcile',
+      source: 'github',
+      author: 'Gemini-Mac',
+      strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+      start_date: '2023-01-03',
+      end_date: '2026-08-14',
+      initial_cash: 100000,
+      benchmark: '000852.XSHG',
+      price_mode: 'open',
+      params_override: {},
+      reconcile_against: 'track1_live/backtests/v2.19',
+      notes: 'V2.19 全样本基线本地对账（真实 V2.19 数据样例）',
+      status: 'done',
+      cancel_requested: false,
+      github_path: 'jobs/2026-12-02_001_v219_reconcile/spec.json',
+      created_at: '2026-12-02T08:20:00Z',
+      updated_at: '2026-12-06T14:30:00Z',
+    },
+    run: {
+      job_id: '2026-12-02_001_v219_reconcile',
+      status: 'done',
+      host: 'chenyuejians-Mac-mini',
+      code_sha: '50899b9',
+      started_at: '2026-12-06T14:28:10Z',
+      finished_at: '2026-12-06T14:29:52Z',
+      elapsed_seconds: 102.4,
+      total_return_pct: 85.74,
+      benchmark_return_pct: 23.69,
+      excess_return_pct: 50.17,
+      annualized_return_pct: 18.82,
+      max_drawdown_pct: -15.7,
+      max_drawdown_date: '2024-09-13',
+      sharpe_rf0: 1.04,
+      sharpe_rf04: 0.831,
+      final_value: 185740,
+      trading_days: 876,
+      annual: {
+        '2023': { strategy_pct: 2.4, benchmark_pct: -6.3, excess_pct: 8.7, max_dd_pct: -9.5 },
+        '2024': { strategy_pct: 10.5, benchmark_pct: 1.2, excess_pct: 9.3, max_dd_pct: -13.0 },
+        '2025': { strategy_pct: 44.1, benchmark_pct: 27.5, excess_pct: 16.6, max_dd_pct: -13.2 },
+        '2026': { strategy_pct: 13.8, benchmark_pct: 2.3, excess_pct: 11.5, max_dd_pct: -11.7 },
+      },
+      segments: {
+        bear_2023_2024: { start: '2023-01-03', end: '2024-09-12', strategy_pct: -5.4, benchmark_pct: -30.4, max_dd_pct: -15.7 },
+        bull_2024_2026: { start: '2024-09-13', end: '2026-08-14', strategy_pct: 97.8, benchmark_pct: 76.0, max_dd_pct: -13.2 },
+      },
+      trades: {
+        count: 519,
+        total_fee: 1949,
+        realized_pnl: 85368,
+        buy_count: 265,
+        sell_count: 254,
+        error_count: 32,
+        warn_count: 14,
+      },
+      reconcile: {
+        ref_prefix: 'track1_live/backtests/v2.19',
+        signals: {
+          common_rebalance_days: 176,
+          raw_pos_match: '176/176',
+          conf_pos_match: '176/176',
+          raw_sc_match: '176/176',
+          conf_sc_match: '176/176',
+          raw_act_match: '176/176',
+          conf_act_match: '176/176',
+        },
+        transactions: {
+          ref_tx_count: 519,
+          local_tx_count: 519,
+          unique_ref_orders: 519,
+          unique_local_orders: 519,
+          matched_orders: 519,
+          recall_pct: 100,
+          precision_pct: 100,
+          mean_price_diff_pct: 0.0,
+          median_price_diff_pct: 0.0,
+        },
+        curve: {
+          common_days: 876,
+          local_total_return_pct: 85.74,
+          ref_total_return_pct: 85.74,
+          return_diff_pp: 0.0,
+          daily_return_corr: 1.0,
+          annualized_tracking_error_pct: 0.0,
+        },
+      },
+      artifact_files: ['curve.json', 'positions.json', 'signals.json', 'transactions.json', 'log.txt'],
+    },
+  },
+  {
+    job: {
+      job_id: '2026-12-06_001_v219_ab_confirm_fix',
+      source: 'github',
+      author: 'GPT',
+      strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+      start_date: '2023-01-03',
+      end_date: '2026-08-14',
+      initial_cash: 100000,
+      benchmark: '000852.XSHG',
+      price_mode: 'open',
+      params_override: { defend_confirm_mode: 'any_lower', sell_first_across_legs: true },
+      reconcile_against: null,
+      notes: '演示对照变体：用于展示 A/B 对比页面差异高亮与相对超额曲线',
+      status: 'done',
+      cancel_requested: false,
+      created_at: '2026-12-06T12:00:00Z',
+      updated_at: '2026-12-06T12:02:00Z',
+    },
+    run: {
+      job_id: '2026-12-06_001_v219_ab_confirm_fix',
+      status: 'done',
+      host: 'chenyuejians-Mac-mini',
+      code_sha: '86a4a1d',
+      elapsed_seconds: 98.1,
+      total_return_pct: 91.42,
+      benchmark_return_pct: 23.69,
+      excess_return_pct: 54.76,
+      annualized_return_pct: 19.85,
+      max_drawdown_pct: -12.94,
+      max_drawdown_date: '2024-09-13',
+      sharpe_rf0: 1.18,
+      sharpe_rf04: 0.96,
+      final_value: 191420,
+      trading_days: 876,
+      annual: {
+        '2023': { strategy_pct: 4.1, benchmark_pct: -6.3, excess_pct: 10.4, max_dd_pct: -8.2 },
+        '2024': { strategy_pct: 12.6, benchmark_pct: 1.2, excess_pct: 11.4, max_dd_pct: -11.4 },
+        '2025': { strategy_pct: 44.8, benchmark_pct: 27.5, excess_pct: 17.3, max_dd_pct: -11.1 },
+        '2026': { strategy_pct: 14.3, benchmark_pct: 2.3, excess_pct: 12.0, max_dd_pct: -9.8 },
+      },
+      segments: {
+        bear_2023_2024: { start: '2023-01-03', end: '2024-09-12', strategy_pct: -1.9, benchmark_pct: -30.4, max_dd_pct: -12.94 },
+        bull_2024_2026: { start: '2024-09-13', end: '2026-08-14', strategy_pct: 95.1, benchmark_pct: 76.0, max_dd_pct: -11.1 },
+      },
+      trades: {
+        count: 542,
+        total_fee: 2018,
+        realized_pnl: 91210,
+        buy_count: 274,
+        sell_count: 268,
+        error_count: 0,
+        warn_count: 6,
+      },
+      reconcile: null,
+      artifact_files: ['curve.json', 'positions.json', 'signals.json', 'transactions.json', 'log.txt'],
+    },
+  },
+];
+
+let demoLiveCursor = 90;
+let demoSeq = 18;
+
+const DEFAULT_STRATEGIES: StrategiesResponse = {
+  strategies: [
+    { path: 'track1_live/strategy/adaptive_satellite_v2.19.py', label: 'Adaptive Satellite V2.19 (Frozen Baseline)', version: 'v2.19' },
+  ],
+  presets: [
+    {
+      id: 'v219_full',
+      name: 'V2.19 全样本对账',
+      description: '2023-01-03 ~ 2026-08-14 · 开启聚宽官方逐笔对账',
+      spec: {
+        strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+        start_date: '2023-01-03',
+        end_date: '2026-08-14',
+        initial_cash: 100000,
+        benchmark: '000852.XSHG',
+        price_mode: 'open',
+        reconcile_against: 'track1_live/backtests/v2.19',
+        params_override: {},
+      },
+    },
+    {
+      id: 'bear_stress',
+      name: '熊市下跌压力测试',
+      description: '2023-01-03 ~ 2024-09-12 · 检验防守与最大回撤',
+      spec: {
+        strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+        start_date: '2023-01-03',
+        end_date: '2024-09-12',
+        initial_cash: 100000,
+        benchmark: '000852.XSHG',
+        price_mode: 'open',
+        reconcile_against: null,
+        params_override: {},
+      },
+    },
+    {
+      id: 'sim_period',
+      name: '2026 模拟盘同期区间',
+      description: '2026-01-05 ~ 2026-08-14 · 高频排查近期信号',
+      spec: {
+        strategy: 'track1_live/strategy/adaptive_satellite_v2.19.py',
+        start_date: '2026-01-05',
+        end_date: '2026-08-14',
+        initial_cash: 100000,
+        benchmark: '000852.XSHG',
+        price_mode: 'open',
+        reconcile_against: null,
+        params_override: {},
+      },
+    },
+  ],
+};
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    ...init,
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    if (ct.includes('application/json')) {
+      const body = (await res.json()) as { error?: { message?: string } };
+      if (body?.error?.message) msg = body.error.message;
+    }
+    throw new Error(msg);
+  }
+  if (!ct.includes('application/json')) {
+    throw new Error('NOT_JSON_API');
+  }
+  return (await res.json()) as T;
+}
+
+function buildDemoLive(jobId: string): JobLiveSnapshot {
+  const totalPts = FIXTURE.curve.dates.length;
+  const target = demoJobs.find((j) => j.job.job_id === jobId);
+  if (target && target.job.status === 'running') {
+    demoLiveCursor = Math.min(totalPts - 1, demoLiveCursor + 6);
+    demoSeq += 1;
+    if (demoLiveCursor >= totalPts - 1) {
+      demoLiveCursor = 40;
+    }
+  }
+  const n = Math.min(demoLiveCursor, totalPts);
+  const live_curve: [string, number, number, number][] = [];
+  for (let i = 0; i < n; i += 2) {
+    live_curve.push([
+      FIXTURE.curve.dates[i],
+      Number((FIXTURE.curve.strategy_ret[i] * 1.04).toFixed(2)),
+      FIXTURE.curve.benchmark_ret[i],
+      Number((FIXTURE.curve.drawdown[i] * 0.88).toFixed(2)),
+    ]);
+  }
+  const last = live_curve[live_curve.length - 1] || ['2023-01-03', 0, 0, 0];
+  const minDd = live_curve.reduce((m, p) => Math.min(m, p[3]), 0);
+  const daysDone = Math.round((n / totalPts) * 876);
+  const pct = Number(((n / totalPts) * 100).toFixed(1));
+  const tailLines = [
+    `${last[0]} 10:30:00 - INFO  - Adaptive Satellite V2.19 调仓日 | 执行日 ${last[0]}`,
+    `${last[0]} 10:30:00 - INFO  - Layer1总仓位 | raw_position 76.0% | confirmed 76.0%`,
+    `${last[0]} 10:30:00 - INFO  - Layer2A小盘权重 | raw_smallcap 50.0% | confirmed_smallcap 50.0%`,
+    `${last[0]} 10:30:00 - INFO  - 成长腿动量排名完成 | 前二: 515880.XSHG / 159915.XSHE`,
+    `${last[0]} 15:00:00 - INFO  - 收盘估值 | 累计收益 ${last[1]}% | 基准 ${last[2]}% | 最大回撤 ${minDd.toFixed(2)}%`,
+  ].join('\n');
+
+  return {
+    job_id: jobId,
+    seq: demoSeq,
+    current_date: last[0],
+    days_done: daysDone,
+    total_days: 876,
+    progress_pct: pct,
+    strategy_ret_pct: last[1],
+    benchmark_ret_pct: last[2],
+    max_dd_pct: Number(minDd.toFixed(2)),
+    trade_count: Math.round((n / totalPts) * 520),
+    error_count: 0,
+    live_curve,
+    log_tail: tailLines,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function getOverview(): Promise<OverviewResponse> {
+  try {
+    const res = await fetchJson<OverviewResponse>('/api/overview');
+    demoMode = false;
+    return res;
+  } catch {
+    demoMode = true;
+    const active = demoJobs.find((j) => j.job.status === 'running') || null;
+    if (active) {
+      active.live = buildDemoLive(active.job.job_id);
+    }
+    return {
+      runner: {
+        runner_id: 'mac-mini-main',
+        hostname: 'chenyuejians-Mac-mini',
+        status: active ? 'running' : 'idle',
+        online: true,
+        current_job_id: active?.job.job_id || null,
+        code_sha: '86a4a1d',
+        data_summary: { trade_days: 1626, px_codes: 5542, data_dir: '~/jqsim/data' },
+        last_seen_at: new Date().toISOString(),
+      },
+      stats: {
+        total: demoJobs.length,
+        queued: demoJobs.filter((j) => j.job.status === 'queued').length,
+        running: demoJobs.filter((j) => j.job.status === 'running').length,
+        done: demoJobs.filter((j) => j.job.status === 'done').length,
+        failed: demoJobs.filter((j) => j.job.status === 'failed').length,
+      },
+      active_job: active,
+      recent_jobs: [...demoJobs],
+    };
+  }
+}
+
+export async function getJobs(params?: { status?: string; author?: string; q?: string }): Promise<JobWithRun[]> {
+  if (!demoMode) {
+    try {
+      const sp = new URLSearchParams();
+      if (params?.status) sp.set('status', params.status);
+      if (params?.author) sp.set('author', params.author);
+      if (params?.q) sp.set('q', params.q);
+      const res = await fetchJson<{ items: JobWithRun[] }>(`/api/jobs?${sp.toString()}`);
+      return res.items;
+    } catch {
+      demoMode = true;
+    }
+  }
+  return demoJobs.filter((item) => {
+    if (params?.status && item.job.status !== params.status) return false;
+    if (params?.author && item.job.author !== params.author) return false;
+    if (params?.q) {
+      const q = params.q.toLowerCase();
+      const hay = `${item.job.job_id} ${item.job.strategy} ${item.job.notes || ''} ${item.job.author}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {
+  if (!demoMode) {
+    try {
+      return await fetchJson<JobWithRun>(`/api/jobs/${encodeURIComponent(jobId)}`);
+    } catch {
+      demoMode = true;
+    }
+  }
+  const found = demoJobs.find((j) => j.job.job_id === jobId) || null;
+  if (found && found.job.status === 'running') {
+    found.live = buildDemoLive(jobId);
+  }
+  return found;
+}
+
+export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null> {
+  if (!demoMode) {
+    try {
+      return await fetchJson<JobLiveSnapshot>(`/api/jobs/${encodeURIComponent(jobId)}/live`);
+    } catch {
+      return null;
+    }
+  }
+  return buildDemoLive(jobId);
+}
+
+export async function getArtifact<T>(jobId: string, name: string): Promise<T | null> {
+  if (!demoMode) {
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`);
+      if (!res.ok) return null;
+      if (name.endsWith('.json')) return (await res.json()) as T;
+      return (await res.text()) as unknown as T;
+    } catch {
+      return null;
+    }
+  }
+  if (name === 'curve.json') {
+    if (jobId === '2026-12-06_001_v219_ab_confirm_fix') {
+      const factor = 1.066;
+      const alt: CurveArtifact = {
+        ...FIXTURE.curve,
+        job_id: jobId,
+        strategy_ret: FIXTURE.curve.strategy_ret.map((v, i) => Number((v * (1 + (factor - 1) * (i / FIXTURE.curve.dates.length)) + 1.2 * Math.sin(i / 25)).toFixed(2))),
+        drawdown: FIXTURE.curve.drawdown.map((d) => Number((d * 0.82).toFixed(2))),
+        ref_strategy_ret: undefined,
+      };
+      return alt as unknown as T;
+    }
+    return FIXTURE.curve as unknown as T;
+  }
+  if (name === 'positions.json') return FIXTURE.positions as unknown as T;
+  if (name === 'signals.json') return FIXTURE.signals as unknown as T;
+  if (name === 'transactions.json') return FIXTURE.transactions as unknown as T;
+  if (name === 'log.txt') return FIXTURE.sample_logs as unknown as T;
+  return null;
+}
+
+export async function getStrategies(): Promise<StrategiesResponse> {
+  if (!demoMode) {
+    try {
+      return await fetchJson<StrategiesResponse>('/api/strategies');
+    } catch {
+      // fall through
+    }
+  }
+  return DEFAULT_STRATEGIES;
+}
+
+export async function createJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: string }): Promise<{ job: JobRecord }> {
+  if (!demoMode) {
+    return await fetchJson<{ job: JobRecord }>('/api/jobs', {
+      method: 'POST',
+      body: JSON.stringify(spec),
+    });
+  }
+  const now = new Date();
+  const ymd = now.toISOString().slice(0, 10);
+  const slug = (spec.notes || 'manual').replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 18) || 'run';
+  const jobId = spec.job_id?.trim() || `${ymd}_${String(demoJobs.length + 1).padStart(3, '0')}_${slug}`;
+  const rec: JobRecord = {
+    job_id: jobId,
+    source: 'gui',
+    author: spec.author || 'User',
+    strategy: spec.strategy,
+    start_date: spec.start_date,
+    end_date: spec.end_date,
+    initial_cash: spec.initial_cash,
+    benchmark: spec.benchmark || '000852.XSHG',
+    price_mode: spec.price_mode || 'open',
+    params_override: spec.params_override || {},
+    reconcile_against: spec.reconcile_against || null,
+    notes: spec.notes || '',
+    status: 'queued',
+    cancel_requested: false,
+    github_path: `jobs/${jobId}/spec.json`,
+    created_at: now.toISOString(),
+    updated_at: now.toISOString(),
+  };
+  demoJobs.unshift({ job: rec, run: null });
+  return { job: rec };
+}
+
+export async function cancelJob(jobId: string): Promise<void> {
+  if (!demoMode) {
+    await fetchJson(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
+    return;
+  }
+  const found = demoJobs.find((j) => j.job.job_id === jobId);
+  if (found) {
+    found.job.cancel_requested = true;
+    found.job.status = 'cancelled';
+    found.job.updated_at = new Date().toISOString();
+  }
+}
+
+export async function triggerSync(): Promise<void> {
+  if (!demoMode) {
+    await fetchJson('/api/sync', { method: 'POST' });
+  }
+}

@@ -9,3 +9,6 @@ runs/*/*
 .cache/
 __pycache__/
 *.pyc
+node_modules/
+web/dist/
+.wrangler/

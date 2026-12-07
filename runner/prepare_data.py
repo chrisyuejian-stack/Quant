@@ -13,6 +13,8 @@ import os
 import re
 import shutil
 import sys
+import json
+import tempfile
 
 
 def sha256_file(path: str) -> str:
@@ -71,27 +73,49 @@ def merge_parts(src_dirs, dst_dir, expected_sums):
 
 
 def copy_single_files(src_dirs, dst_dir):
-    # 按优先级从 src_dirs 复制非分卷 csv/csv.gz
-    copied = set()
-    for d in src_dirs:
-        if not d or not os.path.isdir(d):
+    # Source directory wins first; within one source choose newest version, gzip breaks ties.
+    chosen = {}
+    for directory in src_dirs:
+        if not directory or not os.path.isdir(directory):
             continue
-        for p in sorted(glob.glob(os.path.join(d, '*.csv')) + glob.glob(os.path.join(d, '*.csv.gz'))):
-            name = os.path.basename(p)
-            if '.part_' in name:
-                continue
-            # 如果已有同名 .csv.gz 已合并好，跳过未压缩版（例如 fund_2022.csv）
-            if name.endswith('.csv') and os.path.isfile(os.path.join(dst_dir, name + '.gz')):
-                continue
-            dst_p = os.path.join(dst_dir, name)
-            if name in copied:
-                continue
-            if os.path.isfile(dst_p) and os.path.getsize(dst_p) == os.path.getsize(p):
-                copied.add(name)
-                continue
-            print(f'[COPY] {name} <- {d}')
-            shutil.copy2(p, dst_p)
-            copied.add(name)
+        candidates = {}
+        paths = glob.glob(os.path.join(directory, '*.csv')) + glob.glob(os.path.join(directory, '*.csv.gz'))
+        # Successfully merged upload parts retain the upload directory's priority.
+        for part in glob.glob(os.path.join(directory, '*.part_*')):
+            merged = os.path.join(dst_dir, re.sub(r'\.part_[a-zA-Z0-9]+$', '', os.path.basename(part)))
+            if os.path.isfile(merged):
+                paths.append(merged)
+        for path in paths:
+            stem = os.path.basename(path).removesuffix('.gz').removesuffix('.csv')
+            if stem not in candidates or (os.stat(path).st_mtime_ns, path.endswith('.gz')) > (os.stat(candidates[stem]).st_mtime_ns, candidates[stem].endswith('.gz')):
+                candidates[stem] = path
+        for stem, path in candidates.items():
+            chosen.setdefault(stem, path)
+    for stem, path in chosen.items():
+        name = os.path.basename(path)
+        target = os.path.join(dst_dir, name)
+        if not os.path.isfile(target) or sha256_file(path) != sha256_file(target):
+            fd, temp = tempfile.mkstemp(dir=dst_dir, suffix='.tmp')
+            os.close(fd)
+            try:
+                shutil.copy2(path, temp)
+                os.replace(temp, target)
+            finally:
+                if os.path.exists(temp):
+                    os.unlink(temp)
+            print(f'[COPY] {name} <- {path}')
+        other = os.path.join(dst_dir, stem + ('.csv' if name.endswith('.gz') else '.csv.gz'))
+        if os.path.isfile(other):
+            os.unlink(other)  # Never leave an obsolete compressed variant shadowing new data.
+    for directory in src_dirs:
+        manifest = os.path.join(directory, 'factor_manifest.json') if directory else ''
+        if manifest and os.path.isfile(manifest):
+            for name, meta in json.load(open(manifest, encoding='utf-8'))['files'].items():
+                target = os.path.join(dst_dir, name)
+                if not os.path.isfile(target) or sha256_file(target) != meta['sha256']:
+                    raise ValueError(f'Factor manifest mismatch: {name}')
+            shutil.copy2(manifest, os.path.join(dst_dir,'factor_manifest.json'))
+            break
 
 
 def main():
@@ -101,6 +125,7 @@ def main():
     ap.add_argument('--dst', default=os.path.expanduser('~/jqsim/data'))
     ap.add_argument('--repo-data', default=os.path.join(repo_root, 'data', 'jq'))
     ap.add_argument('--no-cache', action='store_true')
+    ap.add_argument('--require-factors', action='store_true')
     args = ap.parse_args()
 
     os.makedirs(args.dst, exist_ok=True)
@@ -121,11 +146,17 @@ def main():
     if missing:
         print(f'[WARN] 缺少基础文件: {missing}')
 
-    if not args.no_cache:
+    if not args.no_cache or args.require_factors:
         sys.path.insert(0, repo_root)
         from engine.data_store import DataStore
         print('[CACHE] 正在构建本地回测二进制面板缓存...')
         ds = DataStore(data_dir=args.dst)
+        print(f'[FACTORS] {ds.factor_overlay}')
+        try:
+            if args.require_factors:
+                ds.require_factors()
+        finally:
+            ds.close()
         print(f'[READY] 交易日={len(ds.trade_days)}, 行情({len(ds.px_days)}天 x {len(ds.px_codes)}标的), 估值({len(ds.fund_days)}天 x {len(ds.fund_codes)}股)')
 
 

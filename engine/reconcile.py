@@ -61,61 +61,101 @@ def reconcile(run_dir: str, ref_prefix: str) -> dict:
         sig_stats[f'{fld}_match'] = f'{len(common_dates) - len(mismatches)}/{len(common_dates)}'
         sig_stats[f'{fld}_mismatches'] = mismatches[:10]
 
-    # 2. 成交对账
-    local_tx = pd.read_csv(os.path.join(run_dir, 'transaction.csv'))
-    ref_tx = pd.read_csv(ref_prefix + '_transaction.csv')
-    if 'code' not in local_tx.columns:
-        local_tx['code'] = local_tx['标的'].str.extract(r'\(([^)]+)\)')
-    ref_tx['code'] = ref_tx['标的'].str.extract(r'\(([^)]+)\)')
+    expected_fields = ['raw_pos', 'conf_pos', 'raw_sc', 'conf_sc', 'raw_act', 'conf_act']
+    signal_complete = bool(sig_ref) and set(sig_local) == set(sig_ref) and all(
+        sig_local[d].get(f) is not None and sig_local[d].get(f) == sig_ref[d].get(f)
+        for d in sig_ref for f in expected_fields)
+    sig_stats['coverage_pct'] = round(len(common_dates) / max(1, len(sig_ref)) * 100, 2)
+    sig_stats['passed'] = signal_complete
 
-    local_keys = set(zip(local_tx['日期'], local_tx['code'], local_tx['交易类型'])) if not local_tx.empty else set()
-    ref_keys = set(zip(ref_tx['日期'], ref_tx['code'], ref_tx['交易类型'])) if not ref_tx.empty else set()
+    # 2. Match direction separately; compare quantities, VWAP, cash amounts and fees.
+    def read_tx(path):
+        columns = ['日期','标的','交易类型','成交价','成交数量','成交额','手续费','委托时间']
+        try:
+            frame = pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            frame = pd.DataFrame(columns=columns)
+        if frame.empty:
+            frame = pd.DataFrame(columns=columns + ['code'])
+        if 'code' not in frame:
+            frame['code'] = frame['标的'].str.extract(r'\(([^)]+)\)')[0]
+        for col in ('成交价','成交额','手续费'):
+            frame[col] = pd.to_numeric(frame[col], errors='raise')
+        frame['qty'] = pd.to_numeric(frame['成交数量'].astype(str).str.replace('股','',regex=False), errors='raise').abs()
+        return frame
+
+    local_tx = read_tx(os.path.join(run_dir, 'transaction.csv'))
+    ref_tx = read_tx(ref_prefix + '_transaction.csv')
+    def aggregate(frame):
+        out = {}
+        for key, group in frame.groupby(['日期','code','交易类型']):
+            qty = float(group['qty'].sum())
+            out[key] = (qty, float(group['成交额'].abs().sum()), float(group['手续费'].sum()),
+                        float((group['成交价'] * group['qty']).sum() / qty) if qty else 0.0)
+        return out
+    lg, rg = aggregate(local_tx), aggregate(ref_tx)
+    local_keys, ref_keys = set(lg), set(rg)
     matched_keys = local_keys & ref_keys
-
-    # 价格与数量偏差（针对匹配到的委托）
-    px_diffs: List[float] = []
-    if not local_tx.empty and not ref_tx.empty:
-        l_grp = local_tx.groupby(['日期', 'code', '交易类型'])['成交价'].mean()
-        r_grp = ref_tx.groupby(['日期', 'code', '交易类型'])['成交价'].mean()
-        for k in matched_keys:
-            lp = float(l_grp.loc[k])
-            rp = float(r_grp.loc[k])
-            if rp > 0:
-                px_diffs.append(abs(lp / rp - 1.0) * 100.0)
-
+    diffs = [[abs(lg[k][i] - rg[k][i]) for k in matched_keys] for i in range(3)]
+    px_diffs = [abs(lg[k][3] / rg[k][3] - 1) * 100 for k in matched_keys if rg[k][3] > 0]
     tx_stats = {
-        'ref_tx_count': int(len(ref_tx)),
-        'local_tx_count': int(len(local_tx)),
-        'unique_ref_orders': int(len(ref_keys)),
-        'unique_local_orders': int(len(local_keys)),
-        'matched_orders': int(len(matched_keys)),
-        'recall_pct': round(len(matched_keys) / max(1, len(ref_keys)) * 100.0, 2),
-        'precision_pct': round(len(matched_keys) / max(1, len(local_keys)) * 100.0, 2),
+        'ref_tx_count': len(ref_tx), 'local_tx_count': len(local_tx),
+        'unique_ref_orders': len(ref_keys), 'unique_local_orders': len(local_keys),
+        'matched_orders': len(matched_keys),
+        'recall_pct': round(len(matched_keys) / max(1, len(ref_keys)) * 100, 2),
+        'precision_pct': round(len(matched_keys) / max(1, len(local_keys)) * 100, 2),
         'mean_price_diff_pct': round(float(np.mean(px_diffs)), 3) if px_diffs else None,
         'median_price_diff_pct': round(float(np.median(px_diffs)), 3) if px_diffs else None,
+        'qty_match_rate': round(sum(d == 0 for d in diffs[0]) / max(1, len(ref_keys)) * 100, 2),
+        'max_qty_diff': max(diffs[0], default=0),
+        'max_amount_diff': round(max(diffs[1], default=0), 4),
+        'max_fee_diff': round(max(diffs[2], default=0), 4),
     }
+    def sequence(frame):
+        return list(zip(frame['日期'],frame['code'],frame['交易类型']))
+    tx_stats['order_sequence_match'] = sequence(local_tx) == sequence(ref_tx)
+    tx_stats['passed'] = (local_keys == ref_keys and len(local_tx) == len(ref_tx)
+                          and tx_stats['order_sequence_match']
+                          and tx_stats['max_qty_diff'] == 0
+                          and tx_stats['max_amount_diff'] <= 0.02
+                          and tx_stats['max_fee_diff'] <= 0.02
+                          and max(px_diffs, default=0) <= 0.001)
 
-    # 3. 净值曲线对账
-    lr = pd.read_csv(os.path.join(run_dir, 'result.csv'))
-    rr = pd.read_csv(ref_prefix + '_result.csv')
-    lr['d'] = lr['时间'].str.slice(0, 10)
-    rr['d'] = rr['时间'].str.slice(0, 10)
-    m = lr[['d', '策略收益', '基准收益']].merge(rr[['d', '策略收益', '基准收益']], on='d', suffixes=('_local', '_ref'))
-    eq_l = 1.0 + m['策略收益_local'] / 100.0
-    eq_r = 1.0 + m['策略收益_ref'] / 100.0
-    dr_l = eq_l.pct_change().dropna()
-    dr_r = eq_r.pct_change().dropna()
-
+    # 3. Full calendar coverage is a prerequisite; intersection alone cannot pass.
+    def read_result(path):
+        try:
+            result = pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            result = pd.DataFrame(columns=['时间','策略收益','基准收益'])
+        result['d'] = result['时间'].astype(str).str.slice(0, 10)
+        return result
+    lr = read_result(os.path.join(run_dir, 'result.csv'))
+    rr = read_result(ref_prefix + '_result.csv')
+    calendar_ok = bool(len(rr)) and not lr['d'].duplicated().any() and not rr['d'].duplicated().any() and set(lr['d']) == set(rr['d'])
+    m = lr[['d', '策略收益', '基准收益']].merge(rr[['d', '策略收益', '基准收益']], on='d', suffixes=('_local', '_ref')).sort_values('d')
+    eq_l = 1.0 + m['策略收益_local'].astype(float) / 100.0
+    eq_r = 1.0 + m['策略收益_ref'].astype(float) / 100.0
+    dr_l = eq_l / eq_l.shift(1, fill_value=1.0) - 1
+    dr_r = eq_r / eq_r.shift(1, fill_value=1.0) - 1
     curve_stats = {
-        'common_days': int(len(m)),
+        'common_days': len(m),
         'local_total_return_pct': round(float(m['策略收益_local'].iloc[-1]), 2) if not m.empty else None,
         'ref_total_return_pct': round(float(m['策略收益_ref'].iloc[-1]), 2) if not m.empty else None,
         'return_diff_pp': round(float(m['策略收益_local'].iloc[-1] - m['策略收益_ref'].iloc[-1]), 2) if not m.empty else None,
         'daily_return_corr': round(float(dr_l.corr(dr_r)), 4) if len(dr_l) > 2 else None,
-        'annualized_tracking_error_pct': round(float((dr_l - dr_r).std() * np.sqrt(244) * 100.0), 2) if len(dr_l) > 2 else None,
+        'annualized_tracking_error_pct': round(float((dr_l - dr_r).std() * np.sqrt(244) * 100), 2) if len(dr_l) > 2 else None,
+        'calendar_coverage_pct': round(len(set(lr['d']) & set(rr['d'])) / max(1,len(rr)) * 100, 2),
+        'calendar_match': calendar_ok,
+        'max_return_diff_pp': float((m['策略收益_local'] - m['策略收益_ref']).abs().max()) if len(m) else None,
+        'max_benchmark_diff_pp': float((m['基准收益_local'] - m['基准收益_ref']).abs().max()) if len(m) else None,
     }
+    curve_stats['passed'] = calendar_ok and curve_stats['max_return_diff_pp'] <= 0.001 and curve_stats['max_benchmark_diff_pp'] <= 0.001
+    passed = bool(signal_complete and tx_stats['passed'] and curve_stats['passed'])
 
     report = {
+        'passed': passed,
+        'verdict': 'passed' if passed else 'failed',
+        'tolerances': {'amount': 0.02, 'fee': 0.02, 'price_pct': 0.001, 'return_pp': 0.001},
         'run_dir': run_dir,
         'ref_prefix': ref_prefix,
         'signals': sig_stats,

@@ -390,6 +390,8 @@ describe("runner lifecycle", () => {
     ).toBe(409);
   });
   it("delivers cancellation once, acknowledges idempotently, prevents queued claim", async () => {
+    // Cancellation may mirror to GitHub; this lifecycle test must remain offline.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({message:"Not found"}, {status:404}));
     await seed();
     await req("/jobs/job_001/cancel", "POST");
     await req("/jobs/job_001/cancel", "POST");
@@ -432,6 +434,8 @@ describe("runner lifecycle", () => {
     ).toBe(200);
   });
   it("returns running cancellation through progress", async () => {
+    // Cancellation may mirror to GitHub; this lifecycle test must remain offline.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({message:"Not found"}, {status:404}));
     await claim();
     await req("/jobs/job_001/cancel", "POST");
     expect(

@@ -6,12 +6,14 @@ import datetime as dt
 import glob
 import os
 import pickle
+import hashlib
+import warnings
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
-PRICE_FIELDS = ['open', 'close', 'volume', 'money', 'high_limit', 'low_limit', 'paused', 'factor']
+PRICE_FIELDS = ['open', 'close', 'volume', 'money', 'high_limit', 'low_limit', 'paused', 'factor', 'px_1030']
 FUND_FIELDS = [
     'market_cap',
     'circulating_market_cap',
@@ -50,6 +52,13 @@ class DataStore:
         self.cache_dir = os.path.join(self.data_dir, '.cache')
         os.makedirs(self.cache_dir, exist_ok=True)
 
+        try:
+            self._initialize()
+        except BaseException:
+            self.close()
+            raise
+
+    def _initialize(self):
         self._load_trade_days()
         self._load_securities()
         self._load_is_st()
@@ -88,12 +97,27 @@ class DataStore:
                         found[key] = p
         return [found[k] for k in sorted(found)]
 
-    def _cache_signature(self, files: Sequence[str]) -> Tuple[Tuple[str, int, int], ...]:
-        sig = []
-        for p in sorted(files):
-            st = os.stat(p)
-            sig.append((os.path.basename(p), int(st.st_size), int(st.st_mtime)))
+    def _cache_signature(self, files):
+        sig = [('schema', 2)]
+        for path in sorted(files):
+            digest = hashlib.sha256()
+            with open(path, 'rb') as handle:
+                for block in iter(lambda: handle.read(1024 * 1024), b''):
+                    digest.update(block)
+            sig.append((os.path.realpath(path), os.stat(path).st_size, digest.hexdigest()))
         return tuple(sig)
+
+    def close(self):
+        for name in ('px_panels', 'fund_panels'):
+            for arr in getattr(self, name, {}).values():
+                mmap = getattr(arr, '_mmap', None)
+                if mmap is not None and not mmap.closed:
+                    mmap.close()
+            setattr(self, name, {})
+
+    def require_factors(self):
+        if self.factor_overlay != 'full':
+            raise ValueError(f'Real factors required: factor_overlay={self.factor_overlay}')
 
     # ------------------------------------------------------------------
     # 基础表加载
@@ -131,6 +155,7 @@ class DataStore:
     def _load_is_st(self):
         p = self._find_file('is_st')
         self.st_by_day: Dict[str, set] = {}
+        self.has_is_st = p is not None
         if not p:
             return
         cache_p = os.path.join(self.cache_dir, 'is_st.pkl')
@@ -238,7 +263,7 @@ class DataStore:
 
         all_src = px_files + factor_files
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')
-        sig = self._cache_signature(all_src)
+        sig = self._cache_signature(all_src + ([self._find_file('securities')] if self._find_file('securities') else []))
 
         if os.path.isfile(meta_p):
             try:
@@ -247,6 +272,9 @@ class DataStore:
                 if meta.get('sig') == sig and all(
                     os.path.isfile(os.path.join(self.cache_dir, f'px_{fld}.npy')) for fld in PRICE_FIELDS
                 ):
+                    self.factor_overlay = meta['factor_overlay']
+                    if self.factor_overlay != 'full':
+                        warnings.warn(f'WARN factor_overlay={self.factor_overlay}; not a verified reconciliation run', RuntimeWarning)
                     self.px_days: List[str] = meta['days']
                     self.px_codes: List[str] = meta['codes']
                     self.px_day_idx = {d: i for i, d in enumerate(self.px_days)}
@@ -260,6 +288,7 @@ class DataStore:
                 pass
 
         if not px_files:
+            self.factor_overlay = 'unity_placeholder'
             self.px_days, self.px_codes = [], []
             self.px_day_idx, self.px_code_idx = {}, {}
             self.px_panels = {}
@@ -267,7 +296,10 @@ class DataStore:
 
         dfs = []
         for p in px_files:
-            df = pd.read_csv(p, usecols=['time', 'code'] + PRICE_FIELDS, dtype={'time': str, 'code': str})
+            df = pd.read_csv(p, dtype={'time': str, 'code': str})
+            if 'px_1030' not in df:
+                df['px_1030'] = np.nan
+            df = df[['time', 'code'] + PRICE_FIELDS]
             df['time'] = df['time'].str.slice(0, 10)
             dfs.append(df)
         full = pd.concat(dfs, ignore_index=True)
@@ -286,20 +318,42 @@ class DataStore:
             arr[di, ci] = full[fld].to_numpy(dtype=np.float32)
             panels[fld] = arr
 
+        coverage = np.zeros(panels['factor'].shape, dtype=bool)
+        # Non-unity native factors identify a genuinely adjusted native series, including its unity tail.
+        native_real = np.any(np.isfinite(panels['factor']) & (panels['factor'] != 1), axis=0)
+        coverage[:, native_real] = np.isfinite(panels['factor'][:, native_real]) & (panels['factor'][:, native_real] > 0)
         # 如果补充导出了真实复权因子表，则覆盖 factor 面板
         if factor_files:
             fdf_list = [pd.read_csv(p, usecols=['time', 'code', 'factor'], dtype={'time': str, 'code': str}) for p in factor_files]
             fdf = pd.concat(fdf_list, ignore_index=True)
             fdf['time'] = fdf['time'].str.slice(0, 10)
+            if fdf.duplicated(['time', 'code']).any():
+                raise ValueError('Duplicate factor keys')
+            if not (np.isfinite(fdf['factor']) & (fdf['factor'] > 0)).all():
+                raise ValueError('Factors must be finite and positive')
             fdf = fdf[fdf['time'].isin(day_idx) & fdf['code'].isin(code_idx)]
             fdi = pd.Index(days).get_indexer(fdf['time'])
             fci = pd.Index(codes).get_indexer(fdf['code'])
-            panels['factor'][fdi, fci] = fdf['factor'].to_numpy(dtype=np.float32)
+            factors = fdf['factor'].to_numpy(dtype=np.float32)
+            if not (np.isfinite(factors) & (factors > 0)).all():
+                raise ValueError('Factors exceed panel precision range')
+            panels['factor'][fdi, fci] = factors
+            coverage[fdi, fci] = True
+
+        required = np.isfinite(panels['close']) | np.isfinite(panels['open'])
+        for code, i in code_idx.items():
+            if self.sec_info.get(code, {}).get('type') == 'index':
+                required[:, i] = False
+        n = int(required.sum())
+        covered = int((coverage & required).sum())
+        self.factor_overlay = 'full' if n > 0 and covered == n else ('partial' if covered else 'unity_placeholder')
+        if self.factor_overlay != 'full':
+            warnings.warn(f'WARN factor_overlay={self.factor_overlay}; not a verified reconciliation run', RuntimeWarning)
 
         for fld, arr in panels.items():
             np.save(os.path.join(self.cache_dir, f'px_{fld}.npy'), arr)
         with open(meta_p, 'wb') as f:
-            pickle.dump({'sig': sig, 'days': days, 'codes': codes}, f, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump({'sig': sig, 'days': days, 'codes': codes, 'factor_overlay': self.factor_overlay}, f, protocol=pickle.HIGHEST_PROTOCOL)
 
         self.px_days = days
         self.px_codes = codes
@@ -415,7 +469,7 @@ class DataStore:
     def get_px_scalar(self, code: str, date_str: str, field: str) -> float:
         di = self.px_day_idx.get(date_str)
         ci = self.px_code_idx.get(code)
-        if di is None or ci is None:
+        if di is None or ci is None or field not in self.px_panels:
             return float('nan')
         return float(self.px_panels[field][di, ci])
 

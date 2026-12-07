@@ -1,13 +1,13 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Mac]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Grok]
 
 ## 当前主导
-- **Gemini-Mac**（自 2026-12-07 复核 GPT `worker/` 与修复自动部署触发链；与 `Gemini-Laptop` 随时切换接棒）。上一任：GPT (Codex)。
+- **Grok**（2026-12-07 审查已上线 GUI，写出 `docs/web_gui/review_grok_v1.md` 交给 Gemini 落地）。上一任：Gemini-Mac。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
-  - `Grok (Cursor)`（已配置 `.cursor/rules/quant.mdc`，Cursor 自动加载协作规则，待交付 M2 `engine/` + `runner/cf_client.py`）
+  - `Grok (Cursor)`（M2 `engine/artifacts.py` + `runner/cf_client.py` 已在 `main` 的 `c6ff01d`；本轮只交审查简报，不改功能代码）
   - `GPT (Codex)`（已完成 M1 `worker/`，PR #7 已合入 `main` 并通过 `Gemini-Mac` 交叉审阅）
   - `Claude`（额度恢复后可随时接回）
 
@@ -15,6 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
+- 2026-12-07 [Grok] 已对照最新 `main`（`e36fcad`）和 `https://quant.chrisyuejian.app` 写完 v1 审查：`docs/web_gui/review_grok_v1.md`。**下一步给 Gemini**：按该文 P0 → P1 做小 PR，不要重写文中第 2 节点名保留的部分。P0 没关掉之前，不要把控制台上的收益当成对账通过或 A/B 结论。审查时生产上 `2026-12-07_8ca8d107de6c4f94_gui` 停在 `uploading`（live 冻结在 55.94% / 2025-01-09，R2 已有曲线但缺 `transactions.json`，`runner-results` 无此任务），人类 API 仍无 Access。
 - 2026-12-07 [Gemini-Mac] **🎉 全链路彻底打通并完成首次 3.6 年全样本对账（耗时 13.13 秒！）**：
   - `Web GUI (quant.chrisyuejian.app) → Worker → D1 → GitHub main → Mac mini (13.13s 本地计算) → R2 + GitHub runner-results` 已实测双向全通！
   - **首轮对账核心结果（`2026-12-02_001_v219_reconcile`）**：
@@ -27,11 +28,12 @@
     3. 对账验收通过后，正式进入 V2.19 单变量 A/B 优化队列！
 
 ## 进行中的运行（runs）
-- 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。
+- 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。本地收益 8.07%，对账差 -77.67pp，根因见上条复权因子。
+- 2026-12-07 [Grok] `2026-12-07_8ca8d107de6c4f94_gui` 在审查时停在 D1 `uploading`（live 55.94% @ 2025-01-09，心跳 08:50:10Z 后中断）。R2 已有 curve/positions/signals/log，缺 transactions.json；`origin/runner-results` 无此任务。处理方式见 `docs/web_gui/review_grok_v1.md` P0-3，不要当它还在跑到 2025-01-09。
 
 ## 接下来的队列（按优先级）
-1. User 在聚宽研究环境补导真实复权因子（`tools/jq_export/export_factor_supplement.py`），重跑对账验收通过（目标收益逼近 `85.74%`）。
-2. 在 Cloudflare Zero Trust 为 `https://quant.chrisyuejian.app` 开启 Access 邮箱登录保护（放行 `/api/runner/*`）。
+1. **Gemini** 按 `docs/web_gui/review_grok_v1.md` 落地：P0-1 Access 失败关闭（User 先在 Zero Trust 套上 Access，只放行 `/api/runner/*` 与 `/api/webhook/github`）、P0-2 关掉演示数据回退、P0-3 解开上传卡死与过期进度。然后是 P1 的日期对齐对比和对账失败红条。
+2. User 在聚宽研究环境补导真实复权因子（`tools/jq_export/export_factor_supplement.py`），重跑对账验收通过（目标收益逼近 `85.74%`）。GUI 在 P0 与 P1-2 完成前，不要把现在的本地 8.07% 当成策略结论。
 3. 对账通过后，直接在 `https://quant.chrisyuejian.app` 上开展单变量 A/B 实验优化 V2.19（确认延迟卡档、熔断漏洞修复、先卖后买、成长腿门槛等）。
 
 ## 等待 User（一次性配置，配置完之后全程全自动）
@@ -44,6 +46,7 @@
 3. 以后你在 Mac mini 或笔记本上切换 Gemini 账号，只需进来发 **“我是陈”**，就会自动同步仓库接着干。
 
 ## 最近决策
+- 2026-12-07 [Grok] v1 线上 GUI 审查（未经 Gemini 交叉落地）：生产人类 API 未套 Access，匿名可读 1MB 日志和逐笔成交；演示模式会在请求失败时塞入 85.74% 夹具；上传阶段会停住心跳并把 GUI 留在过期 live 进度。全文与建议顺序见 `docs/web_gui/review_grok_v1.md`。本轮不改 `web/`、`worker/`、`engine/`、`runner/` 的行为。
 - 2026-12-07 [GPT] 按 M1 实现 Worker（未经交叉审阅）：GitHub-first 创建、D1 幂等状态与取消、R2 白名单流式存储、Cron/HMAC Webhook 同步。D1 UUID 按 User 指示保留占位，由最新部署工作流自动创建资源并替换。实现与本地验收见 `worker/README.md`、`worker/test/api.test.ts`；尚未验证生产 Access、Runtime Secrets 与真实 Mac mini 上报。
 - 2026-12-06 [User] 定稿 Cloudflare 线上回测 GUI：域名 `quant.chrisyuejian.app`、Workers Paid $5（100% 回测算力留 Mac mini 本地）、A/B 对比与仓位堆叠等全速放进 V1、全自动 GitHub Actions 合并与部署、开工暗号“我是陈”。
 - 2026-12-06 [User] Grok 改由 Cursor 直接调用（已配 `.cursor/rules/quant.mdc`）；双 Gemini 账号（`Gemini-Mac` 与 `Gemini-Laptop`）交替协同办公。

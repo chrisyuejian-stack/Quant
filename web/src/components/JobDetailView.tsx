@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { AlertTriangle, ArrowLeft, Copy, Download, Pause, Play, Square } from 'lucide-react';
-import { getArtifact, getJobLive } from '../api/client';
+import { getArtifactState, getArtifactUrl, getJobLive } from '../api/client';
 import type {
   CurveArtifact,
   JobLiveSnapshot,
@@ -23,10 +23,51 @@ interface JobDetailViewProps {
 }
 
 type DetailTab = 'overview' | 'positions' | 'transactions' | 'reconcile' | 'logs';
+type LoadStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
+
+interface ResourceBox<T> {
+  status: LoadStatus;
+  data: T | null;
+  error?: string;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: '排队中',
+  running: '运行中',
+  uploading: '上传产物中',
+  done: '已完成',
+  failed: '失败',
+  cancelled: '已取消',
+};
+
+const ALL_WHITE_ARTIFACTS = [
+  'result.csv',
+  'transaction.csv',
+  'position.csv',
+  'log.txt',
+  'curve.json',
+  'positions.json',
+  'signals.json',
+  'transactions.json',
+] as const;
+
+const SIGNAL_CHANNEL_LABELS: Record<string, string> = {
+  raw_pos: 'Layer1 总仓位 (raw)',
+  conf_pos: 'Layer1 总仓位 (confirmed)',
+  raw_sc: 'Layer2A 小盘权重 (raw)',
+  conf_sc: 'Layer2A 小盘权重 (confirmed)',
+  raw_act: 'Factor Health 主动比例 (raw)',
+  conf_act: 'Factor Health 主动比例 (confirmed)',
+};
 
 function fmtPct(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
   return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+}
+
+function toneClass(v?: number | null): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
+  return v >= 0 ? 'text-pos' : 'text-neg';
 }
 
 function heatBg(v: number): { bg: string; fg: string } {
@@ -39,22 +80,33 @@ function heatBg(v: number): { bg: string; fg: string } {
   return { bg: '#f1f5f9', fg: '#475569' };
 }
 
+function emptyRes<T>(): ResourceBox<T> {
+  return { status: 'idle', data: null };
+}
+
 export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDetailViewProps) {
   const [tab, setTab] = useState<DetailTab>('overview');
   const [live, setLive] = useState<JobLiveSnapshot | null>(item?.live || null);
   const [livePaused, setLivePaused] = useState(false);
 
-  const [curve, setCurve] = useState<CurveArtifact | null>(null);
-  const [positions, setPositions] = useState<PositionsArtifact | null>(null);
-  const [signals, setSignals] = useState<SignalsArtifact | null>(null);
-  const [transactions, setTransactions] = useState<TransactionsArtifact | null>(null);
-  const [logs, setLogs] = useState<string>('');
-  const [signalKey, setSignalKey] = useState<'total_pos' | 'smallcap' | 'active'>('total_pos');
+  const [curveRes, setCurveRes] = useState<ResourceBox<CurveArtifact>>(emptyRes);
+  const [positionsRes, setPositionsRes] = useState<ResourceBox<PositionsArtifact>>(emptyRes);
+  const [signalsRes, setSignalsRes] = useState<ResourceBox<SignalsArtifact>>(emptyRes);
+  const [transactionsRes, setTransactionsRes] = useState<ResourceBox<TransactionsArtifact>>(emptyRes);
+  const [logsRes, setLogsRes] = useState<ResourceBox<string>>(emptyRes);
 
+  const curve = curveRes.data;
+  const positions = positionsRes.data;
+  const signals = signalsRes.data;
+  const transactions = transactionsRes.data;
+  const logs = logsRes.data || '';
+
+  const [signalKey, setSignalKey] = useState<'total_pos' | 'smallcap' | 'active'>('total_pos');
   const [txSearch, setTxSearch] = useState('');
   const [txSide, setTxSide] = useState('all');
   const [logLevel, setLogLevel] = useState('ALL');
   const [logSearch, setLogSearch] = useState('');
+  const [logTailLimit, setLogTailLimit] = useState<number>(400);
 
   const jobId = item?.job.job_id;
   const status = item?.job.status;
@@ -66,13 +118,14 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     setLive(item?.live || null);
   }, [jobId, item?.live]);
 
-  // Reset cached artifacts when switching jobs
+  // Reset cached artifacts & log window when switching jobs
   useEffect(() => {
-    setCurve(null);
-    setPositions(null);
-    setSignals(null);
-    setTransactions(null);
-    setLogs('');
+    setCurveRes(emptyRes());
+    setPositionsRes(emptyRes());
+    setSignalsRes(emptyRes());
+    setTransactionsRes(emptyRes());
+    setLogsRes(emptyRes());
+    setLogTailLimit(400);
   }, [jobId]);
 
   // 2s polling when running or uploading
@@ -91,24 +144,30 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     };
   }, [jobId, isRunning, livePaused]);
 
-  // Load R2 artifacts as soon as status enters uploading / terminal (do NOT wait for uploading -> done)
+  // Load R2 artifacts with explicit loading | ready | missing | error state
   useEffect(() => {
     if (!jobId || !shouldLoadR2) return;
     let active = true;
 
+    setCurveRes((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: prev.data }));
+    setPositionsRes((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: prev.data }));
+    setSignalsRes((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: prev.data }));
+    setTransactionsRes((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: prev.data }));
+    setLogsRes((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: prev.data }));
+
     Promise.all([
-      getArtifact<CurveArtifact>(jobId, 'curve.json'),
-      getArtifact<PositionsArtifact>(jobId, 'positions.json'),
-      getArtifact<SignalsArtifact>(jobId, 'signals.json'),
-      getArtifact<TransactionsArtifact>(jobId, 'transactions.json'),
-      getArtifact<string>(jobId, 'log.txt'),
+      getArtifactState<CurveArtifact>(jobId, 'curve.json'),
+      getArtifactState<PositionsArtifact>(jobId, 'positions.json'),
+      getArtifactState<SignalsArtifact>(jobId, 'signals.json'),
+      getArtifactState<TransactionsArtifact>(jobId, 'transactions.json'),
+      getArtifactState<string>(jobId, 'log.txt'),
     ]).then(([c, p, s, t, l]) => {
       if (!active) return;
-      if (c) setCurve(c);
-      if (p) setPositions(p);
-      if (s) setSignals(s);
-      if (t) setTransactions(t);
-      if (l) setLogs(l);
+      setCurveRes(c.status === 'ready' ? { status: 'ready', data: c.data } : c.status === 'missing' ? { status: 'missing', data: null } : { status: 'error', data: null, error: c.message });
+      setPositionsRes(p.status === 'ready' ? { status: 'ready', data: p.data } : p.status === 'missing' ? { status: 'missing', data: null } : { status: 'error', data: null, error: p.message });
+      setSignalsRes(s.status === 'ready' ? { status: 'ready', data: s.data } : s.status === 'missing' ? { status: 'missing', data: null } : { status: 'error', data: null, error: s.message });
+      setTransactionsRes(t.status === 'ready' ? { status: 'ready', data: t.data } : t.status === 'missing' ? { status: 'missing', data: null } : { status: 'error', data: null, error: t.message });
+      setLogsRes(l.status === 'ready' ? { status: 'ready', data: l.data } : l.status === 'missing' ? { status: 'missing', data: null } : { status: 'error', data: null, error: l.message });
     });
     return () => {
       active = false;
@@ -208,6 +267,26 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       { name: `卡档 ${sp.periods}期`, xAxis: sp.start_date, itemStyle: { color: 'rgba(220, 38, 38, 0.16)' } },
       { xAxis: sp.end_date },
     ]);
+
+    // Map breaker_events onto the closest rebalance date category on xAxis
+    const breakerPoints = (signals.breaker_events || [])
+      .map((ev) => {
+        if (!signals.rebalance_dates.length) return null;
+        let idx = 0;
+        for (let i = 0; i < signals.rebalance_dates.length; i++) {
+          if (signals.rebalance_dates[i] <= ev.date) idx = i;
+          else break;
+        }
+        const yVal = s.confirmed[idx] ?? 50;
+        return {
+          name: `${ev.date} ${ev.code}: ${ev.reason}`,
+          coord: [signals.rebalance_dates[idx], yVal],
+          value: '熔断',
+          itemStyle: { color: '#ea580c' },
+        };
+      })
+      .filter(Boolean);
+
     return {
       tooltip: { trigger: 'axis' },
       legend: { data: ['Raw 原始信号(%)', 'Confirmed 确认档位(%)'], top: 0 },
@@ -232,6 +311,18 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           data: s.confirmed,
           lineStyle: { width: 2.3, color: '#1d4ed8' },
           markArea: markAreas.length > 0 ? { data: markAreas as never, label: { color: '#991b1b', fontSize: 10 } } : undefined,
+          markPoint:
+            breakerPoints.length > 0
+              ? {
+                  symbol: 'pin',
+                  symbolSize: 38,
+                  label: { fontSize: 9, color: '#fff' },
+                  tooltip: {
+                    formatter: '{b}',
+                  },
+                  data: breakerPoints as never,
+                }
+              : undefined,
         },
       ],
     };
@@ -312,6 +403,41 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
     });
   }, [isRunning, live, logs, logLevel, logSearch]);
 
+  const visibleLogLines = useMemo(() => {
+    if (filteredLogLines.length <= logTailLimit) return filteredLogLines;
+    return filteredLogLines.slice(filteredLogLines.length - logTailLimit);
+  }, [filteredLogLines, logTailLimit]);
+
+  const signalReconcileRows = useMemo(() => {
+    const sigObj = item?.run?.reconcile?.signals as Record<string, unknown> | undefined;
+    if (!sigObj) return { channels: [], mismatches: [] };
+    const channels = Object.keys(SIGNAL_CHANNEL_LABELS).map((ch) => {
+      const matchText = String(sigObj[`${ch}_match`] ?? '—');
+      const [hit, tot] = matchText.split('/').map(Number);
+      const perfect = Number.isFinite(hit) && Number.isFinite(tot) && tot > 0 && hit === tot;
+      return { key: ch, label: SIGNAL_CHANNEL_LABELS[ch], matchText, perfect };
+    });
+    const mismatches: { date: string; channel: string; local: unknown; ref: unknown }[] = [];
+    for (const ch of Object.keys(SIGNAL_CHANNEL_LABELS)) {
+      const arr = sigObj[`${ch}_mismatches`];
+      if (Array.isArray(arr)) {
+        for (const m of arr) {
+          if (m && typeof m === 'object') {
+            const rec = m as { date?: string; local?: unknown; ref?: unknown };
+            mismatches.push({
+              date: String(rec.date || '—'),
+              channel: SIGNAL_CHANNEL_LABELS[ch] || ch,
+              local: rec.local,
+              ref: rec.ref,
+            });
+          }
+        }
+      }
+    }
+    mismatches.sort((a, b) => a.date.localeCompare(b.date));
+    return { channels, mismatches };
+  }, [item?.run?.reconcile?.signals]);
+
   if (!item) {
     return (
       <div className="panel">
@@ -329,6 +455,60 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
   const showLiveMonitor = job.status === 'running' || (job.status === 'uploading' && !curve);
   const showArtifactTabs = job.status !== 'running' && (job.status !== 'uploading' || Boolean(curve));
 
+  const recCurve = run?.reconcile?.curve;
+  const recDiffPp = recCurve?.return_diff_pp;
+  const reconcileFailed =
+    recDiffPp !== null && recDiffPp !== undefined && Number.isFinite(recDiffPp) && Math.abs(recDiffPp) > 1.0;
+
+  function renderMissingState(name: string, st: LoadStatus, errText?: string) {
+    if (!shouldLoadR2) {
+      return (
+        <div className="text-muted" style={{ padding: 20, textAlign: 'center' }}>
+          任务当前处于「{STATUS_LABEL[job.status] || job.status}」阶段，尚未生成 {name}。
+        </div>
+      );
+    }
+    if (st === 'loading' || st === 'idle') {
+      return (
+        <div className="text-muted" style={{ padding: 20, textAlign: 'center' }}>
+          正在从 Cloudflare R2 读取 <span className="mono">{name}</span>...
+        </div>
+      );
+    }
+    if (st === 'missing') {
+      return (
+        <div
+          style={{
+            padding: '16px 20px',
+            borderRadius: 8,
+            background: 'var(--warn-bg)',
+            border: '1px solid #fde68a',
+            color: 'var(--warn)',
+            fontSize: 13,
+          }}
+        >
+          R2 上缺失产物文件 <strong className="mono">{name}</strong>（上传未完成或历史运行未包含该产物）。
+        </div>
+      );
+    }
+    return (
+      <div
+        style={{
+          padding: '16px 20px',
+          borderRadius: 8,
+          background: 'var(--neg-bg)',
+          border: '1px solid #fecaca',
+          color: 'var(--neg)',
+          fontSize: 13,
+        }}
+      >
+        读取 R2 产物 <strong className="mono">{name}</strong> 失败：{errText || '未知错误'}
+      </div>
+    );
+  }
+
+  const uploadedSet = new Set(run?.artifact_files || []);
+
   return (
     <div className="stack-v">
       {/* Header bar */}
@@ -339,7 +519,10 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               <ArrowLeft size={13} /> 返回队列
             </button>
             <h1 className="panel-title mono" style={{ fontSize: 15 }}>{job.job_id}</h1>
-            <span className={`badge badge-${job.status}`}>{job.status}</span>
+            <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
+            {reconcileFailed && (
+              <span className="badge badge-failed">未通过对账</span>
+            )}
             <span className="text-muted mono" style={{ fontSize: 12 }}>
               {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date}
             </span>
@@ -372,6 +555,46 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           </div>
         )}
       </div>
+
+      {/* P1-2: Prominent top red banner when reconciliation fails (|return_diff_pp| > 1.0 pp) */}
+      {reconcileFailed && (
+        <div
+          className="panel"
+          role="alert"
+          style={{ borderColor: '#f87171', background: 'var(--neg-bg)' }}
+        >
+          <div
+            className="panel-body"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              color: 'var(--neg)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+              <div style={{ fontSize: 13 }}>
+                <strong>未通过聚宽官方对账验收：</strong>
+                本地总收益 <strong className="mono">{fmtPct(recCurve?.local_total_return_pct ?? run?.total_return_pct)}</strong>
+                {' vs '}
+                聚宽官方参考 <strong className="mono">{fmtPct(recCurve?.ref_total_return_pct)}</strong>
+                （偏差 <strong className="mono">{recDiffPp! >= 0 ? '+' : ''}{recDiffPp!.toFixed(2)} pp</strong>，超出 ±1.00 pp 验收门槛）。
+                请勿将当前结果作为策略优化或 A/B 结论。
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => setTab('reconcile')}
+            >
+              查看对账差异明细 →
+            </button>
+          </div>
+        </div>
+      )}
 
       {job.status === 'uploading' && (
         <div
@@ -448,7 +671,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           <div className="kpi-grid">
             <div className="kpi-card">
               <div className="kpi-label">实时累计收益</div>
-              <div className={`kpi-value mono ${(live?.strategy_ret_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`}>
+              <div className={`kpi-value mono ${toneClass(live?.strategy_ret_pct)}`}>
                 {fmtPct(live?.strategy_ret_pct)}
               </div>
             </div>
@@ -494,19 +717,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             <div className="kpi-grid">
               <div className="kpi-card">
                 <div className="kpi-label">总收益 / 年化</div>
-                <div className={`kpi-value mono ${(run.total_return_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`}>
+                <div className={`kpi-value mono ${toneClass(run.total_return_pct)}`}>
                   {fmtPct(run.total_return_pct)}
                 </div>
                 <div className="kpi-sub mono">年化 {fmtPct(run.annualized_return_pct)}</div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">基准 / 超额收益</div>
-                <div className="kpi-value mono text-pos">{fmtPct(run.excess_return_pct)}</div>
+                <div className={`kpi-value mono ${toneClass(run.excess_return_pct)}`}>{fmtPct(run.excess_return_pct)}</div>
                 <div className="kpi-sub mono">基准 {fmtPct(run.benchmark_return_pct)}</div>
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">最大回撤</div>
-                <div className="kpi-value mono text-neg">
+                <div className={`kpi-value mono ${run.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                   {run.max_drawdown_pct !== undefined && run.max_drawdown_pct !== null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                 </div>
                 <div className="kpi-sub mono">谷底 {run.max_drawdown_date || '—'}</div>
@@ -548,7 +771,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   ['positions', '仓位堆叠与 Kernel 信号'],
                   ['transactions', '成交明细与盈亏归因'],
                   ['reconcile', '聚宽官方对账'],
-                  ['logs', '完整日志'],
+                  ['logs', '完整日志与产物下载'],
                 ] as [DetailTab, string][]
               ).map(([k, label]) => (
                 <button
@@ -560,6 +783,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   onClick={() => setTab(k)}
                 >
                   {label}
+                  {k === 'reconcile' && reconcileFailed ? ' (!)' : ''}
                 </button>
               ))}
             </div>
@@ -570,7 +794,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                   {curve ? (
                     <EChartBox option={equityAndDdOption} height={420} />
                   ) : (
-                    <div className="text-muted" style={{ padding: 24, textAlign: 'center' }}>正在从 R2 加载净值曲线...</div>
+                    renderMissingState('curve.json', curveRes.status, curveRes.error)
                   )}
 
                   <div className="grid-2">
@@ -595,9 +819,9 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                     <strong>{k === 'bear_2023_2024' ? '下跌段' : k === 'bull_2024_2026' ? '上涨段' : k}</strong>
                                     <div className="mono text-muted" style={{ fontSize: 11 }}>{seg.start} ~ {seg.end}</div>
                                   </td>
-                                  <td className={`num mono ${seg.strategy_pct >= 0 ? 'text-pos' : 'text-neg'}`}>{fmtPct(seg.strategy_pct)}</td>
+                                  <td className={`num mono ${toneClass(seg.strategy_pct)}`}>{fmtPct(seg.strategy_pct)}</td>
                                   <td className="num mono">{fmtPct(seg.benchmark_pct)}</td>
-                                  <td className={`num mono ${seg.strategy_pct - seg.benchmark_pct >= 0 ? 'text-pos' : 'text-neg'}`}>
+                                  <td className={`num mono ${toneClass(seg.strategy_pct - seg.benchmark_pct)}`}>
                                     {fmtPct(seg.strategy_pct - seg.benchmark_pct)}
                                   </td>
                                   <td className="num mono text-neg">{seg.max_dd_pct.toFixed(2)}%</td>
@@ -607,9 +831,9 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               Object.entries(run.annual).map(([yr, a]) => (
                                 <tr key={yr}>
                                   <td className="mono">{yr} 年</td>
-                                  <td className={`num mono ${a.strategy_pct >= 0 ? 'text-pos' : 'text-neg'}`}>{fmtPct(a.strategy_pct)}</td>
+                                  <td className={`num mono ${toneClass(a.strategy_pct)}`}>{fmtPct(a.strategy_pct)}</td>
                                   <td className="num mono">{fmtPct(a.benchmark_pct)}</td>
-                                  <td className={`num mono ${a.excess_pct >= 0 ? 'text-pos' : 'text-neg'}`}>{fmtPct(a.excess_pct)}</td>
+                                  <td className={`num mono ${toneClass(a.excess_pct)}`}>{fmtPct(a.excess_pct)}</td>
                                   <td className="num mono text-neg">{a.max_dd_pct.toFixed(2)}%</td>
                                 </tr>
                               ))}
@@ -661,14 +885,14 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     {positions ? (
                       <EChartBox option={positionsOption} height={340} />
                     ) : (
-                      <div className="text-muted">暂无持仓产物</div>
+                      renderMissingState('positions.json', positionsRes.status, positionsRes.error)
                     )}
                   </div>
 
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                       <h3 style={{ margin: 0, fontSize: 13 }}>
-                        Kernel 确认延迟诊断（红色高亮 = 连续 ≥4 期 raw &lt; confirmed 卡档区间）
+                        Kernel 确认延迟与熔断诊断（红色区间 = 连续 ≥4 期卡档；橙色图钉 = 熔断事件）
                       </h3>
                       <div className="toolbar">
                         {(
@@ -702,9 +926,19 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             ))}
                           </div>
                         )}
+                        {signals.breaker_events && signals.breaker_events.length > 0 && (
+                          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--warn)' }}>
+                            共触发 <strong>{signals.breaker_events.length}</strong> 次熔断事件：
+                            {signals.breaker_events.map((ev, i) => (
+                              <span key={i} className="mono" style={{ marginLeft: 8 }}>
+                                [{ev.date} {ev.code}: {ev.reason}]
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </>
                     ) : (
-                      <div className="text-muted">暂无信号产物</div>
+                      renderMissingState('signals.json', signalsRes.status, signalsRes.error)
                     )}
                   </div>
 
@@ -750,7 +984,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
               {tab === 'transactions' && (
                 <div className="stack-v">
-                  {transactions && (
+                  {transactions ? (
                     <>
                       <div>
                         <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>单标的平仓盈亏贡献归因（排查利润集中度）</h3>
@@ -759,7 +993,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                          <h3 style={{ margin: 0, fontSize: 13 }}>逐笔成交明细（最近 {filteredTx.length} 条）</h3>
+                          <h3 style={{ margin: 0, fontSize: 13 }}>逐笔成交明细（匹配 {filteredTx.length} 条，页面显示前 100 条）</h3>
                           <div className="toolbar">
                             <input
                               className="input"
@@ -810,6 +1044,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                         </div>
                       </div>
                     </>
+                  ) : (
+                    renderMissingState('transactions.json', transactionsRes.status, transactionsRes.error)
                   )}
                 </div>
               )}
@@ -821,41 +1057,113 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                       <div className="kpi-grid">
                         <div className="kpi-card">
                           <div className="kpi-label">收益差（本地 - 聚宽）</div>
-                          <div className="kpi-value mono">
-                            {run.reconcile.curve?.return_diff_pp !== null && run.reconcile.curve?.return_diff_pp !== undefined
-                              ? `${run.reconcile.curve.return_diff_pp >= 0 ? '+' : ''}${run.reconcile.curve.return_diff_pp.toFixed(2)} pp`
+                          <div className={`kpi-value mono ${reconcileFailed ? 'text-neg' : toneClass(recDiffPp)}`}>
+                            {recDiffPp !== null && recDiffPp !== undefined
+                              ? `${recDiffPp >= 0 ? '+' : ''}${recDiffPp.toFixed(2)} pp`
                               : '—'}
                           </div>
+                          <div className="kpi-sub">验收门槛：|偏差| ≤ 1.00 pp</div>
                         </div>
                         <div className="kpi-card">
                           <div className="kpi-label">日收益相关系数</div>
-                          <div className="kpi-value mono text-pos">{run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}</div>
+                          <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-pos' : 'text-warn'}`}>
+                            {run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}
+                          </div>
                         </div>
                         <div className="kpi-card">
                           <div className="kpi-label">订单召回 / 精确率</div>
                           <div className="kpi-value mono">
                             {run.reconcile.transactions?.recall_pct ?? '—'}% / {run.reconcile.transactions?.precision_pct ?? '—'}%
                           </div>
+                          <div className="kpi-sub mono">
+                            匹配 {run.reconcile.transactions?.matched_orders ?? '—'} / 参考 {run.reconcile.transactions?.unique_ref_orders ?? '—'} 笔
+                          </div>
                         </div>
                         <div className="kpi-card">
                           <div className="kpi-label">成交均价偏差</div>
-                          <div className="kpi-value mono">{run.reconcile.transactions?.mean_price_diff_pct ?? '—'}%</div>
+                          <div className="kpi-value mono">
+                            {run.reconcile.transactions?.mean_price_diff_pct != null
+                              ? `${run.reconcile.transactions.mean_price_diff_pct}%`
+                              : '—'}
+                          </div>
                         </div>
                       </div>
 
-                      {curve && (
+                      {curve ? (
                         <div>
                           <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>本地回测 vs 聚宽官方净值叠加</h3>
                           <EChartBox option={reconcileCurveOption} height={320} />
                         </div>
+                      ) : (
+                        renderMissingState('curve.json', curveRes.status, curveRes.error)
                       )}
 
                       {run.reconcile.signals && (
-                        <div>
-                          <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>6 路信号逐调仓日一致率</h3>
-                          <pre className="log-terminal" style={{ maxHeight: 220 }}>
-                            {JSON.stringify(run.reconcile.signals, null, 2)}
-                          </pre>
+                        <div className="stack-v">
+                          <div>
+                            <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>6 路信号逐调仓日一致率汇总</h3>
+                            <div className="kpi-grid" style={{ marginBottom: 0 }}>
+                              {signalReconcileRows.channels.map((ch) => (
+                                <div key={ch.key} className="kpi-card" style={{ padding: '10px 12px' }}>
+                                  <div className="kpi-label">{ch.label}</div>
+                                  <div className={`kpi-value mono ${ch.perfect ? 'text-pos' : 'text-warn'}`} style={{ fontSize: 16 }}>
+                                    {ch.matchText}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div>
+                            <h3 style={{ margin: '0 0 8px', fontSize: 13 }}>
+                              信号不一致调仓日明细（共 {signalReconcileRows.mismatches.length} 处）
+                            </h3>
+                            {signalReconcileRows.mismatches.length === 0 ? (
+                              <div
+                                style={{
+                                  padding: '12px 16px',
+                                  borderRadius: 8,
+                                  background: 'var(--pos-bg)',
+                                  color: 'var(--pos)',
+                                  fontSize: 13,
+                                }}
+                              >
+                                全部 6 路 Kernel 信号在所有共同调仓日上 100% 一致。
+                              </div>
+                            ) : (
+                              <div className="table-wrap">
+                                <table className="data-table">
+                                  <thead>
+                                    <tr>
+                                      <th>信号调仓日</th>
+                                      <th>信号通道</th>
+                                      <th className="num">本地引擎值 (%)</th>
+                                      <th className="num">聚宽官方参考 (%)</th>
+                                      <th className="num">差值 (pp)</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {signalReconcileRows.mismatches.map((m, idx) => {
+                                      const lv = typeof m.local === 'number' ? m.local : Number(m.local);
+                                      const rv = typeof m.ref === 'number' ? m.ref : Number(m.ref);
+                                      const delta = Number.isFinite(lv) && Number.isFinite(rv) ? lv - rv : null;
+                                      return (
+                                        <tr key={`${m.date}-${m.channel}-${idx}`}>
+                                          <td className="mono">{m.date}</td>
+                                          <td>{m.channel}</td>
+                                          <td className="num mono">{String(m.local ?? '—')}</td>
+                                          <td className="num mono">{String(m.ref ?? '—')}</td>
+                                          <td className={`num mono ${delta !== null ? 'text-neg' : 'text-muted'}`}>
+                                            {delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}` : '—'}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </>
@@ -869,49 +1177,107 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
               {tab === 'logs' && (
                 <div className="stack-v">
-                  <div className="toolbar" style={{ justifyContent: 'space-between' }}>
-                    <div className="toolbar">
-                      <select className="select" value={logLevel} onChange={(e) => setLogLevel(e.target.value)}>
-                        <option value="ALL">全部日志级别</option>
-                        <option value="ERROR">仅 ERROR（资金不足/异常）</option>
-                        <option value="WARNING">仅 WARNING</option>
-                        <option value="INFO">仅 INFO</option>
-                      </select>
-                      <input
-                        className="input"
-                        style={{ width: 240 }}
-                        placeholder="关键词搜索（如 熔断 / 资金 / 信号日）"
-                        value={logSearch}
-                        onChange={(e) => setLogSearch(e.target.value)}
-                      />
+                  {/* P1-5: Direct download bar for all 8 whitelisted R2 artifacts */}
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 8,
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: 'var(--text-secondary)' }}>
+                      R2 原始与预聚合产物下载（白名单 8 文件）
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        const blob = new Blob([logs], { type: 'text/plain;charset=utf-8' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `${job.job_id}_log.txt`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      }}
-                    >
-                      <Download size={13} /> 下载日志
-                    </button>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {ALL_WHITE_ARTIFACTS.map((fname) => {
+                        const knownPresent = uploadedSet.size === 0 || uploadedSet.has(fname);
+                        return (
+                          <a
+                            key={fname}
+                            href={getArtifactUrl(job.job_id, fname)}
+                            download={`${job.job_id}_${fname}`}
+                            className="btn btn-sm mono"
+                            style={{
+                              textDecoration: 'none',
+                              opacity: knownPresent ? 1 : 0.55,
+                            }}
+                            title={knownPresent ? `下载 ${fname}` : `记录中未列出 ${fname}，点击尝试下载`}
+                          >
+                            <Download size={12} /> {fname}
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="log-terminal">
-                    {filteredLogLines.length === 0 ? '无匹配日志行' : filteredLogLines.map((line, i) => {
-                      const cls = line.includes('ERROR') ? 'log-line-err' : line.includes('WARNING') ? 'log-line-warn' : '';
-                      return (
-                        <span key={i} className={cls}>
-                          {line}
-                          {'\n'}
-                        </span>
-                      );
-                    })}
-                  </div>
+
+                  {logsRes.status === 'ready' || (isRunning && live?.log_tail) ? (
+                    <>
+                      <div className="toolbar" style={{ justifyContent: 'space-between' }}>
+                        <div className="toolbar">
+                          <select
+                            className="select"
+                            value={logLevel}
+                            onChange={(e) => {
+                              setLogLevel(e.target.value);
+                              setLogTailLimit(400);
+                            }}
+                          >
+                            <option value="ALL">全部日志级别</option>
+                            <option value="ERROR">仅 ERROR（资金不足/异常）</option>
+                            <option value="WARNING">仅 WARNING</option>
+                            <option value="INFO">仅 INFO</option>
+                          </select>
+                          <input
+                            className="input"
+                            style={{ width: 240 }}
+                            placeholder="关键词搜索（如 熔断 / 资金 / 信号日）"
+                            value={logSearch}
+                            onChange={(e) => {
+                              setLogSearch(e.target.value);
+                              setLogTailLimit(400);
+                            }}
+                          />
+                          <span className="text-muted mono" style={{ fontSize: 12 }}>
+                            当前渲染尾部 {visibleLogLines.length} / 共 {filteredLogLines.length} 行
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          {filteredLogLines.length > visibleLogLines.length && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setLogTailLimit((n) => n + 800)}
+                            >
+                              往前多看 800 行
+                            </button>
+                          )}
+                          {logTailLimit > 400 && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setLogTailLimit(400)}
+                            >
+                              仅看尾部 400 行
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="log-terminal">
+                        {visibleLogLines.length === 0 ? '无匹配日志行' : visibleLogLines.map((line, i) => {
+                          const cls = line.includes('ERROR') ? 'log-line-err' : line.includes('WARNING') ? 'log-line-warn' : '';
+                          return (
+                            <span key={i} className={cls}>
+                              {line}
+                              {'\n'}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    renderMissingState('log.txt', logsRes.status, logsRes.error)
+                  )}
                 </div>
               )}
             </div>

@@ -27,6 +27,11 @@ function fmtPct(v?: number | null): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
 }
 
+function toneClass(v?: number | null): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
+  return v >= 0 ? 'text-pos' : 'text-neg';
+}
+
 export function JobsView({
   overview,
   jobs,
@@ -254,6 +259,9 @@ export function JobsView({
                 const checked = selectedCompareIds.includes(job.job_id);
                 const overrideKeys = Object.keys(job.params_override || {});
                 const stratShort = job.strategy.split('/').pop() || job.strategy;
+                const recDiff = run?.reconcile?.curve?.return_diff_pp;
+                const reconcileFailed =
+                  recDiff !== null && recDiff !== undefined && Number.isFinite(recDiff) && Math.abs(recDiff) > 1.0;
                 return (
                   <tr key={job.job_id}>
                     <td>
@@ -283,9 +291,16 @@ export function JobsView({
                       </div>
                     </td>
                     <td>
-                      <span className={`badge badge-${job.status}`}>
-                        {STATUS_LABEL[job.status] || job.status}
-                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                        <span className={`badge badge-${job.status}`}>
+                          {STATUS_LABEL[job.status] || job.status}
+                        </span>
+                        {reconcileFailed && (
+                          <span className="badge badge-failed" title={`相对聚宽官方收益偏差 ${recDiff!.toFixed(2)} pp`}>
+                            对账未过 ({recDiff! >= 0 ? '+' : ''}{recDiff!.toFixed(1)}pp)
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td>
                       <div className="mono" style={{ fontSize: 12 }}>{stratShort}</div>
@@ -299,13 +314,13 @@ export function JobsView({
                         {job.source === 'gui' ? 'Web GUI' : 'GitHub'}
                       </div>
                     </td>
-                    <td className={`num mono ${(run?.total_return_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`} style={{ fontWeight: 600 }}>
+                    <td className={`num mono ${toneClass(run?.total_return_pct)}`} style={{ fontWeight: 600 }}>
                       {fmtPct(run?.total_return_pct)}
                     </td>
-                    <td className={`num mono ${(run?.excess_return_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`}>
+                    <td className={`num mono ${toneClass(run?.excess_return_pct)}`}>
                       {fmtPct(run?.excess_return_pct)}
                     </td>
-                    <td className="num mono text-neg">
+                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                       {run?.max_drawdown_pct !== undefined && run?.max_drawdown_pct !== null
                         ? `${run.max_drawdown_pct.toFixed(2)}%`
                         : '—'}

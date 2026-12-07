@@ -1,4 +1,7 @@
 import type {
+  AlignedCurve,
+  ArtifactFetchResult,
+  CompareResponse,
   CurveArtifact,
   JobLiveSnapshot,
   JobRecord,
@@ -414,10 +417,36 @@ export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null>
   return buildDemoLive(jobId);
 }
 
+export function getArtifactUrl(jobId: string, name: string): string {
+  return `/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`;
+}
+
+export async function getArtifactState<T>(jobId: string, name: string): Promise<ArtifactFetchResult<T>> {
+  if (!EXPLICIT_DEMO_MODE) {
+    try {
+      const res = await fetch(getArtifactUrl(jobId, name));
+      if (res.status === 404) {
+        return { status: 'missing' };
+      }
+      if (!res.ok) {
+        return { status: 'error', message: `HTTP ${res.status}` };
+      }
+      if (name.endsWith('.json')) {
+        return { status: 'ready', data: (await res.json()) as T };
+      }
+      return { status: 'ready', data: (await res.text()) as unknown as T };
+    } catch (err) {
+      return { status: 'error', message: (err as Error).message || '读取产物失败' };
+    }
+  }
+  const demoVal = await getArtifact<T>(jobId, name);
+  return demoVal !== null ? { status: 'ready', data: demoVal } : { status: 'missing' };
+}
+
 export async function getArtifact<T>(jobId: string, name: string): Promise<T | null> {
   if (!EXPLICIT_DEMO_MODE) {
     try {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`);
+      const res = await fetch(getArtifactUrl(jobId, name));
       if (!res.ok) return null;
       if (name.endsWith('.json')) return (await res.json()) as T;
       return (await res.text()) as unknown as T;
@@ -444,6 +473,45 @@ export async function getArtifact<T>(jobId: string, name: string): Promise<T | n
   if (name === 'transactions.json') return FIXTURE.transactions as unknown as T;
   if (name === 'log.txt') return FIXTURE.sample_logs as unknown as T;
   return null;
+}
+
+export async function getCompare(ids: string[]): Promise<CompareResponse> {
+  const uniqueIds = Array.from(new Set(ids)).slice(0, 4);
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<CompareResponse>(
+      `/api/compare?ids=${uniqueIds.map((x) => encodeURIComponent(x)).join(',')}`,
+    );
+  }
+  const items = uniqueIds
+    .map((id) => demoJobs.find((j) => j.job.job_id === id))
+    .filter((x): x is JobWithRun => Boolean(x));
+  const rawPairs = await Promise.all(
+    uniqueIds.map(async (id) => [id, await getArtifact<CurveArtifact>(id, 'curve.json')] as const),
+  );
+  const dates = Array.from(new Set(rawPairs.flatMap(([, c]) => c?.dates || []))).sort();
+  const curves: Record<string, AlignedCurve | null> = {};
+  for (const [id, c] of rawPairs) {
+    if (!c) {
+      curves[id] = null;
+      continue;
+    }
+    const idxMap = new Map(c.dates.map((d, i) => [d, i]));
+    curves[id] = {
+      job_id: id,
+      dates,
+      strategy_ret: dates.map((d) => (idxMap.has(d) ? c.strategy_ret[idxMap.get(d)!] : null)),
+      benchmark_ret: dates.map((d) => (idxMap.has(d) ? c.benchmark_ret[idxMap.get(d)!] : null)),
+      drawdown: dates.map((d) => (idxMap.has(d) ? c.drawdown[idxMap.get(d)!] : null)),
+    };
+  }
+  const paramKeys = Array.from(new Set(items.flatMap((i) => Object.keys(i.job.params_override || {})))).sort();
+  const params_diff = paramKeys
+    .map((key) => ({
+      key,
+      values: Object.fromEntries(items.map((i) => [i.job.job_id, i.job.params_override?.[key] ?? null])),
+    }))
+    .filter((d) => new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1);
+  return { items, dates, curves, params_diff, spec_diff: [] };
 }
 
 export async function getStrategies(): Promise<StrategiesResponse> {

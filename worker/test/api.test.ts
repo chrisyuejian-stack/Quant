@@ -576,6 +576,7 @@ describe("comparison, filtering and webhook", () => {
       specSchema.parse({
         ...spec,
         job_id: "job_002",
+        end_date: "2024-09-12",
         params_override: { threshold: 1 },
       }),
       "github",
@@ -597,6 +598,7 @@ describe("comparison, filtering and webhook", () => {
     expect(r.dates).toHaveLength(3);
     expect(r.curves.job_002.strategy_ret).toEqual([null, 3, 4]);
     expect(r.params_diff[0].key).toBe("threshold");
+    expect(r.spec_diff.map((d: any) => d.key)).toEqual(["end_date"]);
     expect((await req("/compare?ids=a,b,c,d,e")).status).toBe(400);
     const list = await json(await req("/jobs?author=GPT&q=job_001&limit=1"));
     expect(list.items).toHaveLength(1);

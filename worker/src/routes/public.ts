@@ -275,7 +275,26 @@ publicRoutes.get("/compare", async (c) => {
       (d) =>
         new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1,
     );
-  return c.json({ items, dates, curves, params_diff });
+  const specFields = [
+    "strategy",
+    "start_date",
+    "end_date",
+    "initial_cash",
+    "benchmark",
+    "price_mode",
+  ] as const;
+  const spec_diff = specFields
+    .map((key) => ({
+      key,
+      values: Object.fromEntries(
+        items.map((i) => [i.job.job_id, i.job[key] ?? null]),
+      ),
+    }))
+    .filter(
+      (d) =>
+        new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1,
+    );
+  return c.json({ items, dates, curves, params_diff, spec_diff });
 });
 publicRoutes.get("/strategies", async (c) => c.json(await strategies(c.env)));
 publicRoutes.post("/sync", async (c) => c.json(await syncGitHub(c.env)));

@@ -290,3 +290,41 @@ def test_p0_3_heartbeat_daemon_latest_sample_and_upload_deadline(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_p1_3_git_spec_cancel_requested_skips_when_cf_offline(tmp_path, monkeypatch):
+    import runner.mac_runner as mr
+
+    fake_repo = tmp_path / 'repo'
+    fake_repo.mkdir()
+    monkeypatch.setattr(mr, 'REPO_ROOT', str(fake_repo))
+    monkeypatch.setattr(mr, 'run_cmd', lambda cmd, cwd=None, check=True: type('P', (), {'returncode': 0, 'stdout': 'abc1234\n', 'stderr': ''})())
+    pushed = []
+    monkeypatch.setattr(mr, 'safe_push_results', lambda br, paths, msg: (pushed.append((br, list(paths), msg)) or (True, None)))
+
+    noop_cf = CFClient(api_base='', runner_token='', secrets_path=str(tmp_path / 'no.env'))
+    assert not noop_cf.enabled
+
+    cancelled_spec = {
+        'job_id': 'job_git_cancelled',
+        'author': 'User',
+        'strategy': 'track1_live/strategy/adaptive_satellite_v2.19.py',
+        'start_date': '2023-01-03',
+        'end_date': '2023-01-20',
+        'initial_cash': 100000,
+        'cancel_requested': True,
+    }
+    mr.execute_job(
+        job_id='job_git_cancelled',
+        spec=cancelled_spec,
+        data_dir=str(REPO_ROOT / 'data' / 'jq'),
+        results_branch='runner-results',
+        cf=noop_cf,
+        pending_commands=[],
+    )
+    st_file = fake_repo / 'runs' / 'job_git_cancelled' / 'status.json'
+    assert st_file.is_file()
+    st = json.loads(st_file.read_text(encoding='utf-8'))
+    assert st['status'] == 'cancelled'
+    assert not (fake_repo / 'runs' / 'job_git_cancelled' / 'summary.json').exists()
+    assert len(pushed) == 1

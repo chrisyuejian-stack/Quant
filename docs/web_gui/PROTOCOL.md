@@ -24,9 +24,9 @@
     │
 [Mac mini ~/jqsim (无 AI 依赖，纯出站 HTTPS)]
     ├─ 每 15s POST /api/runner/heartbeat (携带 Bearer RUNNER_TOKEN，响应返回 pending_commands)
-    ├─ 运行回测时后台线程每 2s POST /api/runner/progress (超时 1s 丢弃，绝不阻断回测)
-    ├─ 跑完后 engine/artifacts.py 生成前端直出 JSON -> PUT /api/runner/artifacts/:job_id/:name -> R2
-    └─ POST /api/runner/complete (D1 置 done) + git push origin runner-results (轻摘要)
+    ├─ 运行回测时后台线程每 2s POST /api/runner/jobs/:id/progress (超时丢弃，绝不阻断回测)
+    ├─ 跑完后 engine/artifacts.py 生成前端直出 JSON -> PUT /api/runner/jobs/:id/artifacts/:name -> R2
+    └─ POST /api/runner/jobs/:id/complete (D1 置 done) + git push origin runner-results (轻摘要)
 ```
 
 ### 1.1 任务状态机（`jobs.status`）

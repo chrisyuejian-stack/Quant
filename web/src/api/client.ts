@@ -3,6 +3,7 @@ import type {
   ArtifactFetchResult,
   CompareResponse,
   CurveArtifact,
+  JobListResponse,
   JobLiveSnapshot,
   JobRecord,
   JobSpec,
@@ -373,17 +374,26 @@ export async function getOverview(): Promise<OverviewResponse> {
   };
 }
 
-export async function getJobs(params?: { status?: string; author?: string; q?: string }): Promise<JobWithRun[]> {
+export interface JobsQuery {
+  status?: string;
+  author?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function getJobsPage(params?: JobsQuery): Promise<JobListResponse> {
   if (!EXPLICIT_DEMO_MODE) {
     const sp = new URLSearchParams();
     if (params?.status) sp.set('status', params.status);
     if (params?.author) sp.set('author', params.author);
     if (params?.q) sp.set('q', params.q);
+    if (params?.limit !== undefined) sp.set('limit', String(params.limit));
+    if (params?.offset !== undefined) sp.set('offset', String(params.offset));
     const qs = sp.toString();
-    const res = await fetchJson<{ items: JobWithRun[] }>(qs ? `/api/jobs?${qs}` : '/api/jobs');
-    return res.items;
+    return await fetchJson<JobListResponse>(qs ? `/api/jobs?${qs}` : '/api/jobs');
   }
-  return demoJobs.filter((item) => {
+  const matched = demoJobs.filter((item) => {
     if (params?.status && item.job.status !== params.status) return false;
     if (params?.author && item.job.author !== params.author) return false;
     if (params?.q) {
@@ -393,6 +403,17 @@ export async function getJobs(params?: { status?: string; author?: string; q?: s
     }
     return true;
   });
+  const offset = params?.offset ?? 0;
+  const limit = params?.limit ?? 50;
+  return {
+    items: matched.slice(offset, offset + limit),
+    total: matched.length,
+  };
+}
+
+export async function getJobs(params?: JobsQuery): Promise<JobWithRun[]> {
+  const res = await getJobsPage(params);
+  return res.items;
 }
 
 export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {

@@ -5,6 +5,7 @@ import {
   createJob,
   getJobDetail,
   getJobs,
+  getJobsPage,
   getOverview,
   getStrategies,
   isDemoMode,
@@ -12,15 +13,27 @@ import {
 } from './api/client';
 import { CompareView } from './components/CompareView';
 import { JobDetailView } from './components/JobDetailView';
-import { JobsView } from './components/JobsView';
+import { JobsView, type JobFilterState } from './components/JobsView';
 import { NewJobModal } from './components/NewJobModal';
 import { TopBar, type PageView } from './components/TopBar';
 import type { JobRecord, JobSpec, JobWithRun, OverviewResponse, StrategiesResponse } from './types';
+
+const PAGE_SIZE = 50;
 
 export function App() {
   const [view, setView] = useState<PageView>('jobs');
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [jobs, setJobs] = useState<JobWithRun[]>([]);
+  const [totalJobs, setTotalJobs] = useState<number>(0);
+  const [donePool, setDonePool] = useState<JobWithRun[]>([]);
+  const [knownAuthors, setKnownAuthors] = useState<string[]>([]);
+  const [filters, setFilters] = useState<JobFilterState>({
+    status: 'all',
+    author: 'all',
+    q: '',
+    page: 1,
+  });
+
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [detailItem, setDetailItem] = useState<JobWithRun | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -34,22 +47,45 @@ export function App() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [ov, list] = await Promise.all([getOverview(), getJobs()]);
+      const offset = Math.max(0, (filters.page - 1) * PAGE_SIZE);
+      const [ov, pageRes, doneRes] = await Promise.all([
+        getOverview(),
+        getJobsPage({
+          status: filters.status !== 'all' ? filters.status : undefined,
+          author: filters.author !== 'all' ? filters.author : undefined,
+          q: filters.q.trim() || undefined,
+          limit: PAGE_SIZE,
+          offset,
+        }),
+        getJobs({ status: 'done', limit: 200, offset: 0 }),
+      ]);
       setOverview(ov);
-      setJobs(list);
+      setJobs(pageRes.items);
+      setTotalJobs(pageRes.total);
+      setDonePool(doneRes);
+      setKnownAuthors((prev) => {
+        const s = new Set(prev);
+        ov.recent_jobs.forEach((x) => s.add(x.job.author));
+        pageRes.items.forEach((x) => s.add(x.job.author));
+        doneRes.forEach((x) => s.add(x.job.author));
+        return Array.from(s).sort();
+      });
       setApiError(null);
-      setActiveJobId((prev) => prev || ov.active_job?.job.job_id || list[0]?.job.job_id || null);
+      setActiveJobId((prev) => prev || ov.active_job?.job.job_id || pageRes.items[0]?.job.job_id || null);
     } catch (err) {
       setApiError((err as Error).message || '请求后端 API 失败');
     }
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
     refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
     getStrategies()
       .then(setStrategiesData)
       .catch((err) => setApiError((prev) => prev || (err as Error).message || '读取策略列表失败'));
-  }, [refreshAll]);
+  }, []);
 
   // Background adaptive polling: 2.5s when a job is running, 15s when idle
   useEffect(() => {
@@ -79,7 +115,12 @@ export function App() {
     };
   }, [activeJobId, jobs]);
 
-  const doneJobs = useMemo(() => jobs.filter((x) => x.job.status === 'done'), [jobs]);
+  const doneJobs = useMemo(() => {
+    const byId = new Map<string, JobWithRun>();
+    donePool.forEach((x) => byId.set(x.job.job_id, x));
+    jobs.filter((x) => x.job.status === 'done').forEach((x) => byId.set(x.job.job_id, x));
+    return Array.from(byId.values());
+  }, [donePool, jobs]);
 
   function handleSelectJob(jobId: string) {
     setActiveJobId(jobId);
@@ -106,6 +147,7 @@ export function App() {
 
   async function handleCreateJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: string }) {
     const res = await createJob(spec);
+    setFilters((prev) => ({ ...prev, page: 1 }));
     await refreshAll();
     setActiveJobId(res.job.job_id);
     setView('detail');
@@ -145,6 +187,11 @@ export function App() {
           <JobsView
             overview={overview}
             jobs={jobs}
+            totalJobs={totalJobs}
+            pageSize={PAGE_SIZE}
+            filters={filters}
+            authors={knownAuthors}
+            onChangeFilters={setFilters}
             selectedCompareIds={compareIds}
             onToggleCompare={handleToggleCompare}
             onOpenCompare={() => setView('compare')}

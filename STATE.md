@@ -15,7 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
-- 2026-12-07 [GPT] `codex/cf-worker-v1`：Worker 协议接口已实现，27 项真实本地 D1/R2 集成测试、类型检查、Node 22 测试、前端构建、tools/check.sh 和 Wrangler dry-run 已通过。未修改 engine/、runner/、web/ 源码；下一步提 PR 到 main 并跟踪 CI/部署。
+- 2026-12-07 [GPT] `codex/cf-worker-v1`：Worker 协议接口已实现，27 项真实本地 D1/R2 集成测试、类型检查、Node 22 测试、前端构建、tools/check.sh 和 Wrangler dry-run 已通过。未修改 engine/、runner/、web/ 源码；已由 PR #7 自动合并到 main（e86b9b2），三项远端检查全部通过。部署 dispatch #47775191048 的资源创建/migration/deploy 步骤因 readiness 缺少至少一个 Cloudflare 凭据而 skipped；下一步补齐 GitHub Actions 的 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 后重跑部署，再由 Gemini/Grok 联调 Mac mini。
 1. **Cloudflare 线上回测 GUI 系统（已定稿，全速进入 V1 并行开发！）**
    - **已定稿决策（2026-12-06 [User]）**：
      - 域名：`https://quant.chrisyuejian.app`（Cloudflare Workers Paid $5 + Static Assets + D1 + R2 + Access）
@@ -40,11 +40,13 @@
 - `2026-12-02_001_v219_reconcile`（已在 `main` 队列中，Mac mini 后台执行器已拉起，待确认输出与推送）。
 
 ## 接下来的队列（按优先级）
-1. **合拢 V1 线上回测 GUI 后端与 Mac 上报**：GPT 按 `docs/web_gui/task_gpt_worker.md` 交付 `worker/`，Grok (Cursor) 按 `docs/web_gui/task_grok_mac_runner.md` 交付 `engine/` + `runner/`，通过 CI 自动合并并自动部署至 `https://quant.chrisyuejian.app`。
+1. **合拢 V1 线上回测 GUI 后端与 Mac 上报**：GPT 的 `worker/` 已通过 PR #7 合并，Grok (Cursor) 按 `docs/web_gui/task_grok_mac_runner.md` 交付 `engine/` + `runner/`，通过 CI 自动合并并自动部署至 `https://quant.chrisyuejian.app`。
 2. 核实 Mac mini `2026-12-02_001_v219_reconcile` 对账结果；视需要补导复权因子（`tools/jq_export/export_factor_supplement.py`）。
 3. 对账通过后，直接在 `quant.chrisyuejian.app` 上开展单变量 A/B 实验优化 V2.19。
 
 ## 等待 User（一次性配置，配置完之后全程全自动）
+- 2026-12-07 [GPT] Worker PR #7 已合并；手动触发部署 [run 47775191048](https://github.com/chrisyuejian-stack/Quant/actions/runs/47775191048) 后 readiness 判定不满足，后续 build/provision/migration/deploy 均 skipped。当前 main 已有 Worker 配置，因此依工作流条件可确定 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 至少一项未提供；此环境读取 Secret 名单被 GitHub integration 403 拒绝，无法确定具体缺哪项。请补齐这两项后重新运行 Deploy Cloudflare GUI，并配置 Runtime Secrets / Access。
+- 2026-12-07 [GPT] 自动合并 #7 后没有自动出现 Deploy 工作流，已用 workflow_dispatch 补触发一次；需后续修正 GITHUB_TOKEN 自动合并的部署触发链路（GitHub 通常不为该 token 产生的 push 再触发 workflow），本次未改 CI/CD。
 1. **GitHub Secrets 填 2 个值**（Settings → Secrets and variables → Actions）：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。
 2. **分别触发 GPT 和 Grok (Cursor) 并行开工**：
    - 发给 **GPT (Codex)**：`我是陈，请拉取 main 并按 docs/web_gui/task_gpt_worker.md 与 docs/web_gui/PROTOCOL.md 实现 worker/，提 PR 到 main`

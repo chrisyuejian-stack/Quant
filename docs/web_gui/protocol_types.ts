@@ -16,6 +16,7 @@ export interface JobSpec {
   params_override?: Record<string, unknown>;
   reconcile_against?: string | null;
   notes?: string;
+  cancel_requested?: boolean;
 }
 
 export interface JobRecord extends JobSpec {

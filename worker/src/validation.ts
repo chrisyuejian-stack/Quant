@@ -30,6 +30,7 @@ export const specSchema = z
     params_override: z.record(z.string(), z.unknown()).default({}),
     reconcile_against: repoPath.nullable().optional(),
     notes: z.string().max(10000).default(""),
+    cancel_requested: z.boolean().optional(),
   })
   .refine(
     (s) => s.start_date <= s.end_date,

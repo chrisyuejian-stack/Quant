@@ -662,7 +662,11 @@ table.data-table th.num {
   background: var(--brand-soft);
 }
 
-/* Mobile Bottom Nav */
+/* Mobile Job Cards & Bottom Nav */
+.mobile-job-cards {
+  display: none;
+}
+
 .mobile-nav {
   display: none;
 }
@@ -675,10 +679,14 @@ table.data-table th.num {
     display: none;
   }
   .topbar-inner {
-    padding: 10px 14px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand-sub {
+    display: none;
   }
   .main-content {
-    padding: 12px 12px 76px;
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom));
   }
   .form-row-2 {
     grid-template-columns: 1fr;
@@ -693,7 +701,7 @@ table.data-table th.num {
     z-index: 40;
     background: var(--bg-surface);
     border-top: 1px solid var(--border);
-    padding: 6px 4px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
   .mobile-nav button {
     border: none;
@@ -710,5 +718,52 @@ table.data-table th.num {
   .mobile-nav button.active {
     color: var(--brand);
     font-weight: 600;
+  }
+}
+
+@media (max-width: 768px) {
+  .desktop-table-wrap {
+    display: none;
+  }
+  .mobile-job-cards {
+    display: flex;
+    flex-direction: column;
+    divide-y: 1px solid var(--border);
+  }
+  .mobile-job-card {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mobile-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .mobile-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+  }
+  .mobile-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .runner-pill span:last-child {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }

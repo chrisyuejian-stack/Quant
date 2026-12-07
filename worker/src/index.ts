@@ -14,20 +14,25 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 app.use("/api/*", async (c, next) => {
-  if (c.req.method !== "PUT")
+  if (c.req.method !== "PUT") {
+    const isWebhook = c.req.path === "/api/webhook/github";
+    const maxBytes = isWebhook ? 2 * 1024 * 1024 : 256 * 1024;
     return bodyLimit({
-      maxSize: 256 * 1024,
+      maxSize: maxBytes,
       onError: (c) =>
         c.json(
           {
             error: {
               code: "BODY_TOO_LARGE",
-              message: "JSON body exceeds 256 KiB",
+              message: isWebhook
+                ? "Webhook body exceeds 2 MiB"
+                : "JSON body exceeds 256 KiB",
             },
           },
           413,
         ),
     })(c, next);
+  }
   return next();
 });
 app.route("/api/runner", runner);

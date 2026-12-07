@@ -222,7 +222,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
               <input
                 id="job-id-custom"
                 className="input mono"
-                placeholder="留空自动生成 YYYY-MM-DD_NNN"
+                placeholder="留空生成 YYYY-MM-DD_<16hex>_gui"
                 value={jobIdCustom}
                 onChange={(e) => setJobIdCustom(e.target.value)}
               />
@@ -297,7 +297,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
           </div>
 
           <div className="form-field">
-            <label className="form-label" htmlFor="job-notes">实验假设与备注（记录至 runs/index.csv）</label>
+            <label className="form-label" htmlFor="job-notes">实验假设与备注（写入 spec.json，Mac 执行后追加至 runs/index.csv）</label>
             <input
               id="job-notes"
               className="input"

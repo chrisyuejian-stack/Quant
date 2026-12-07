@@ -194,8 +194,10 @@ def execute_job(
         with open(status_abs, 'w', encoding='utf-8') as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    # 1. 检查排队期是否已被取消
-    pre_cancelled = any(c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands)
+    # 1. 检查排队期是否已被取消（兼顾 Git spec.json 的 cancel_requested 与 Cloudflare D1 commands）
+    pre_cancelled = bool(spec.get('cancel_requested')) or any(
+        c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands
+    )
     claimed_ok = False
     if cf.enabled and not pre_cancelled:
         try:

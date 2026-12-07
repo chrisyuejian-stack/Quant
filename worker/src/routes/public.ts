@@ -140,12 +140,27 @@ publicRoutes.post("/jobs", async (c) => {
     z.object({
       ...specSchema.shape,
       job_id: specSchema.shape.job_id.optional(),
+      author: specSchema.shape.author.optional(),
     }),
   );
+  const accessEmail = (
+    c.req.header("Cf-Access-Authenticated-User-Email") ?? ""
+  ).trim();
+  const emailLocal = accessEmail.includes("@")
+    ? accessEmail.split("@")[0].trim()
+    : "";
+  const resolvedAuthor =
+    (!raw.author || raw.author === "User") && emailLocal
+      ? emailLocal.slice(0, 100)
+      : (raw.author ?? "User");
   const jobId =
     raw.job_id ??
     `${now().slice(0, 10)}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}_gui`;
-  const parsed = specSchema.safeParse({ ...raw, job_id: jobId });
+  const parsed = specSchema.safeParse({
+    ...raw,
+    job_id: jobId,
+    author: resolvedAuthor,
+  });
   if (!parsed.success)
     fail(400, "INVALID_SPEC", "Invalid date range or task specification");
   if (await requireJob(c.env.DB, jobId))
@@ -175,6 +190,7 @@ publicRoutes.post("/jobs/:id/cancel", async (c) => {
   if (!j) fail(404, "JOB_NOT_FOUND", "Unknown job");
   if (terminal(j.status))
     return c.json({ ok: true, cancel_requested: !!j.cancel_requested });
+  const wasRequested = !!j.cancel_requested;
   const t = now();
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -184,7 +200,14 @@ publicRoutes.post("/jobs/:id/cancel", async (c) => {
       "UPDATE jobs SET cancel_requested=1,updated_at=? WHERE job_id=? AND status NOT IN ('done','failed','cancelled')",
     ).bind(t, jobId),
   ]);
-  return c.json({ ok: true, cancel_requested: true });
+  const githubUpdated = !wasRequested
+    ? await new GitHub(c.env).markJobCancelled(jobId)
+    : false;
+  return c.json({
+    ok: true,
+    cancel_requested: true,
+    github_updated: githubUpdated,
+  });
 });
 publicRoutes.get("/jobs/:id/live", async (c) => {
   const jobId = id(c.req.param("id"));

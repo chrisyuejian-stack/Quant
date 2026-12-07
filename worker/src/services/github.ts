@@ -69,6 +69,48 @@ export class GitHub {
     );
     return result.commit.sha as string;
   }
+  async markJobCancelled(jobId: string): Promise<boolean> {
+    if (!this.env.GITHUB_TOKEN) return false;
+    try {
+      const path = `/contents/jobs/${encodeURIComponent(jobId)}/spec.json`;
+      const current = await this.request(`${path}?ref=main`, undefined, true);
+      if (
+        !current ||
+        typeof current.sha !== "string" ||
+        current.encoding !== "base64"
+      )
+        return false;
+      const rawText = new TextDecoder().decode(
+        Uint8Array.from(
+          atob(String(current.content).replace(/\s/g, "")),
+          (ch) => ch.charCodeAt(0),
+        ),
+      );
+      const specObj = JSON.parse(rawText);
+      if (!specObj || typeof specObj !== "object" || Array.isArray(specObj))
+        return false;
+      if (specObj.cancel_requested === true) return true;
+      specObj.cancel_requested = true;
+      const nextText = JSON.stringify(specObj, null, 2) + "\n";
+      const content = btoa(
+        Array.from(new TextEncoder().encode(nextText), (b) =>
+          String.fromCharCode(b),
+        ).join(""),
+      );
+      await this.request(path, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: `[tools] GUI取消任务 ${jobId}`,
+          branch: "main",
+          sha: current.sha,
+          content,
+        }),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async tree(branch: string, optional = false): Promise<TreeEntry[]> {
     const result = await this.request(
       `/git/trees/${encodeURIComponent(branch)}?recursive=1`,
@@ -130,7 +172,7 @@ export async function strategies(env: Bindings) {
         {
           id: "v219_full",
           name: "V2.19 全样本对账",
-          description: "历史基线复现；不代表已通过对账",
+          description: "2023-01-03 ~ 2026-08-14 · 开启聚宽官方逐笔对账",
           spec: {
             strategy: baseline.path,
             start_date: "2023-01-03",
@@ -140,6 +182,36 @@ export async function strategies(env: Bindings) {
             price_mode: "open",
             params_override: {},
             reconcile_against: "track1_live/backtests/v2.19",
+          },
+        },
+        {
+          id: "bear_stress",
+          name: "熊市下跌压力测试",
+          description: "2023-01-03 ~ 2024-09-12 · 检验防守与最大回撤",
+          spec: {
+            strategy: baseline.path,
+            start_date: "2023-01-03",
+            end_date: "2024-09-12",
+            initial_cash: 100000,
+            benchmark: "000852.XSHG",
+            price_mode: "open",
+            params_override: {},
+            reconcile_against: null,
+          },
+        },
+        {
+          id: "sim_period",
+          name: "2026 模拟盘同期区间",
+          description: "2026-01-05 ~ 2026-08-14 · 高频排查近期信号",
+          spec: {
+            strategy: baseline.path,
+            start_date: "2026-01-05",
+            end_date: "2026-08-14",
+            initial_cash: 100000,
+            benchmark: "000852.XSHG",
+            price_mode: "open",
+            params_override: {},
+            reconcile_against: null,
           },
         },
       ]

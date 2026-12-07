@@ -556,9 +556,106 @@ describe("GitHub synchronization", () => {
     });
     let r = await json(await req("/strategies"));
     expect(r.strategies).toHaveLength(2);
-    expect(r.presets).toHaveLength(1);
+    expect(r.presets).toHaveLength(3);
+    expect(r.presets.map((p: any) => p.id)).toEqual([
+      "v219_full",
+      "bear_stress",
+      "sim_period",
+    ]);
     await req("/strategies");
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it("continues syncing healthy jobs and runs when one spec is invalid, and protects cancel_requested/queued jobs (P1-4)", async () => {
+    await seed("job_cancelled_q");
+    await env.DB.prepare(
+      "UPDATE jobs SET cancel_requested=1 WHERE job_id='job_cancelled_q'",
+    ).run();
+
+    mockGit({
+      main: {
+        "jobs/bad_job/spec.json": { job_id: "wrong_id", invalid: true },
+        "jobs/job_001/spec.json": spec,
+        "jobs/job_cancelled_q/spec.json": {
+          ...spec,
+          job_id: "job_cancelled_q",
+          cancel_requested: true,
+        },
+      },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          job_id: "job_001",
+          status: "done",
+          updated_at: "2026-12-07T10:00:00Z",
+        },
+        "runs/job_001/summary.json": { total_return_pct: 8.07 },
+        "runs/job_cancelled_q/status.json": {
+          job_id: "job_cancelled_q",
+          status: "running",
+          updated_at: "2026-12-07T10:00:00Z",
+        },
+      },
+    });
+    const res = await syncGitHub(env);
+    expect(res.ok).toBe(true);
+    expect(res.errors.length).toBeGreaterThanOrEqual(1);
+    expect(res.errors[0]).toContain("jobs/bad_job/spec.json");
+    expect((await detail(env.DB, "job_001"))?.job.status).toBe("done");
+    // cancel_requested job must NOT be revived to running by a non-terminal Git status
+    expect((await detail(env.DB, "job_cancelled_q"))?.job.status).toBe(
+      "queued",
+    );
+  });
+  it("propagates cancel_requested=true to GitHub main spec.json with blob sha and derives author from Access email (P1-3, P1-7)", async () => {
+    let putBody: any = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (url.includes("/contents/jobs/job_001/spec.json") && !init?.method) {
+        const text = JSON.stringify(spec);
+        return Response.json({
+          sha: "blob-sha-123",
+          encoding: "base64",
+          content: btoa(
+            Array.from(new TextEncoder().encode(text), (b) =>
+              String.fromCharCode(b),
+            ).join(""),
+          ),
+        });
+      }
+      if (
+        url.includes("/contents/jobs/job_001/spec.json") &&
+        init?.method === "PUT"
+      ) {
+        putBody = JSON.parse(init.body as string);
+        return Response.json({ commit: { sha: "cancel-commit" } });
+      }
+      if (url.includes("/contents/jobs/") && init?.method === "PUT") {
+        return Response.json({ commit: { sha: "create-commit" } }, { status: 201 });
+      }
+      return Response.json({}, { status: 404 });
+    });
+
+    const created = await json(
+      await req(
+        "/jobs",
+        "POST",
+        { ...spec, job_id: "job_access_author", author: "User" },
+        false,
+        { "Cf-Access-Authenticated-User-Email": "chenyuejian@example.com" },
+      ),
+    );
+    expect(created.job.author).toBe("chenyuejian");
+
+    await seed("job_001");
+    const cancelRes = await json(await req("/jobs/job_001/cancel", "POST"));
+    expect(cancelRes.cancel_requested).toBe(true);
+    expect(cancelRes.github_updated).toBe(true);
+    expect(putBody.sha).toBe("blob-sha-123");
+    const decoded = JSON.parse(
+      new TextDecoder().decode(
+        Uint8Array.from(atob(putBody.content), (c) => c.charCodeAt(0)),
+      ),
+    );
+    expect(decoded.cancel_requested).toBe(true);
   });
   it("runs the scheduled sync handler", async () => {
     mockGit({ main: { "jobs/job_001/spec.json": spec } });

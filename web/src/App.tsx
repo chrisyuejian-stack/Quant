@@ -40,6 +40,7 @@ export function App() {
   const [donePool, setDonePool] = useState<JobWithRun[]>([]);
   const [knownAuthors, setKnownAuthors] = useState<string[]>([]);
   const [filters, setFilters] = useState<JobFilterState>({
+    track: 'all',
     status: 'all',
     author: 'all',
     q: '',
@@ -68,6 +69,7 @@ export function App() {
       const [ov, pageRes, doneRes] = await Promise.all([
         getOverview(),
         getJobsPage({
+          track: filters.track !== 'all' ? filters.track : undefined,
           status: filters.status !== 'all' ? filters.status : undefined,
           author: filters.author !== 'all' ? filters.author : undefined,
           q: filters.q.trim() || undefined,

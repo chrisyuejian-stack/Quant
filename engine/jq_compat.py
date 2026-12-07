@@ -445,8 +445,10 @@ class JQRuntime:
         }
 
         self.scheduled_daily: List[tuple] = []
+        self.scheduled_periodic: List[tuple] = []
         self.transactions: List[dict] = []
         self.records: List[dict] = []
+        self.records_by_date: Dict[str, Dict[str, Any]] = {}
         self._order_seq = 0
         self._current_data_cache: Optional[CurrentDataProxy] = None
         self.price_sources = set()
@@ -508,14 +510,44 @@ class JQRuntime:
 
     def unschedule_all(self):
         self.scheduled_daily.clear()
+        self.scheduled_periodic.clear()
 
     def run_daily(self, func: Callable, time: str = 'open', reference_security: Optional[str] = None):
         self.scheduled_daily.append((func, time))
 
+    def run_weekly(self, func: Callable, weekday: int, time: str = 'open', reference_security: Optional[str] = None):
+        idx = int(weekday)
+        if idx == 0:
+            raise ValueError('run_weekly weekday must be non-zero (1..5 or -5..-1)')
+        self.scheduled_periodic.append(('weekly', func, idx, time))
+
+    def run_monthly(self, func: Callable, monthday: int, time: str = 'open', reference_security: Optional[str] = None):
+        idx = int(monthday)
+        if idx == 0:
+            raise ValueError('run_monthly monthday must be non-zero (1..31 or -31..-1)')
+        self.scheduled_periodic.append(('monthly', func, idx, time))
+
     def record(self, **kwargs):
-        row = {'date': self.context.current_dt.strftime('%Y-%m-%d') if self.context.current_dt else ''}
-        row.update(kwargs)
+        d_str = self.context.current_dt.strftime('%Y-%m-%d') if self.context.current_dt else ''
+        row = {'date': d_str}
+        cleaned: Dict[str, Any] = {}
+        for k, v in kwargs.items():
+            if isinstance(v, (bool, int, float, np.number)):
+                fv = float(v)
+                cleaned[k] = round(fv, 6) if math.isfinite(fv) else None
+            elif v is None or isinstance(v, str):
+                cleaned[k] = v
+            else:
+                try:
+                    fv = float(v)
+                    cleaned[k] = round(fv, 6) if math.isfinite(fv) else None
+                except Exception:
+                    cleaned[k] = str(v)
+        row.update(cleaned)
         self.records.append(row)
+        if d_str:
+            day_map = self.records_by_date.setdefault(d_str, {})
+            day_map.update(cleaned)
 
     # ------------------------------------------------------------------
     # 数据查询 API

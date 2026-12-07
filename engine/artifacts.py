@@ -151,41 +151,143 @@ def _read_position_df(pos_path: str) -> pd.DataFrame:
     return pd.DataFrame(records, columns=header)
 
 
+def _load_run_summary(run_dir: str) -> dict:
+    sum_path = os.path.join(run_dir, 'summary.json')
+    if os.path.isfile(sum_path):
+        try:
+            with open(sum_path, 'r', encoding='utf-8') as f:
+                obj = json.load(f)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return {}
+
+
+def _is_v219_run(run_dir: str, summary: dict, unique_codes: set) -> bool:
+    strat = str(summary.get('strategy') or '')
+    if 'adaptive_satellite' in strat:
+        return True
+    log_path = os.path.join(run_dir, 'log.txt')
+    if os.path.isfile(log_path):
+        try:
+            with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+                head = f.read(65536)
+            if 'raw_position ' in head and 'confirmed_smallcap' in head:
+                return True
+        except Exception:
+            pass
+    if {'512100.XSHG', '515080.XSHG', '511380.XSHG'}.issubset(unique_codes) and len(unique_codes) > 8:
+        return True
+    return False
+
+
+def _classify_generic_asset(code: str, name: str, kind: str) -> str:
+    nm = name.upper()
+    if any(k in nm for k in ('纳指', '纳斯达克', '标普', '道琼斯', '日经', '恒生', '恒科', '港股', '德国', '美国', 'QDII', '海外')):
+        return '海外QDII'
+    if any(k in nm for k in ('黄金', '豆粕', '有色', '商品', '原油', '能源化工')):
+        return '黄金·商品'
+    if any(k in nm for k in ('转债', '国债', '政金债', '城投', '短融', '信用债', '债券')) or code.startswith(('11', '12', '511')):
+        return '债券·转债'
+    if any(k in nm for k in ('货币', '添益', '银华日利', '保证金')):
+        return '货币·现金管理'
+    if any(k in nm for k in ('红利', '低波', '高股息', '现金流', '价值')):
+        return '红利·价值'
+    if kind == '基金' or 'ETF' in nm or 'LOF' in nm or code.startswith(('51', '56', '58', '159')):
+        return '宽基·行业ETF'
+    return 'A股个股'
+
+
 def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
     pos_path = os.path.join(run_dir, 'position.csv')
     p = _read_position_df(pos_path)
-    if p.empty or '标的' not in p.columns:
+    summary = _load_run_summary(run_dir)
+    custom_groups = summary.get('asset_groups') if isinstance(summary.get('asset_groups'), dict) else None
+
+    def _empty_positions(cats: List[str], mode: str) -> dict:
         return {
             'job_id': job_id,
+            'grouping_mode': mode,
             'dates': curve_dates,
-            'categories': CATEGORIES,
-            'weights': {c: ([100.0] * len(curve_dates) if c == '现金' else [0.0] * len(curve_dates)) for c in CATEGORIES},
+            'categories': cats,
+            'weights': {c: ([100.0] * len(curve_dates) if c == '现金' else [0.0] * len(curve_dates)) for c in cats},
             'latest_snapshot': [],
         }
+
+    default_empty_cats = (
+        list(custom_groups.keys()) + ['现金']
+        if custom_groups
+        else (CATEGORIES if _is_v219_run(run_dir, summary, set()) else ['现金'])
+    )
+    default_empty_mode = 'custom_groups' if custom_groups else ('v219_sleeves' if len(default_empty_cats) > 1 else 'by_asset')
+
+    if p.empty or '标的' not in p.columns:
+        return _empty_positions(default_empty_cats, default_empty_mode)
 
     p = p[p['标的'].astype(str) != 'Cash'].copy()
     if p.empty:
-        return {
-            'job_id': job_id,
-            'dates': curve_dates,
-            'categories': CATEGORIES,
-            'weights': {c: ([100.0] * len(curve_dates) if c == '现金' else [0.0] * len(curve_dates)) for c in CATEGORIES},
-            'latest_snapshot': [],
-        }
+        return _empty_positions(default_empty_cats, default_empty_mode)
 
     p['日期'] = p['日期'].astype(str).str.slice(0, 10)
     p['code'] = p['标的'].astype(str).str.extract(r'\(([^)]+)\)')[0].fillna(p['标的'].astype(str))
-    p['name'] = p['标的'].astype(str).str.replace(r'\(.*\)', '', regex=True)
+    p['name'] = p['标的'].astype(str).str.replace(r'\(.*\)', '', regex=True).str.strip()
+    p['kind'] = p['品种'].astype(str) if '品种' in p.columns else ''
     p['w'] = p['仓位占比'].astype(str).str.rstrip('%').map(lambda x: _safe_float(x, 0.0))
-    p['cat'] = p['code'].map(_categorize)
 
+    unique_codes = set(p['code'].dropna().unique().tolist())
+
+    # 三级自适应持仓分类：L1 策略自声明 asset_groups > L2 V2.19 兼容 > L3A 少标的直出 (<=8) > L3B 资产大类聚合
+    if custom_groups:
+        grouping_mode = 'custom_groups'
+        code_to_group: Dict[str, str] = {}
+        ordered_sleeves: List[str] = []
+        for g_name, codes in custom_groups.items():
+            g_str = str(g_name)
+            if g_str != '现金' and g_str not in ordered_sleeves:
+                ordered_sleeves.append(g_str)
+            if isinstance(codes, list):
+                for c in codes:
+                    code_to_group[str(c)] = g_str
+        p['cat'] = p['code'].map(lambda c: code_to_group.get(c, '其他持仓'))
+        if (p['cat'] == '其他持仓').any() and '其他持仓' not in ordered_sleeves:
+            ordered_sleeves.append('其他持仓')
+        categories = ordered_sleeves + ['现金']
+    elif _is_v219_run(run_dir, summary, unique_codes):
+        grouping_mode = 'v219_sleeves'
+        p['cat'] = p['code'].map(_categorize)
+        categories = list(CATEGORIES)
+    elif len(unique_codes) <= 8:
+        grouping_mode = 'by_asset'
+        code_name_df = p.groupby('code', as_index=False).agg({'name': 'last', 'w': 'sum'}).sort_values('w', ascending=False)
+        name_counts = code_name_df['name'].value_counts().to_dict()
+        code_label_map: Dict[str, str] = {}
+        ordered_assets: List[str] = []
+        for _, r_cn in code_name_df.iterrows():
+            c_val = str(r_cn['code'])
+            n_val = str(r_cn['name']) or c_val
+            lbl = f'{n_val}({c_val.split(".")[0]})' if name_counts.get(n_val, 0) > 1 or n_val == '现金' else n_val
+            code_label_map[c_val] = lbl
+            ordered_assets.append(lbl)
+        p['cat'] = p['code'].map(code_label_map)
+        categories = ordered_assets + ['现金']
+    else:
+        grouping_mode = 'by_asset_class'
+        p['cat'] = [
+            _classify_generic_asset(c, n, k)
+            for c, n, k in zip(p['code'], p['name'], p['kind'])
+        ]
+        bucket_weights = p.groupby('cat')['w'].sum().sort_values(ascending=False)
+        categories = [str(cat) for cat in bucket_weights.index if str(cat) != '现金'] + ['现金']
+
+    non_cash_cats = [c for c in categories if c != '现金']
     piv = p.pivot_table(index='日期', columns='cat', values='w', aggfunc='sum').fillna(0.0)
     all_dates = curve_dates if curve_dates else sorted(piv.index.tolist())
     piv = piv.reindex(all_dates, fill_value=0.0)
-    for c in CATEGORIES[:-1]:
+    for c in non_cash_cats:
         if c not in piv.columns:
             piv[c] = 0.0
-    piv['现金'] = (100.0 - piv[CATEGORIES[:-1]].sum(axis=1)).clip(lower=0.0)
+    piv['现金'] = (100.0 - piv[non_cash_cats].sum(axis=1)).clip(lower=0.0) if non_cash_cats else 100.0
 
     last_date = curve_dates[-1] if curve_dates else p['日期'].max()
     last_rows = p[p['日期'] == last_date]
@@ -207,9 +309,10 @@ def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
 
     return {
         'job_id': job_id,
+        'grouping_mode': grouping_mode,
         'dates': all_dates,
-        'categories': CATEGORIES,
-        'weights': {c: [_safe_float(x, 0.0, 2) for x in piv[c]] for c in CATEGORIES},
+        'categories': categories,
+        'weights': {c: [_safe_float(x, 0.0, 2) for x in piv[c]] for c in categories},
         'latest_snapshot': latest_snapshot,
     }
 
@@ -243,6 +346,7 @@ def _find_stuck_spells(series_name: str, dates: List[str], raws: List[Optional[f
 
 def _build_signals(run_dir: str, job_id: str) -> dict:
     log_path = os.path.join(run_dir, 'log.txt')
+    rec_path = os.path.join(run_dir, 'records.json')
     rebal_dates: List[str] = []
     s_tot_r: List[Optional[float]] = []
     s_tot_c: List[Optional[float]] = []
@@ -280,11 +384,11 @@ def _build_signals(run_dir: str, job_id: str) -> dict:
                     m3 = pat_act.search(line)
                     if m3:
                         s_ac_r[-1], s_ac_c[-1] = float(m3.group(1)), float(m3.group(2))
-                if '熔断触发' in line or '触发熔断' in line or '熔断清仓' in line:
+                if '熔断触发' in line or '触发熔断' in line or '熔断清仓' in line or '[EVENT]' in line:
                     mc = pat_code.search(line)
                     breakers.append({
                         'date': line[:10],
-                        'code': mc.group(1) if mc else 'ETF',
+                        'code': mc.group(1) if mc else 'SIGNAL',
                         'reason': line.split(' - ')[-1].strip()[:120],
                     })
 
@@ -292,9 +396,52 @@ def _build_signals(run_dir: str, job_id: str) -> dict:
         _find_stuck_spells('total_pos', rebal_dates, s_tot_r, s_tot_c)
         + _find_stuck_spells('smallcap', rebal_dates, s_sc_r, s_sc_c)
     )
+
+    custom_series: Dict[str, dict] = {}
+    rec_dates: List[str] = []
+    if os.path.isfile(rec_path):
+        try:
+            with open(rec_path, 'r', encoding='utf-8') as rf:
+                rec_obj = json.load(rf)
+            if isinstance(rec_obj, dict) and isinstance(rec_obj.get('dates'), list) and isinstance(rec_obj.get('series'), dict):
+                rec_dates = [str(d) for d in rec_obj['dates']]
+                labels_map = rec_obj.get('labels') if isinstance(rec_obj.get('labels'), dict) else {}
+                for sk, svals in rec_obj['series'].items():
+                    if isinstance(svals, list):
+                        custom_series[str(sk)] = {
+                            'label': str(labels_map.get(sk) or sk),
+                            'values': [_safe_float(v, 0.0, 4) if v is not None else None for v in svals],
+                        }
+                if isinstance(rec_obj.get('events'), list):
+                    for ev in rec_obj['events']:
+                        if isinstance(ev, dict) and ev.get('date'):
+                            breakers.append({
+                                'date': str(ev['date'])[:10],
+                                'code': str(ev.get('code') or 'RECORD'),
+                                'reason': str(ev.get('reason') or '')[:120],
+                            })
+        except Exception:
+            custom_series = {}
+            rec_dates = []
+
+    has_v219 = len(rebal_dates) > 0 and any(
+        v is not None for arr in (s_tot_r, s_tot_c, s_sc_r, s_sc_c, s_ac_r, s_ac_c) for v in arr
+    )
+    if custom_series and rec_dates:
+        mode = 'record'
+        active_dates = rec_dates
+    elif has_v219:
+        mode = 'v219_kernel'
+        active_dates = rebal_dates
+    else:
+        mode = 'empty'
+        active_dates = rebal_dates
+
     return {
         'job_id': job_id,
-        'rebalance_dates': rebal_dates,
+        'mode': mode,
+        'rebalance_dates': active_dates,
+        'custom_series': custom_series,
         'series': {
             'total_pos': {'raw': s_tot_r, 'confirmed': s_tot_c},
             'smallcap': {'raw': s_sc_r, 'confirmed': s_sc_c},

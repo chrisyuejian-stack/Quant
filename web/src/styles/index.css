@@ -561,6 +561,12 @@ body {
   color: var(--pos);
 }
 
+.alert-info {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: var(--text-secondary);
+}
+
 /* KPI Grid */
 .kpi-grid {
   display: grid;
@@ -1931,5 +1937,82 @@ table.data-table th.num {
 
   .preset-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phase 1: Dual-Track Workspace Switcher, KV Injector & Universal Signal Chips */
+.track-workspace-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.track-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.track-pill:hover {
+  color: var(--text-primary);
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.track-pill.active {
+  color: var(--brand-bright);
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+}
+
+.kv-inject-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.signal-chip-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .track-workspace-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .track-pill {
+    justify-content: center;
+    padding: 8px 4px;
+    font-size: 11.5px;
+    min-height: 38px;
+  }
+
+  .kv-inject-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .kv-inject-row .btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 38px;
   }
 }

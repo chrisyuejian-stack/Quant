@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EChartsOption } from 'echarts';
-import type { ReferenceIndexMeta } from '../types';
+import type { CurveArtifact, ReferenceIndexMeta, RunSummary } from '../types';
 
 export function useIsMobile(breakpoint = 768): boolean {
   const [mobile, setMobile] = useState<boolean>(() =>
@@ -34,6 +34,67 @@ export function compactJobId(jobId: string): { datePart: string; slugPart: strin
   return { datePart, slugPart: rest, shortLabel: `${datePart.slice(5)} ${rest}` };
 }
 
+export function inferTrackInfo(strategyPath: string): {
+  track: 'track1' | 'track2';
+  shortBadge: string;
+  ideaGroup: string | null;
+} {
+  if (strategyPath.startsWith('track2_research/')) {
+    const parts = strategyPath.slice('track2_research/'.length).split('/');
+    const grp = parts[0] === 'ideas' && parts.length >= 3 ? parts[1]! : parts.length >= 2 ? parts[0]! : 'lab';
+    return { track: 'track2', shortBadge: `T2 // ${grp}`, ideaGroup: grp };
+  }
+  return { track: 'track1', shortBadge: 'T1 // 实盘主线', ideaGroup: null };
+}
+
+export function computeAllocationExperience(
+  run?: RunSummary | null,
+  curve?: Pick<CurveArtifact, 'drawdown'> | null,
+): { calmar: number | null; maxUnderwaterDays: number | null } {
+  let calmar: number | null =
+    run?.calmar_ratio !== undefined && run?.calmar_ratio !== null ? run.calmar_ratio : null;
+  if (
+    calmar === null &&
+    run?.annualized_return_pct != null &&
+    run?.max_drawdown_pct != null &&
+    Math.abs(run.max_drawdown_pct) > 1e-6
+  ) {
+    calmar = Number((run.annualized_return_pct / Math.abs(run.max_drawdown_pct)).toFixed(3));
+  }
+
+  let maxUw: number | null =
+    run?.max_underwater_days !== undefined && run?.max_underwater_days !== null
+      ? run.max_underwater_days
+      : null;
+  if (maxUw === null && curve?.drawdown?.length) {
+    let cur = 0;
+    let best = 0;
+    for (const d of curve.drawdown) {
+      if (d !== null && d !== undefined && d < -0.005) {
+        cur += 1;
+        if (cur > best) best = cur;
+      } else {
+        cur = 0;
+      }
+    }
+    maxUw = best;
+  }
+  return { calmar, maxUnderwaterDays: maxUw };
+}
+
+export const DYNAMIC_SLEEVE_PALETTE = [
+  '#38bdf8', // Electric Cyan
+  '#34d399', // Terminal Emerald
+  '#f59e0b', // Signal Amber
+  '#a78bfa', // Quant Violet
+  '#fb7185', // Coral Crimson
+  '#22d3ee', // Ice Teal
+  '#facc15', // Gold
+  '#818cf8', // Indigo
+  '#4ade80', // Mint Green
+  '#f472b6', // Rose Pink
+] as const;
+
 export const CHART_COLORS = {
   strategy: '#38bdf8',   // Electric Cyan
   benchmark: '#94a3b8',  // Cool Silver-Slate
@@ -51,9 +112,22 @@ export const CHART_COLORS = {
     成长ETF: '#f59e0b',
     转债ETF: '#22d3ee',
     红利: '#f43f5e',
+    'A股个股': '#10b981',
+    '宽基·行业ETF': '#38bdf8',
+    '红利·价值': '#f43f5e',
+    '债券·转债': '#22d3ee',
+    '黄金·商品': '#fbbf24',
+    海外QDII: '#a78bfa',
+    '货币·现金管理': '#64748b',
+    其他持仓: '#818cf8',
     现金: '#475569',
   } as Record<string, string>,
 };
+
+export function getCategoryColor(cat: string, idx = 0): string {
+  if (CHART_COLORS.alloc[cat]) return CHART_COLORS.alloc[cat];
+  return DYNAMIC_SLEEVE_PALETTE[idx % DYNAMIC_SLEEVE_PALETTE.length];
+}
 
 export const REFERENCE_INDICES: ReferenceIndexMeta[] = [
   // 国内核心指数
@@ -228,7 +302,9 @@ export function darkTooltip(
           const valStr =
             unitSuffix === '%'
               ? `${num >= 0 ? '+' : ''}${num.toFixed(2)}%`
-              : `¥${num.toLocaleString()}`;
+              : unitSuffix === '¥'
+                ? `¥${num.toLocaleString()}`
+                : `${Number.isInteger(num) ? num.toString() : num.toFixed(4).replace(/\.?0+$/, '')}${unitSuffix}`;
           return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px;">
             <span style="display:inline-flex;align-items:center;color:#c8d6e8;max-width:${isMobile ? 165 : 240}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${swatch}${sName}</span>
             <strong style="color:${color};font-variant-numeric:tabular-nums;">${valStr}</strong>

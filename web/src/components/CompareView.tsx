@@ -7,12 +7,14 @@ import {
   alignReferenceToDates,
   CHART_COLORS,
   compactJobId,
+  computeAllocationExperience,
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_LEGEND_BASE,
   DARK_SPLIT_LINE,
   darkDataZoom,
   darkTooltip,
+  inferTrackInfo,
   REFERENCE_INDICES,
   useIsMobile,
   type LegendChipItem,
@@ -67,6 +69,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [trackFilter, setTrackFilter] = useState<'all' | 'track1' | 'track2'>('all');
 
   const [refCode, setRefCode] = useState<string>(() => {
     try {
@@ -80,6 +83,14 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
   const [refErr, setRefErr] = useState<string | null>(null);
 
   const activeIds = useMemo(() => selectedIds.slice(0, 4), [selectedIds]);
+  const visibleDoneJobs = useMemo(
+    () =>
+      allDoneJobs.filter(({ job }) => {
+        if (trackFilter === 'all') return true;
+        return inferTrackInfo(job.strategy).track === trackFilter;
+      }),
+    [allDoneJobs, trackFilter],
+  );
 
   function handleChangeRef(code: string) {
     setRefCode(code);
@@ -440,13 +451,42 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         </div>
 
         <div className="panel-body stack-v">
-          {/* Selector chips covering ALL done jobs */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <div className="track-workspace-bar" role="tablist" aria-label="对比候选主线过滤">
+              {(
+                [
+                  ['all', 'ALL · 全部'],
+                  ['track1', 'T1 · 实盘主线'],
+                  ['track2', 'T2 · 新想法'],
+                ] as const
+              ).map(([tk, lbl]) => (
+                <button
+                  key={tk}
+                  type="button"
+                  role="tab"
+                  aria-selected={trackFilter === tk}
+                  className={`track-pill ${trackFilter === tk ? 'active' : ''}`}
+                  onClick={() => setTrackFilter(tk)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Selector chips covering filtered done jobs */}
           <div className="compare-selector-pool">
-            {allDoneJobs.map(({ job, run }) => {
+            {visibleDoneJobs.length === 0 && (
+              <div className="text-muted" style={{ fontSize: 12, padding: '8px 4px' }}>
+                该主线下暂无已完成的回测任务。
+              </div>
+            )}
+            {visibleDoneJobs.map(({ job, run }) => {
               const idx = selectedIds.indexOf(job.job_id);
               const active = idx >= 0;
               const chipColor = active ? CHART_COLORS.compare[idx % CHART_COLORS.compare.length] : undefined;
               const disp = isMobile ? compactJobId(job.job_id).shortLabel : job.job_id;
+              const tk = inferTrackInfo(job.strategy);
               return (
                 <button
                   key={job.job_id}
@@ -463,10 +503,11 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                   }
                   disabled={!active && selectedIds.length >= 4}
                   onClick={() => toggleId(job.job_id)}
-                  title={`${job.job_id} · ${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
+                  title={`${job.job_id} · ${job.strategy} · ${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
                 >
                   <span className="compare-chip-text">
                     {active ? `[${String.fromCharCode(65 + idx)}] ` : ''}
+                    {tk.track === 'track2' ? `[T2] ` : ''}
                     {disp}
                   </span>
                   {run?.total_return_pct != null && (
@@ -656,6 +697,21 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                           )}
                         </td>
                       ))}
+                    </tr>
+                    <tr>
+                      <td className="sticky-col">{isMobile ? '卡玛 / 水下' : '卡玛比率 / 最长水下期'}</td>
+                      {items.map((it) => {
+                        const c = curves[it.job.job_id];
+                        const exp = computeAllocationExperience(it.run, c ? { drawdown: (c.drawdown || []).map((v) => v ?? 0) } : null);
+                        return (
+                          <td key={it.job.job_id} className="num mono">
+                            <span>{exp.calmar !== null ? exp.calmar.toFixed(2) : '—'}</span>
+                            <span className="text-muted" style={{ fontSize: 10.5, marginLeft: 4 }}>
+                              {exp.maxUnderwaterDays !== null ? `(${exp.maxUnderwaterDays}d)` : ''}
+                            </span>
+                          </td>
+                        );
+                      })}
                     </tr>
                     <tr>
                       <td className="sticky-col">{isMobile ? '下跌 23~24' : '下跌段 (23-01~24-09)'}</td>

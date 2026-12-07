@@ -285,7 +285,7 @@ def _build_signals(run_dir: str, job_id: str) -> dict:
                     m3 = pat_act.search(line)
                     if m3:
                         s_ac_r[-1], s_ac_c[-1] = float(m3.group(1)), float(m3.group(2))
-                if '触发熔断' in line or '熔断清仓' in line:
+                if '熔断触发' in line or '触发熔断' in line or '熔断清仓' in line:
                     mc = pat_code.search(line)
                     breakers.append({
                         'date': line[:10],

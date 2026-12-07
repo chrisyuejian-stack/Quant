@@ -216,9 +216,14 @@ def run_backtest(
 
     # 基准首日基准值：取回测前一日收盘（与聚宽一致，首日基准收益反映首日涨跌）
     bm_code = rt.benchmark
-    bm_base = ds.get_px_scalar(bm_code, _to_str(prev_day), 'close')
+    bm_base_day = _to_str(prev_day)
+    bm_base = ds.get_px_scalar(bm_code, bm_base_day, 'close')
     if not np.isfinite(bm_base) or bm_base <= 0:
-        bm_base = ds.get_px_scalar(bm_code, _to_str(all_days[0]), 'open')
+        bm_base_day = _to_str(all_days[0])
+        bm_base = ds.get_px_scalar(bm_code, bm_base_day, 'open')
+    bm_base_factor = ds.get_px_scalar(bm_code, bm_base_day, 'factor')
+    if not np.isfinite(bm_base_factor) or bm_base_factor <= 0:
+        bm_base_factor = 1.0
 
     result_rows: List[dict] = []
     position_rows: List[dict] = []
@@ -249,17 +254,23 @@ def run_backtest(
         rt.day_buy_amount = 0.0
         rt.day_sell_amount = 0.0
 
-        # T+1 解锁：昨日买入今日可用；若有复权因子变化同步调整份额
+        # T+1 解锁：昨日买入今日可用；若有复权因子变化，精确区分“份额拆分/送转股”与“现金分红派息”
         for code, pos in list(rt.context.portfolio.positions.items()):
             pos.closeable_amount = pos.total_amount
             pos.today_amount = 0
             f_prev = ds.get_px_scalar(code, prev_str, 'factor')
             f_cur = ds.get_px_scalar(code, d_str, 'factor')
-            if np.isfinite(f_prev) and np.isfinite(f_cur) and f_prev > 0 and abs(f_cur / f_prev - 1.0) > 1e-6:
-                ratio = f_cur / f_prev
-                pos.total_amount = int(round(pos.total_amount * ratio))
-                pos.closeable_amount = pos.total_amount
-                pos.avg_cost = pos.avg_cost / ratio
+            if np.isfinite(f_prev) and np.isfinite(f_cur) and f_prev > 0 and f_cur > 0 and abs(f_cur / f_prev - 1.0) > 1e-6:
+                ratio = float(f_cur / f_prev)
+                prev_close = ds.get_px_scalar(code, prev_str, 'close')
+                _apply_corporate_action(
+                    code=code,
+                    pos=pos,
+                    portfolio=rt.context.portfolio,
+                    ratio=ratio,
+                    prev_close=prev_close,
+                    asset_type=rt._asset_type(code),
+                )
 
         # 更新开盘参考价以便盘中计算 total_value
         cd_proxy = CurrentDataProxy_helper(rt, d_str)
@@ -294,9 +305,11 @@ def run_backtest(
             max_dd_pct = cur_dd_pct
 
         bm_close = ds.get_px_scalar(bm_code, d_str, 'close')
+        bm_cur_f = ds.get_px_scalar(bm_code, d_str, 'factor')
+        bm_adj = (bm_cur_f / bm_base_f_val) if (np.isfinite(bm_cur_f) and bm_cur_f > 0 and (bm_base_f_val := bm_base_factor) > 0) else 1.0
         if np.isfinite(bm_close) and np.isfinite(bm_base) and bm_base > 0:
-            bm_ret_pct = (bm_close / bm_base - 1.0) * 100.0
-            excess_pct = ((tot_val / initial_cash) / (bm_close / bm_base) - 1.0) * 100.0
+            bm_ret_pct = ((bm_close * bm_adj) / bm_base - 1.0) * 100.0
+            excess_pct = ((tot_val / initial_cash) / ((bm_close * bm_adj) / bm_base) - 1.0) * 100.0
         else:
             bm_ret_pct = 0.0
             excess_pct = strat_ret_pct
@@ -395,6 +408,114 @@ def run_backtest(
             json.dump(summary, f, ensure_ascii=False, indent=2)
 
     return summary
+
+
+_ETF_SPLIT_STEPS = (1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 10.0)
+_STOCK_SPLIT_STEPS = (
+    1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5,
+    1.6, 1.7, 1.8, 1.9, 2.0, 2.2, 2.5, 3.0, 4.0,
+)
+
+
+def _infer_share_multiplier(ratio: float, asset_type: str) -> float:
+    """
+    根据单日复权因子跳变比 ratio = f_cur / f_prev 推断份额乘数 S：
+    - S = 1.0 表示纯现金分红（股数不变，差额以现金派发至 available_cash）；
+    - S > 1.0 表示份额拆分 / 送转股（若 ratio > S，超出部分为“送转+派现”组合中的现金分红）；
+    - S < 1.0 表示缩股 / 份额折算合并。
+    """
+    if ratio < 0.98:
+        return ratio
+    if asset_type in ('fund', 'bond'):
+        # 场内基金（ETF/LOF）不会做 10送1，仅存在现金分红（通常 ratio < 1.20）或标准比例拆分
+        if ratio < 1.22:
+            return 1.0
+        best = 1.0
+        for s in _ETF_SPLIT_STEPS:
+            if abs(ratio - s) / s <= 0.015:
+                return s
+            if s <= ratio + 0.005:
+                best = s
+        return best if best > 1.0 else ratio
+
+    # A 股个股：最小送转阶梯为 10送转1 (S >= 1.10)，因现金分红 D >= 0，故 ratio < 1.098 必为纯现金分红
+    if ratio < 1.098:
+        return 1.0
+    if ratio < 1.18:
+        for s in (1.1, 1.15):
+            # 10送转1 / 1.5（允许附带不超过 ~3.5% 股息率的组合派现）
+            if s - 0.003 <= ratio <= s / (1.0 - 0.035):
+                return s
+        return 1.0
+
+    best = 1.0
+    for s in _STOCK_SPLIT_STEPS:
+        if abs(ratio - s) <= 0.003:
+            return s
+        if s <= ratio + 0.003:
+            best = s
+    return best if best > 1.0 else ratio
+
+
+def _apply_corporate_action(
+    code: str,
+    pos,
+    portfolio,
+    ratio: float,
+    prev_close: float,
+    asset_type: str,
+) -> Dict[str, float]:
+    """
+    按聚宽 use_real_price=True 真实规则执行除权除息：
+    1. 纯现金分红 (S = 1.0)：持仓股数保持整手不变，每股分红 D = prev_close * (1 - 1/ratio)
+       直接计入 portfolio.available_cash，开仓均价下调 D；
+    2. 份额拆分 / 送转股 / 送转+派现 (S > 1.0)：股数乘 S，若有组合派现 D = prev_close * (1 - S/ratio)
+       同步计入 available_cash，开仓均价更新为 max(0, (avg_cost - D) / S)；
+    3. 份额合并 / 缩股 (S < 1.0)：股数按 S 折算，不足 1 股碎股按除权参考价折现入账。
+    """
+    old_shares = int(pos.total_amount)
+    if old_shares <= 0 or ratio <= 0:
+        return {'share_mult': 1.0, 'cash_dividend': 0.0}
+
+    if not np.isfinite(prev_close) or prev_close <= 0:
+        new_shares = int(round(old_shares * ratio))
+        if new_shares > 0:
+            pos.total_amount = new_shares
+            pos.closeable_amount = new_shares
+            pos.avg_cost = pos.avg_cost / ratio
+        else:
+            portfolio.positions.pop(code, None)
+        return {'share_mult': ratio, 'cash_dividend': 0.0}
+
+    share_mult = _infer_share_multiplier(ratio, asset_type)
+    if share_mult < 0.98:
+        exact_shares = old_shares * share_mult
+        new_shares = int(round(exact_shares))
+        ex_ref_px = prev_close / ratio
+        frac_cash = round(max(0.0, (exact_shares - new_shares) * ex_ref_px), 2)
+        if frac_cash > 0:
+            portfolio.available_cash += frac_cash
+        if new_shares > 0:
+            pos.total_amount = new_shares
+            pos.closeable_amount = new_shares
+            pos.avg_cost = pos.avg_cost / share_mult
+        else:
+            portfolio.positions.pop(code, None)
+        return {'share_mult': share_mult, 'cash_dividend': frac_cash}
+
+    new_shares = int(round(old_shares * share_mult))
+    div_per_share = max(0.0, prev_close * (1.0 - share_mult / ratio))
+    # 消除 float32 / 6位小数 factor 量化误差（A股与ETF每股分红通常精确到小数点后3~4位）
+    if abs(div_per_share - round(div_per_share, 4)) < 2e-5:
+        div_per_share = round(div_per_share, 4)
+    cash_div = round(old_shares * div_per_share, 2)
+    if cash_div > 0:
+        portfolio.available_cash += cash_div
+
+    pos.total_amount = new_shares
+    pos.closeable_amount = new_shares
+    pos.avg_cost = max(0.0, (pos.avg_cost - div_per_share) / share_mult)
+    return {'share_mult': share_mult, 'cash_dividend': cash_div}
 
 
 def CurrentDataProxy_helper(rt: JQRuntime, d_str: str):

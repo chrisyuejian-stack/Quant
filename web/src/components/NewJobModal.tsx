@@ -16,7 +16,7 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
   const [endDate, setEndDate] = useState('2026-08-14');
   const [initialCash, setInitialCash] = useState(100000);
   const [benchmark, setBenchmark] = useState('000852.XSHG');
-  const [priceMode, setPriceMode] = useState<'open' | 'mid'>('open');
+  const [priceMode, setPriceMode] = useState<'open' | 'mid' | '10:30' | 'px_1030'>('open');
   const [reconcileOn, setReconcileOn] = useState(true);
   const [reconcileRef, setReconcileRef] = useState('track1_live/backtests/v2.19');
   const [notes, setNotes] = useState('');
@@ -220,9 +220,15 @@ export function NewJobModal({ open, onClose, strategiesData, cloneSource, onSubm
           <div className="form-row-2">
             <div className="form-field">
               <label className="form-label" htmlFor="job-price-mode">撮合价格模式</label>
-              <select id="job-price-mode" className="select" value={priceMode} onChange={(e) => setPriceMode(e.target.value as 'open' | 'mid')}>
-                <option value="open">开盘价 (open · 默认)</option>
-                <option value="mid">日内均价近似 (mid)</option>
+              <select
+                id="job-price-mode"
+                className="select"
+                value={priceMode}
+                onChange={(e) => setPriceMode(e.target.value as 'open' | 'mid' | '10:30' | 'px_1030')}
+              >
+                <option value="open">开盘价 (open · 默认无未来函数)</option>
+                <option value="10:30">10:30 截面优先 (缺分钟列自动回退 open)</option>
+                <option value="mid">日内均价近似 (mid · 仅限关闭防未来研究)</option>
               </select>
             </div>
             <div className="form-field">

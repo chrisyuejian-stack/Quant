@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Activity, ChevronLeft, ChevronRight, Copy, GitCompare, Search, Square, X } from 'lucide-react';
 import type { JobRecord, JobWithRun, OverviewResponse } from '../types';
 import { compactJobId } from '../utils/chartTheme';
+import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 
 export interface JobFilterState {
   status: string;
@@ -303,9 +304,8 @@ export function JobsView({
                 const checked = selectedCompareIds.includes(job.job_id);
                 const overrideKeys = Object.keys(job.params_override || {});
                 const stratShort = job.strategy.split('/').pop() || job.strategy;
-                const recDiff = run?.reconcile?.curve?.return_diff_pp;
-                const reconcileFailed =
-                  recDiff !== null && recDiff !== undefined && Number.isFinite(recDiff) && Math.abs(recDiff) > 1.0;
+                const recEval = evaluateReconcile(run?.reconcile);
+                const factorEval = evaluateFactorOverlay(run?.factor_overlay);
                 const queuedAgeMs = Date.now() - Date.parse(job.created_at);
                 const showOfflineWait =
                   job.status === 'queued' &&
@@ -354,9 +354,14 @@ export function JobsView({
                             执行器离线 / 排队等待
                           </span>
                         )}
-                        {reconcileFailed && (
-                          <span className="badge badge-failed" title={`相对聚宽官方收益偏差 ${recDiff!.toFixed(2)} pp`}>
-                            对账未过 ({recDiff! >= 0 ? '+' : ''}{recDiff!.toFixed(1)}pp)
+                        {recEval.tier !== 'none' && (
+                          <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
+                            {recEval.shortLabel}
+                          </span>
+                        )}
+                        {factorEval.show && (
+                          <span className={`badge ${factorEval.badgeClass}`} title={factorEval.detailText}>
+                            {factorEval.shortLabel}
                           </span>
                         )}
                       </div>
@@ -437,9 +442,8 @@ export function JobsView({
             const stratShort = job.strategy.split('/').pop() || job.strategy;
             const overrideKeys = Object.keys(job.params_override || {});
             const idParts = compactJobId(job.job_id);
-            const recDiff = run?.reconcile?.curve?.return_diff_pp;
-            const reconcileFailed =
-              recDiff !== null && recDiff !== undefined && Number.isFinite(recDiff) && Math.abs(recDiff) > 1.0;
+            const recEval = evaluateReconcile(run?.reconcile);
+            const factorEval = evaluateFactorOverlay(run?.factor_overlay);
             const queuedAgeMs = Date.now() - Date.parse(job.created_at);
             const showOfflineWait =
               job.status === 'queued' &&
@@ -463,7 +467,12 @@ export function JobsView({
                     ) : (
                       <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
                     )}
-                    {reconcileFailed && <span className="badge badge-failed">对账未过</span>}
+                    {recEval.tier !== 'none' && (
+                      <span className={`badge ${recEval.badgeClass}`}>{recEval.failed ? '对账未过' : recEval.tier === 'strict_pass' ? '对账通过' : '净值收敛'}</span>
+                    )}
+                    {factorEval.show && (
+                      <span className={`badge ${factorEval.badgeClass}`}>{factorEval.shortLabel}</span>
+                    )}
                   </div>
                 </div>
 

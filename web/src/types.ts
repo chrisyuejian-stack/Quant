@@ -11,7 +11,7 @@ export interface JobSpec {
   end_date: string;
   initial_cash: number;
   benchmark?: string;
-  price_mode?: 'open' | 'mid';
+  price_mode?: 'open' | 'mid' | '10:30' | 'px_1030';
   params_override?: Record<string, unknown>;
   reconcile_against?: string | null;
   notes?: string;
@@ -52,10 +52,23 @@ export interface TradeStats {
   warn_count: number;
 }
 
+export type FactorOverlayStatus = 'full' | 'partial' | 'unity_placeholder';
+
 export interface ReconcileReport {
+  passed?: boolean;
+  verdict?: 'passed' | 'failed';
+  tolerances?: {
+    amount?: number;
+    fee?: number;
+    price_pct?: number;
+    return_pp?: number;
+  };
   run_dir?: string;
   ref_prefix?: string;
-  signals?: Record<string, unknown>;
+  signals?: Record<string, unknown> & {
+    coverage_pct?: number;
+    passed?: boolean;
+  };
   transactions?: {
     ref_tx_count: number;
     local_tx_count: number;
@@ -66,6 +79,12 @@ export interface ReconcileReport {
     precision_pct: number;
     mean_price_diff_pct: number | null;
     median_price_diff_pct: number | null;
+    qty_match_rate?: number;
+    max_qty_diff?: number;
+    max_amount_diff?: number;
+    max_fee_diff?: number;
+    order_sequence_match?: boolean;
+    passed?: boolean;
   };
   curve?: {
     common_days: number;
@@ -74,6 +93,11 @@ export interface ReconcileReport {
     return_diff_pp: number | null;
     daily_return_corr: number | null;
     annualized_tracking_error_pct: number | null;
+    calendar_coverage_pct?: number;
+    calendar_match?: boolean;
+    max_return_diff_pp?: number | null;
+    max_benchmark_diff_pp?: number | null;
+    passed?: boolean;
   };
 }
 
@@ -96,6 +120,10 @@ export interface RunSummary {
   sharpe_rf04?: number | null;
   final_value?: number | null;
   trading_days?: number | null;
+  factor_overlay?: FactorOverlayStatus;
+  price_sources?: string[];
+  annualization_days?: number;
+  risk_free_rate?: number;
   annual?: Record<string, AnnualMetric>;
   segments?: Record<string, SegmentMetric>;
   trades?: TradeStats;

@@ -258,3 +258,36 @@ export interface StrategiesResponse {
   strategies: { path: string; label: string; version?: string }[];
   presets: StrategyPreset[];
 }
+
+export interface AlignedCurve {
+  job_id: string;
+  dates: string[];
+  strategy_ret?: (number | null)[];
+  benchmark_ret?: (number | null)[];
+  excess_ret?: (number | null)[];
+  drawdown?: (number | null)[];
+  total_value?: (number | null)[];
+  daily_buy?: (number | null)[];
+  daily_sell?: (number | null)[];
+  ref_strategy_ret?: (number | null)[];
+  monthly_returns?: { year: number; month: number; ret_pct: number }[];
+}
+
+export interface CompareDiffEntry {
+  key: string;
+  values: Record<string, unknown>;
+}
+
+export interface CompareResponse {
+  items: JobWithRun[];
+  dates: string[];
+  curves: Record<string, AlignedCurve | null>;
+  params_diff: CompareDiffEntry[];
+  spec_diff?: CompareDiffEntry[];
+}
+
+export type ArtifactFetchResult<T> =
+  | { status: 'ready'; data: T }
+  | { status: 'missing' }
+  | { status: 'error'; message: string };
+

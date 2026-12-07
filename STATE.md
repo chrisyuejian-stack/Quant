@@ -15,10 +15,14 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
-- 2026-12-07 [Gemini-Laptop] **第 2 波 PR（`P0-3` + `P2-2/P2-3/P2-12`）已落地，P0 全部收官**：
+- 2026-12-07 [Gemini-Laptop] **第 3A 波 PR（`P1-1` + `P1-2` + `P1-5` + `P2-7/P2-8/P2-9`）已落地**：
+  - `P1-1` / `P2-9`：`GET /api/compare` 补充 `spec_diff`；`CompareView.tsx` 全面改调服务端 `/api/compare?ids=` 按交易日并集对齐（缺口置 `null` 断点绝不错位），新增回撤叠加子图、按真实基准代码标注图例、仅高亮存在差异的参数/规格行，选择器覆盖全部完成任务且不再静默塞入默认 2 条。
+  - `P1-2` / `P2-7` / `P2-8`：当 `|reconcile.curve.return_diff_pp| > 1.0` 时详情页顶部渲染醒目红色「未通过对账验收」告警横幅（一键跳对账页）且队列页行内标红 `对账未过`；修正超额收益与缺失值 `—` 着色及中文状态 badge；对账页将 6 路信号一致率与不一致调仓日渲染为结构化表格；Kernel 图用橙色图钉绘出 `breaker_events` 熔断点。
+  - `P1-5`：R2 产物加载升级为 `loading | ready | missing | error` 明确态（`404` 明确提示缺失文件名，不再误导为“暂无信号”或无限加载）；日志默认仅渲染尾部 400 行窗口（支持按 800 行递增展开，避免 1MB 日志塞爆手机 DOM），并提供全部 8 个白名单产物直链下载栏。
+  - **紧接下一步（第 3B 波 PR）**：落地剩余全部 P1（`P1-3` Git `spec.json` 可见取消与离线排队提示、`P1-4` 同步单文件容错与排队保护、`P1-6` 390px 手机卡片队列、`P1-7` 服务端 3 段实验预设与 Access 邮箱作者识别、`P1-8` 服务端筛选与分页）。
+- 2026-12-07 [Gemini-Laptop] **第 2 波 PR（`P0-3` + `P2-2/P2-3/P2-12`，#15 已合并部署，P0 全部收官）**：
   - `P0-3` / `P2-2` / `P2-3`（Runner）：`runner/cf_client.py` 新增独立 15 秒 `HeartbeatDaemon` 贯穿回测、Git 推送与 R2 上传全过程；`ProgressReporter` 在节流窗口内始终保留**最新**样本并在 `stop()` 兜底同步冲刷终态点；`upload_artifact` 增加单文件硬墙钟截止（`max_wall_sec=25s`）；`runner/mac_runner.py` 改为**先推 GitHub `runner-results` 再上传 R2**，Git 失败显式转 `failed` 不再吞错，单个 R2 文件失败记入缺失名单并正常 `complete(done)`，绝不卡死队列。
   - `P0-3` / `P2-12`（Worker & UI）：`PUT /api/runner/jobs/:id/artifacts/:name` 同步更新 `runs.status='uploading'` 并增量记录 `artifact_files`；`ack` 幂等返回 `200`；`JobsView` KPI 与筛选器纳入 `uploading`；`JobDetailView` 在 `uploading` 阶段直接拉取并渲染 R2 已就绪的 `curve.json` 等完整图表，且在进度逾 60 秒或执行器离线时显示醒目橙色「进度停滞 / 上传停滞」告警。
-  - **紧接下一步（第 3 波 PR）**：落地 `P1-1 ~ P1-8`（对比页改走 `/api/compare` 日期对齐与回撤叠加、对账偏差 >1pp 顶部醒目红条 + 信号差异表 + 熔断标记点、Git 可见取消与离线排队提示、同步单文件容错、三态产物加载与大日志尾部窗口 + 8 文件下载、390px 移动端卡片队列、3 段实验预设与服务端分页）。
 - 2026-12-07 [Gemini-Laptop] **第 1 波 PR（`P0-1` + `P0-2`，#14 已合并部署）**：
   - `P0-1`：`worker/src/middleware/auth.ts` 的 `humanAuth` 新增 `ACCESS_ENFORCE` 失败关闭开关（设为 `"1"` 时强制校验非空三段式 `Cf-Access-Jwt-Assertion`，覆盖全部人类读写与产物下载接口；`worker/wrangler.toml` 按审查要求暂置 `"0"`，待 User 在 Zero Trust 套上 Access 并仅 Bypass `/api/runner/*` 与 `/api/webhook/github` 后即刻切 `"1"`）；`GET /api/overview` 的 `runner` 严格按 `RunnerStatus` 字段白名单输出，剥离 `data_summary_json` 原文与宿主机 `data_dir` 绝对路径。
   - `P0-2`：彻底移除 `web/src/api/client.ts` 请求失败时自动回退到 `85.74%` 演示夹具的生产路径（夹具仅在 URL 显式带 `?demo=1` 时开启），接口报错改为顶栏红色错误横幅 + 重试按钮并保留上次有效状态，杜绝真假数据混杂。

@@ -15,7 +15,7 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设部署于 Cloudflare 的线上回测 GUI（实时进度/图表/任务队列/手动触发，并与 GitHub 双向同步），对账通过后开展 V2.19 单变量 A/B 优化。
 
 ## 进行中
-- 2026-12-07 [GPT] `codex/cf-worker-v1`：实现 worker/，不修改 engine/、runner/、web/；下一步完成协议接口、D1/R2/GitHub 测试并提 PR 到 main。
+- 2026-12-07 [GPT] `codex/cf-worker-v1`：Worker 协议接口已实现，27 项真实本地 D1/R2 集成测试、类型检查、Node 22 测试、前端构建、tools/check.sh 和 Wrangler dry-run 已通过。未修改 engine/、runner/、web/ 源码；下一步提 PR 到 main 并跟踪 CI/部署。
 1. **Cloudflare 线上回测 GUI 系统（已定稿，全速进入 V1 并行开发！）**
    - **已定稿决策（2026-12-06 [User]）**：
      - 域名：`https://quant.chrisyuejian.app`（Cloudflare Workers Paid $5 + Static Assets + D1 + R2 + Access）
@@ -52,6 +52,7 @@
 3. 以后你在 Mac mini 或笔记本上切换 Gemini 账号，只需进来发 **“我是陈”**，就会自动同步仓库接着干。
 
 ## 最近决策
+- 2026-12-07 [GPT] 按 M1 实现 Worker（未经交叉审阅）：GitHub-first 创建、D1 幂等状态与取消、R2 白名单流式存储、Cron/HMAC Webhook 同步。D1 UUID 按 User 指示保留占位，由最新部署工作流自动创建资源并替换。实现与本地验收见 `worker/README.md`、`worker/test/api.test.ts`；尚未验证生产 Access、Runtime Secrets 与真实 Mac mini 上报。
 - 2026-12-06 [User] 定稿 Cloudflare 线上回测 GUI：域名 `quant.chrisyuejian.app`、Workers Paid $5（100% 回测算力留 Mac mini 本地）、A/B 对比与仓位堆叠等全速放进 V1、全自动 GitHub Actions 合并与部署、开工暗号“我是陈”。
 - 2026-12-06 [User] Grok 改由 Cursor 直接调用（已配 `.cursor/rules/quant.mdc`）；双 Gemini 账号（`Gemini-Mac` 与 `Gemini-Laptop`）交替协同办公。
 - 2026-12-02 [User] 优先在 Mac mini 搭建完全不依赖任何 AI 的本地回测模型与自动推送机制，几个 AI 统一通过 GitHub 分配和获取任务。

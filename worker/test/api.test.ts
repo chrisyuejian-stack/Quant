@@ -85,7 +85,7 @@ function mockGit(files: Record<string, Record<string, unknown>>) {
           ? input.href
           : input.url,
     ).pathname;
-    if(path.endsWith("/commits/main")) return Response.json({sha:"main"});
+    if (path.endsWith("/commits/main")) return Response.json({ sha: "main" });
     const branch = path.match(/\/git\/trees\/([^/]+)$/)?.[1];
     if (branch) {
       const entries = files[branch];
@@ -474,12 +474,39 @@ describe("GitHub synchronization", () => {
     expect((await detail(env.DB, "job_001"))?.job.status).toBe("done");
     expect((await detail(env.DB, "job_001"))?.run?.total_return_pct).toBe(5);
   });
+  it("imports authoritative Git metrics for the same completed run despite second-resolution timestamps", async () => {
+    await claim();
+    await req(
+      "/runner/jobs/job_001/complete",
+      "POST",
+      { status: "done", summary: { total_return_pct: 5 } },
+      true,
+    );
+    const before = (await detail(env.DB, "job_001"))!.run!;
+    mockGit({
+      main: { "jobs/job_001/spec.json": spec },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          status: "done",
+          updated_at: "2020-01-01T00:00:00Z",
+        },
+        "runs/job_001/summary.json": { total_return_pct: 6 },
+      },
+    });
+    await syncGitHub(env);
+    const after = (await detail(env.DB, "job_001"))!;
+    expect(after.run?.total_return_pct).toBe(6);
+    expect(after.run?.updated_at).toBe(before.updated_at);
+    expect(after.job.github_commit_sha).toBe("main");
+  });
   it("allows missing results branch but rejects truncated trees", async () => {
     mockGit({ main: { "jobs/job_001/spec.json": spec } });
     expect((await syncGitHub(env)).jobs).toBe(1);
     vi.restoreAllMocks();
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json({ tree: [], truncated: true }),
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).includes("/commits/")
+        ? Response.json({ sha: "main" })
+        : Response.json({ tree: [], truncated: true }),
     );
     expect((await req("/sync", "POST")).status).toBe(502);
   });

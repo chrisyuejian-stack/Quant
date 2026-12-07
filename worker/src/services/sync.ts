@@ -2,9 +2,7 @@ import { GitHub, clearStrategyCache } from "./github";
 import { insertJob, requireJob, saveRun, runRecord } from "./db";
 import { specSchema, idSchema, fail } from "../validation";
 import { type Bindings, type Row, terminal } from "../types";
-import type {
-  RunSummary,
-} from "../../../docs/web_gui/protocol_types";
+import type { RunSummary } from "../../../docs/web_gui/protocol_types";
 const statuses = new Set([
   "queued",
   "running",
@@ -16,6 +14,8 @@ const statuses = new Set([
 export async function syncGitHub(env: Bindings) {
   const gh = new GitHub(env);
   const head = await gh.request("/commits/main");
+  if (typeof head.sha !== "string" || !head.sha)
+    fail(502, "INVALID_GITHUB_HEAD", "Missing main commit SHA");
   const main = await gh.tree(head.sha);
   let jobs = 0,
     runs = 0;
@@ -81,13 +81,21 @@ export async function syncGitHub(env: Bindings) {
     const existing = await env.DB.prepare("SELECT * FROM runs WHERE job_id=?")
       .bind(id)
       .first<Row>();
-    if (existing && existing.updated_at > updated) continue;
+    if (
+      existing &&
+      existing.updated_at > updated &&
+      !(terminal(merged.status) && existing.status === merged.status)
+    )
+      continue;
     const r: RunSummary = {
       ...(runRecord(existing) ?? {}),
       ...payload.summary,
       ...payload.status,
       job_id: id,
-      updated_at: updated,
+      updated_at:
+        existing && existing.updated_at > updated
+          ? existing.updated_at
+          : updated,
       reconcile: payload.reconcile ?? payload.summary?.reconcile ?? null,
     };
     // A stale Git running status must never revive a Worker-completed run.
@@ -96,7 +104,7 @@ export async function syncGitHub(env: Bindings) {
       saveRun(env.DB, r),
       env.DB.prepare(
         `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued')`,
-      ).bind(r.status, updated, id, updated),
+      ).bind(r.status, r.updated_at, id, r.updated_at),
       ...(terminal(r.status)
         ? [
             env.DB.prepare(

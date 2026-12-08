@@ -1,0 +1,156 @@
+{
+  "total_return_pct": 85.86,
+  "benchmark_return_pct": 8.35,
+  "excess_return_pct": 71.53,
+  "annualized_return_pct": 9.78,
+  "max_drawdown_pct": -4.09,
+  "max_drawdown_date": "2022-07-15",
+  "calmar_ratio": 2.392,
+  "max_underwater_days": 144,
+  "sharpe_rf0": 1.937,
+  "sharpe_rf04": 1.117,
+  "final_value": 464649.75,
+  "trading_days": 1621,
+  "annual": {
+    "2020": {
+      "strategy_pct": 11.31,
+      "benchmark_pct": 41.37,
+      "excess_pct": -30.07,
+      "max_dd_pct": -1.94
+    },
+    "2021": {
+      "strategy_pct": 9.86,
+      "benchmark_pct": -5.2,
+      "excess_pct": 15.06,
+      "max_dd_pct": -3.02
+    },
+    "2022": {
+      "strategy_pct": 1.2,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.83,
+      "max_dd_pct": -4.09
+    },
+    "2023": {
+      "strategy_pct": 4.94,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.32,
+      "max_dd_pct": -2.39
+    },
+    "2024": {
+      "strategy_pct": 18.99,
+      "benchmark_pct": 14.68,
+      "excess_pct": 4.31,
+      "max_dd_pct": -3.53
+    },
+    "2025": {
+      "strategy_pct": 12.7,
+      "benchmark_pct": 17.66,
+      "excess_pct": -4.96,
+      "max_dd_pct": -1.84
+    },
+    "2026": {
+      "strategy_pct": 6.73,
+      "benchmark_pct": -13.73,
+      "excess_pct": 20.46,
+      "max_dd_pct": -3.43
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 12.46,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -3.53
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 34.91,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -3.43
+    }
+  },
+  "trades": {
+    "count": 410,
+    "total_fee": 564.18,
+    "realized_pnl": 207946.54,
+    "buy_count": 220,
+    "sell_count": 190,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py",
+  "start_date": "2020-04-01",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "commodity_mode": "gold_soy_metal"
+  },
+  "elapsed_seconds": 1.89,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511220.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513030.XSHG",
+      "513520.XSHG",
+      "159920.XSHE"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全天候低利率债熊防御与久期/抗通胀结构研究 v1 (Topic 005)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2d3_10_comm_20_26",
+  "code_sha": "2280a13",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

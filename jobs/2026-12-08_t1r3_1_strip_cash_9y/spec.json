@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_t1r3_1_strip_cash_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": true,
+    "cross_leg_sell_first": true,
+    "defensive_mode": "cash_only",
+    "conbond_fixed_weight": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[T1R3-1 单变量①] 去冗余防御：剥离红利缓冲与转债511380，15%预算释给小盘/成长，防守档留现金"
+}

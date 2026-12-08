@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_t1r3_2_growth_vol20_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": true,
+    "cross_leg_sell_first": true,
+    "growth_vol_target_ann": 0.2
+  },
+  "reconcile_against": null,
+  "notes": "[T1R3-2 单变量②] 成长腿20日目标20%年化波动率缩放（压降43.2%风险失衡，余量留现金）"
+}

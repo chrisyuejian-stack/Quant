@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_t1r3_4_active_100_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": true,
+    "cross_leg_sell_first": true,
+    "active_min_allocation": 1.0
+  },
+  "reconcile_against": null,
+  "notes": "[T1R3-4 单变量③b] 主动小盘常驻100%（完全用主动小盘Alpha替代被动1000ETF）"
+}

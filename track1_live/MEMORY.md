@@ -24,12 +24,14 @@
 - 2026-12-01 [User] 个人资金、个人电脑，没有保密要求；回测工作台用 User 的 Mac mini（`~/jqsim`）。
 - 2026-12-08 [Gemini-Mac] Track 1 Round 1 单变量 A/B（6 项全样本 `2023-01-03 ~ 2026-08-14`, `factor_overlay="full"`）结论：**严禁去掉主动小盘选股腿**（`T1-D` 去主动股导致收益从 `+86.11%` 暴跌至 `+56.09%`，回撤恶化至 `-21.48%`）；主动股仅占 `11.9%` 平均仓位与 `13.8%` Euler 风险贡献却贡献 `+34.47%` 收益且与成长腿危机相关仅 `+0.16`；`T1-A` 防守卡档修复（`+73.97%/-19.07%`）、`T1-B` 成长门槛 0.02+50%上限（`+73.06%/-17.68%`）、`T1-C` 10日冷却（`+77.87%/-18.88%`，2026 YTD 改善至 `+16.44%` 但拖累 2024–25 反弹）均未在全样本 Calmar 上超越基线 `T1-0`（`1.03`）；`T1-E` 去转债收益升至 `+91.36%` 但回撤扩大至 `-20.79%`。按 User 指令，Track 1 下一轮精调（成长腿波动率缩放、3~5日短冷却扫描、跨腿先卖后买、`g.__` 29M 瘦身）**暂缓并标记待提醒复做**，优先推进主线二（依据：`origin/runner-results:runs/2026-12-08_ab_t1_{0,a,b,c,d,e}_*/summary.json`）。
 - 2026-12-08 [Gemini-Laptop] 按 User 双线并行指令（`Gemini-Mac` 主攻 Track 2、`Gemini-Laptop` 主攻 Track 1），基于 Mac mini 新入库的 `2014~2026-12-07` 全景数据仓创建 `strategy/adaptive_satellite_v2.21.py`（默认全开关与 V2.19 零回归，不改写 V2.19/V2.20），内置三大结构性、零过拟合升级：① `cross_leg_sell_first` 两阶段跨腿先卖后买（消除 32 笔资金不足拒单）；② `defensive_mode` 跨资产防御升级（`bond_cb` / `bond_gold_cb` / `trinity_buffer` / `global_shield`，用 10Y 国债 `511260` + 黄金 `518880` + 美股 QDII `513100/513500` 含 `6%` T-1 溢价硬熔断替换高相关转债 `511380` 与纯 A 股缓冲，并做 10 万账户 1 手整手对齐）；③ `enable_2018_compat`（补齐 `2017~2022` 央行 7D 逆回购利率 + `515080` 上市前自动衔接 `510880`），同步派发 8 项 Track 1 Round 2 任务（含 `2023~2026` 主窗口、`2018~2026-12-07` 九年跨政体压力测试、`2026-08-28~12-07` 模拟盘样本外窗口）。未经交叉审阅（依据：`track1_live/experiments/002_v221_cross_asset_defense/spec.md`、`tests/test_track1_v221_cross_asset_defense.py`）。
+- 2026-12-08 [User / Gemini-Laptop] 完成 Core(`HRP v4`) + Satellite(Track 1) 2% 步进母组合专项扫描与 `V2.19` 逐腿持仓穿透审计后，确认现行 Track 1 有近 50% 资金滞留在低效重复防御（红利缓冲 20.5% 九年收益贡献 `-0.10%` 且与 `HRP` 重叠、转债 7.4%~9.7% 无防御力、现金 20.8%），同时成长腿吞噬 43.2% 风险、主动小盘 Alpha 腿 54% 时间关机。按 User 指令率先启动 **Track 1 卫星专项改造（Round 3）**：新建 `strategy/adaptive_satellite_v2.23.py`（默认全开关零回归，支持 `cash_only`/`mmf_only` 去冗余防御 + 成长腿 20 日逆波动率缩放 + `active_min_allocation` 主动小盘软底线 + `g.__` 29M pickle 瘦身），并派发 10 项单变量+组合消融任务（`jobs/2026-12-08_t1r3_{0..9}_*`）。未经交叉审阅（依据：`track1_live/experiments/003_v223_pure_alpha_satellite/spec.md`、`tests/test_track1_v223_pure_alpha_satellite.py`）。
 
 ## 待办
-- [ ] **[高·进行中] 汇总 Track 1 Round 2（V2.21 八项任务 `2026-12-08_t1r2_{1..8}_*`）**：拉取 `origin/runner-results` 对比 `2023~2026`、`2018~2026` 九年全政体与 `2026-08-28~12-07` 模拟盘样本外表现，评估 `cross_leg_sell_first` 与 `defensive_mode` 胜出方案。
-- [ ] **[高·待做] 状态大小 29.06M / 30M**：把 `g` 里的缓存改为 `g.__` 前缀 + 裁剪；先在聚宽上实测各变量 pickle 大小（依据：`backtests/v2.19_log.txt` 最后一行）
-- [x] **[高] 跨腿先卖后买**：已在 `adaptive_satellite_v2.21.py` 落地并派发 `2026-12-08_t1r2_1_sell_first` 单变量对照验证
-- [ ] **[高·后续] 成长腿波动率缩放 + 3~5 日短冷却高原扫描**：待 Round 2 跨资产防御定型后叠加检验（压降成长腿 `43.2%` Euler RC% 而不砍强势收益）
+- [ ] **[高·进行中] 验收 Track 1 Round 3（V2.23 纯 Alpha 卫星 10 项消融 `2026-12-08_t1r3_{0..9}_*`）**：拉取结果验证单变量净贡献，并用新净值曲线重跑与 `HRP v4` 的 2% 步进母组合扫描，检验是否突破 `Sharpe_sat > ρ·Sharpe_core` 门槛。
+- [x] **[高] 状态大小 29.06M / 30M 根治**：已在 `adaptive_satellite_v2.23.py` 落地 `g.__cb_basic_info_df` / 15 日滑窗 `g.__cb_convert_day_cache`（`slim_pickle_caches=True`），待聚宽端实测确认 pickle 体积
+- [x] **[高] 汇总 Track 1 Round 2（V2.21/V2.22）**：已完成 `t1r2_{1..8}` 与 `vfy_t1_v222_*` 全部归档与母组合拼装对比
+- [x] **[高] 跨腿先卖后买**：已在 `adaptive_satellite_v2.21.py`~`v2.23.py` 落地并在 Round 3 作为纯净基线
+- [x] **[高] 成长腿波动率缩放**：已在 `adaptive_satellite_v2.23.py` 落地（`growth_vol_target_ann=0.20`）并派发 `t1r3_2_growth_vol20_9y` 单变量验证
 - [x] **[高] 确认延迟卡档**修复的 A/B 回测：已完成（`2026-12-08_ab_t1_a_confirm_fix`，全样本 `+73.97%/-19.07%`，未超越基线，不直接采用）
 - [x] [中] 成长腿：score 接近 0 时单押 100% 的硬上限 A/B 已完成（`2026-12-08_ab_t1_b_growth_guard`，回撤微降至 `-17.68%` 但收益降至 `+73.06%`，建议后续改用波动率缩放）
 - [ ] [中] 跑一次 2026-08-28~11-30 同期回测，与模拟盘逐笔对比（已派发 `t1r2_8_sim_global_shield` 样本外对照）
@@ -66,6 +68,7 @@
 - 2026-12-08 [Gemini-Laptop] 启动 Track 1 Round 2：创建 `strategy/adaptive_satellite_v2.21.py`（+ `.meta.json`）、实验文档 `experiments/002_v221_cross_asset_defense/spec.md` 与单测 `tests/test_track1_v221_cross_asset_defense.py`（验证默认零回归、2018 逆回购历史利率、QDII 6% 溢价熔断、10万国债整手对齐与跨腿先卖后买），并派发 8 项任务 `jobs/2026-12-08_t1r2_{1..8}_*/spec.json` 交由 Mac mini 自动执行。
 - 2026-12-08 [Gemini-Mac] 完成 Track 1 Round 2（`t1r2_{1..8}`）独立交叉审阅与未来函数详查：`global_shield` 在 `2023~2026-08` 虽达 `+92.18%/-13.96%`（Calmar `1.429`），但在 `2018`（`-14.71%` vs V2.19 `-13.14%`）、`2026-08-28~12-07` 样本外模拟盘窗口（`-10.23%` vs V2.19 `-7.67%`）与 9 年最大回撤（`-22.48%` vs `-19.96%`）未通过晋级门槛；另审计发现跨时区美股 QDII 溢价率 T-1 净值尚未公布的轻度未来函数（`engine/jq_compat.py` 已加 Fail-Closed T-2 遮蔽），另存 `strategy/adaptive_satellite_v2.22.py`（显式 T-2 查询）并派发 3 项重跑核验（`2026-12-08_vfy_t1_v222_*`）。
 - 2026-12-08 [Gemini-Laptop] 验收 `2026-12-08_vfy_t1_v222_*` 全部 3 项严格 T-2 核验结果：2023~2026 `+92.40%/-14.03%`（Calmar `1.425`, 拒单 `0`）、9 年 `+110.85%/-22.70%`（Calmar `0.386`, 拒单 `0`）、2026H2 模拟盘窗口 `-8.59%/-10.11%`，证实无未来函数虚高；同步在 `docs/analysis/2026-12-08_track2_core_feasibility_and_blend.md` 完成 9 年双线母组合拼装对比（V2.19 与 Track 2 `HRP v4` 年度相关性仅 `+0.443`，优于 V2.22 的 `+0.619`，主线一后续宜保持纯 A 股 Alpha 卫星定位而非复制 Track 2 多资产防御）。
+- 2026-12-08 [Gemini-Laptop] 完成 Core+Satellite 2% 步进逐日母组合扫描与 `V2.19` 逐腿冗余审计；新建 `strategy/adaptive_satellite_v2.23.py`（+ `.meta.json` + `experiments/003_v223_pure_alpha_satellite/spec.md` + `tests/test_track1_v223_pure_alpha_satellite.py`），落地 `cash_only`/`mmf_only` 去红利去转债、成长腿 20 日波动率缩放、主动小盘 `active_min_allocation` 软底线及 `g.__` 29M pickle 瘦身，并派发 Round 3 十项消融任务（`2026-12-08_t1r3_{0..9}_*`）。
 
 
 

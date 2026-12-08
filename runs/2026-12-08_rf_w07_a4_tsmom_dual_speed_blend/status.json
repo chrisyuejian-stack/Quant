@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_a4_tsmom_dual_speed_blend",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "523523f",
+  "updated_at": "2026-12-08T22:18:30Z",
+  "finished_at": "2026-12-08T22:18:30Z",
+  "elapsed_seconds": 2.4,
+  "total_return_pct": 104.52,
+  "max_drawdown_pct": -6.06
+}

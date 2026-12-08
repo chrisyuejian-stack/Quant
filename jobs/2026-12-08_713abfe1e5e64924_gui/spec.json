@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_713abfe1e5e64924_gui",
+  "author": "User",
+  "strategy": "track2_research/ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py",
+  "start_date": "2026-01-05",
+  "end_date": "2026-12-08",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "10:30",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "2026 近期样本段"
+}

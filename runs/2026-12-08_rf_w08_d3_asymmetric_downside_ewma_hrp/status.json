@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_d3_asymmetric_downside_ewma_hrp",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "1b38194",
+  "updated_at": "2026-12-08T23:18:52Z",
+  "finished_at": "2026-12-08T23:18:52Z",
+  "elapsed_seconds": 2.17,
+  "total_return_pct": 90.07,
+  "max_drawdown_pct": -4.2
+}

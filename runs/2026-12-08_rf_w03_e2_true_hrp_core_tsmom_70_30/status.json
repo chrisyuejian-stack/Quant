@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_e2_true_hrp_core_tsmom_70_30",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "91fc827",
+  "updated_at": "2026-12-08T18:20:30Z",
+  "finished_at": "2026-12-08T18:20:30Z",
+  "elapsed_seconds": 3.83,
+  "total_return_pct": 90.8,
+  "max_drawdown_pct": -6.32
+}

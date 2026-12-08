@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_cs_v1_78_22_250k_23_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[聚宽云端对账主窗口 25万] 2023~2026-08 供 User 在聚宽直接粘贴同文件逐日对账验证引擎与数据库"
+}

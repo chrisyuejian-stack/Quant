@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_c3_decorr_sector_top3",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c8972fa",
+  "updated_at": "2026-12-08T19:20:43Z",
+  "finished_at": "2026-12-08T19:20:43Z",
+  "elapsed_seconds": 3.62,
+  "total_return_pct": 145.23,
+  "max_drawdown_pct": -13.57
+}

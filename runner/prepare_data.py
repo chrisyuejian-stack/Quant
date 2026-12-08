@@ -36,7 +36,7 @@ def load_sha256sums(paths):
                         continue
                     parts = line.split()
                     if len(parts) >= 2:
-                        sums[parts[1]] = parts[0]
+                        sums.setdefault(parts[1], parts[0])
     return sums
 
 
@@ -53,6 +53,19 @@ def merge_parts(src_dirs, dst_dir, expected_sums):
     for base, parts in sorted(groups.items()):
         # 若有多个目录提供同名分卷，只取来自同一个目录的一组
         first_dir = os.path.dirname(parts[0])
+        # 若更高优先级目录中已存在完整的同名文件，跳过低优先级目录（如 repo data/jq）的旧分卷
+        higher_has_full = False
+        for d in src_dirs:
+            if not d:
+                continue
+            if os.path.abspath(d) == os.path.abspath(first_dir):
+                break
+            if os.path.isfile(os.path.join(d, base)):
+                higher_has_full = True
+                break
+        if higher_has_full:
+            continue
+
         parts = sorted([p for p in parts if os.path.dirname(p) == first_dir])
         out_path = os.path.join(dst_dir, base)
         if os.path.isfile(out_path) and base in expected_sums:

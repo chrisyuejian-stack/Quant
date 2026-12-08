@@ -1,0 +1,176 @@
+{
+  "total_return_pct": 109.09,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 59.58,
+  "annualized_return_pct": 6.96,
+  "max_drawdown_pct": -10.18,
+  "max_drawdown_date": "2015-08-25",
+  "calmar_ratio": 0.684,
+  "max_underwater_days": 475,
+  "sharpe_rf0": 1.456,
+  "sharpe_rf04": 0.605,
+  "final_value": 522720.25,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 7.45,
+      "benchmark_pct": 5.58,
+      "excess_pct": 1.87,
+      "max_dd_pct": -10.18
+    },
+    "2016": {
+      "strategy_pct": 2.79,
+      "benchmark_pct": -11.28,
+      "excess_pct": 14.07,
+      "max_dd_pct": -2.54
+    },
+    "2017": {
+      "strategy_pct": 9.21,
+      "benchmark_pct": 21.77,
+      "excess_pct": -12.56,
+      "max_dd_pct": -1.29
+    },
+    "2018": {
+      "strategy_pct": 0.83,
+      "benchmark_pct": -25.31,
+      "excess_pct": 26.14,
+      "max_dd_pct": -5.85
+    },
+    "2019": {
+      "strategy_pct": 7.82,
+      "benchmark_pct": 36.07,
+      "excess_pct": -28.25,
+      "max_dd_pct": -0.99
+    },
+    "2020": {
+      "strategy_pct": 10.39,
+      "benchmark_pct": 27.21,
+      "excess_pct": -16.82,
+      "max_dd_pct": -6.82
+    },
+    "2021": {
+      "strategy_pct": 9.24,
+      "benchmark_pct": -5.2,
+      "excess_pct": 14.43,
+      "max_dd_pct": -3.0
+    },
+    "2022": {
+      "strategy_pct": 0.61,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.24,
+      "max_dd_pct": -3.96
+    },
+    "2023": {
+      "strategy_pct": 6.63,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.01,
+      "max_dd_pct": -2.02
+    },
+    "2024": {
+      "strategy_pct": 10.34,
+      "benchmark_pct": 14.68,
+      "excess_pct": -4.34,
+      "max_dd_pct": -2.55
+    },
+    "2025": {
+      "strategy_pct": 11.7,
+      "benchmark_pct": 17.66,
+      "excess_pct": -5.96,
+      "max_dd_pct": -1.72
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 12.56,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.55
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 16.76,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -1.72
+    }
+  },
+  "trades": {
+    "count": 330,
+    "total_fee": 776.32,
+    "realized_pnl": 237731.71,
+    "buy_count": 174,
+    "sell_count": 156,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "72,144,288",
+    "rebalance_freq": "monthly",
+    "rebal_band": 0.036,
+    "max_single_weight": 0.36
+  },
+  "elapsed_seconds": 2.66,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债趋势": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v2",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w02_a2_tsmom_win_hi",
+  "code_sha": "46a07ec",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

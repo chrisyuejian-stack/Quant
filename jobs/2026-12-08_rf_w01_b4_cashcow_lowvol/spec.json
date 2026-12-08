@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w01_b4_cashcow_lowvol",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "cashcow_lowvol",
+    "hold_num": 10,
+    "rebalance_weeks": 2
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track B] 沪深300+中证500 防御现金牛低波价值(EP+BP+OCF-Vol60) [2026封存]"
+}

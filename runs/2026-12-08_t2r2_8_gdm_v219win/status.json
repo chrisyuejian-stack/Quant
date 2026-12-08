@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_t2r2_8_gdm_v219win",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 5343,
   "code_sha": "d927ae0",
-  "updated_at": "2026-12-08T08:35:01Z",
-  "started_at": "2026-12-08T08:35:01Z"
+  "updated_at": "2026-12-08T08:35:52Z",
+  "finished_at": "2026-12-08T08:35:52Z",
+  "elapsed_seconds": 1.51,
+  "total_return_pct": 60.87,
+  "max_drawdown_pct": -14.32
 }

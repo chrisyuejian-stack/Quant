@@ -1,0 +1,172 @@
+{
+  "total_return_pct": 71.38,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 22.52,
+  "annualized_return_pct": 6.2,
+  "max_drawdown_pct": -9.43,
+  "max_drawdown_date": "2022-12-26",
+  "calmar_ratio": 0.657,
+  "max_underwater_days": 529,
+  "sharpe_rf0": 0.906,
+  "sharpe_rf04": 0.326,
+  "final_value": 428444.25,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 14.45,
+      "benchmark_pct": 21.78,
+      "excess_pct": -7.33,
+      "max_dd_pct": -3.68
+    },
+    "2018": {
+      "strategy_pct": -1.63,
+      "benchmark_pct": -25.31,
+      "excess_pct": 23.68,
+      "max_dd_pct": -7.22
+    },
+    "2019": {
+      "strategy_pct": 5.94,
+      "benchmark_pct": 36.07,
+      "excess_pct": -30.13,
+      "max_dd_pct": -5.24
+    },
+    "2020": {
+      "strategy_pct": 19.2,
+      "benchmark_pct": 27.21,
+      "excess_pct": -8.01,
+      "max_dd_pct": -5.57
+    },
+    "2021": {
+      "strategy_pct": 5.29,
+      "benchmark_pct": -5.2,
+      "excess_pct": 10.48,
+      "max_dd_pct": -4.96
+    },
+    "2022": {
+      "strategy_pct": -8.88,
+      "benchmark_pct": -21.63,
+      "excess_pct": 12.76,
+      "max_dd_pct": -9.43
+    },
+    "2023": {
+      "strategy_pct": 4.47,
+      "benchmark_pct": -11.38,
+      "excess_pct": 15.85,
+      "max_dd_pct": -6.53
+    },
+    "2024": {
+      "strategy_pct": 3.3,
+      "benchmark_pct": 14.68,
+      "excess_pct": -11.38,
+      "max_dd_pct": -2.59
+    },
+    "2025": {
+      "strategy_pct": 16.43,
+      "benchmark_pct": 17.66,
+      "excess_pct": -1.24,
+      "max_dd_pct": -4.81
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 7.29,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -6.53
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 17.12,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -6.37
+    }
+  },
+  "trades": {
+    "count": 693,
+    "total_fee": 2683.26,
+    "realized_pnl": 169342.79,
+    "buy_count": 349,
+    "sell_count": 344,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_c_sector_etf_v7.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "score_mode": "residual_ir",
+    "alloc_mode": "hrp",
+    "hrp_cov_mode": "lw_ewma20",
+    "mkt_shield_mode": "binary",
+    "slot_breadth_scale": true,
+    "decorr_penalty": 0.2,
+    "lookback_win": 55,
+    "lookback_win2": 110,
+    "abs_ma_window": 66,
+    "top_k": 3,
+    "vol_scale_target": 0.14,
+    "port_vol_cap": 0.072,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 110,
+    "mkt_bear_cap": 0.45
+  },
+  "elapsed_seconds": 5.2,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "行业轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track C: 行业 ETF 风险控制轮动 v7",
+    "category": "factory_track_c"
+  },
+  "job_id": "2026-12-08_rf_w07_c3_hrp_residual_ir_tight",
+  "code_sha": "a513d80",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

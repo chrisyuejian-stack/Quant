@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_c3_hrp_residual_ir_tight",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "a513d80",
+  "updated_at": "2026-12-08T22:19:49Z",
+  "finished_at": "2026-12-08T22:19:49Z",
+  "elapsed_seconds": 5.2,
+  "total_return_pct": 71.38,
+  "max_drawdown_pct": -9.43
+}

@@ -1,0 +1,24 @@
+{
+  "job_id": "2026-12-08_rf_w07_d3_downside_corr_guard_core",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v7.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "risk_measure": "variance",
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "include_commodity_quad": false
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave07 Track D] 非对称下行日相关性防线(仅权益负收益日算相关，不误砍2024牛市) [2026封存]"
+}

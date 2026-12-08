@@ -1,0 +1,25 @@
+{
+  "job_id": "2026-12-08_rf_w07_a3_cta_credit_duration_expand",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v7.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "trend_windows": "48,96,192",
+    "vol_mode": "ewma30",
+    "trend_mode": "continuous_z",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.4,
+    "target_vol_ann": 0.058,
+    "max_single_weight": 0.25,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave07 Track A] 固定收益久期与信用扩展(纳入511220城投+511090 30Y国债) [2026封存]"
+}

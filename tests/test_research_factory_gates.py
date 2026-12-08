@@ -506,3 +506,93 @@ def test_track_c_v6_d_v6_and_track_e_v5_guards():
     assert w_e_erc['511260.XSHG'] > w_e_erc['510300.XSHG']
 
 
+def test_wave7_v7_and_track_e_v6_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(707)
+
+    # Track A v7: dual_speed_agree + downside_ewma30 + erc_ortho
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v7.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v7_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+
+    px_up = pd.Series(100.0 * np.exp(np.cumsum(np.full(260, 0.001))))
+    sc_agree, _ = mod_a._calc_trend_score(px_up, [24, 60, 120, 240], 0.12, 'dual_speed_agree')
+    sc_cont, _ = mod_a._calc_trend_score(px_up, [24, 60, 120, 240], 0.12, 'continuous_z')
+    assert sc_agree >= sc_cont > 0.0
+
+    # Track B v7: qarp_cashcow, ind_neutral_qarp, res_mom_qarp
+    p_b = FACTORY_DIR / 'track_b_ortho_alpha_v7.py'
+    spec_b = importlib.util.spec_from_file_location('track_b_v7_mod', str(p_b))
+    mod_b = importlib.util.module_from_spec(spec_b)
+    assert spec_b and spec_b.loader
+    spec_b.loader.exec_module(mod_b)
+
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=135)
+    rets_b = rng.normal(0.0005, 0.02, size=(135, len(codes) + 1))
+    piv = pd.DataFrame(10.0 * np.exp(np.cumsum(rets_b, axis=0)), index=dates, columns=codes + ['000300.XSHG'])
+    ind_map = {c: f'SW_{i % 4}' for i, c in enumerate(codes)}
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 400, len(codes)),
+        'pe_ratio': rng.uniform(8, 35, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'pcf_ratio': rng.uniform(5.0, 30.0, len(codes)),
+        'dividend_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(6.0, 25.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'debt_to_assets': rng.uniform(0.2, 0.7, len(codes)),
+    })
+    for fam in ('qarp_cashcow', 'ind_neutral_qarp', 'res_mom_qarp'):
+        scores = mod_b._score_from_frames(df, piv, fam, ind_map=ind_map)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+
+    # Track C v7: lw_ewma20 HRP sector allocation
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v7.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v7_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    sec_rets = pd.DataFrame({
+        '512480.XSHG': rng.normal(0.0, 0.025, size=60),
+        '510880.XSHG': rng.normal(0.0, 0.008, size=60),
+        '512800.XSHG': rng.normal(0.0, 0.012, size=60),
+    })
+    for hcm in ('lw', 'lw_ewma20'):
+        w_c = mod_c._solve_sector_hrp_weights(sec_rets, hrp_cov_mode=hcm)
+        assert w_c['510880.XSHG'] > w_c['512480.XSHG']
+
+    # Track D v7: true HRP is_cov=True + downside_days correlation
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    p_d = FACTORY_DIR / 'track_d_core_next_v7.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v7_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0, risk_measure='variance')
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v7 HRP degenerated: {w_d}'
+    assert np.isfinite(mod_d._compute_avg_corr(rets_d, mode='downside_days'))
+
+    # Track E v6: true Core HRP + Sector lw_ewma20 HRP + TSMOM downside_ewma30
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v6.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v6_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v6 Core HRP degenerated: {w_e}'
+    w_e_sec = mod_e._solve_sector_hrp_weights(sec_rets, hrp_cov_mode='lw_ewma20')
+    assert w_e_sec['510880.XSHG'] > w_e_sec['512480.XSHG']
+    r_skew = pd.Series(np.where(np.arange(60) % 10 == 0, 0.04, -0.003))
+    assert mod_e._calc_vol_ann(r_skew, 60, 'downside_ewma30') < mod_e._calc_vol_ann(r_skew, 60, 'ewma30')

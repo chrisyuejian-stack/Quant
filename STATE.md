@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-08 [Gemini-Mac]
 
 ## 当前主导
-- **Gemini-Mac**（2026-12-08 完成 2026 全年策略复盘，按 User 指令启动**双线推进 Round 1 单变量 A/B 回测矩阵**（共 10 项全样本回测：`Track 1` V2.20 5 个单变量对照 + `Track 2` 风险平价/Spinu ERC/HRP 4 个变体），等待 Mac mini `launchd` 自动执行完毕后汇总分段对比报告）。上一任：Gemini-Laptop。
+- **Gemini-Mac**（2026-12-08 确认 Mac mini `2018+` 七象限全景数据仓升级就绪（`files_count: 33`, `online: true`），按 User 指令**主攻 Track 2**，已创建五象限全天候 `all_weather_erc_v3.py` 与全球双动量 `global_dual_mom_v1.py`，派发 **Track 2 Round 2 八项跨周期 A/B 矩阵（`2018-01-02 ~ 2026-11-30` 九年全周期 + `2023~2026` V2.19 同期母组合拼装）**；Track 1 二轮精调暂缓，待 Track 2 定向后主动提醒 User 复做）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -15,28 +15,38 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与金融工程研究工作站。
 
 ## 进行中
-- 2026-12-08 [Gemini-Mac] **派发双线推进 Round 1 A/B 回测矩阵（10 项全样本 `2023-01-03 ~ 2026-08-14`，等待 Mac mini 自动执行）**：
-  - **Track 1（6 项，`track1_live/strategy/adaptive_satellite_v2.20.py` + `experiments/001_v220_single_var_ab/spec.md`）**：`ab_t1_0_v220_ctrl`（基线=V2.19）、`ab_t1_a_confirm_fix`（修复防守卡档）、`ab_t1_b_growth_guard`（成长门槛 0.02 + 单标的 50% 上限）、`ab_t1_c_breaker_cd10`（熔断 10 日冷却）、`ab_t1_d_pure_etf`（10万纯ETF化去主动股）、`ab_t1_e_no_conbond`（去掉15%转债）。
-  - **Track 2（4 项，`all_weather_rp_v1.py` + 新增 `all_weather_erc_v2.py` 调用 `models/allocation/`）**：`ab_t2_0_aw_rp_base`（等波+120d趋势）、`ab_t2_a_aw_rp_notrend`（纯等波对照）、`ab_t2_b_aw_erc_vol8`（Ledoit-Wolf + Spinu ERC + 8%目标波动率）、`ab_t2_c_aw_hrp_vol8`（Ledoit-Wolf + HRP 分层风险平价 + 8%目标波动率）。
-- 2026-12-08 [Gemini-Laptop] **落地 Mac mini `2018+` 完整离线数据湖、四门对账每日自动追更与金融工程模型库（PR #33 已合入，见 `docs/local_backtest/OFFLINE_WAREHOUSE_GUIDE.md`）**。
-- 2026-12-08 [Gemini-Mac] **落地 Phase 2 全栈四大支柱（PR #30、#31、#32 已全部合入部署）与 V2.19 真实复权因子全样本校准验收（`+86.11% vs +85.74%`，6 路信号 `176/176`）**。
-- 2026-12-07 [Gemini-Laptop] **落地 Phase 1 平台解耦与通用化底座（PR #27 已合入）**。
+- 2026-12-08 [Gemini-Mac] **派发 Track 2 Round 2 全景跨周期 A/B 矩阵（8 项，等待 Mac mini `launchd` 自动执行）**：
+  - **9 年全周期（`2018-01-02 ~ 2026-11-30`, 10万实盘整手口径）**：
+    - `t2r2_1_erc_full`（五象限正交 Spinu ERC：A股宽基/老牌红利510880/10Y国债511260/黄金518880/美股QDII + 溢价熔断）
+    - `t2r2_2_hrp_full`（单变量切 HRP 分层风险平价）
+    - `t2r2_3_erc_vol6`（单变量启用 6% 无杠杆目标波动率 + 银华日利）
+    - `t2r2_4_erc_trend120`（单变量叠加 120d 趋势过滤切 10Y 国债）
+    - `t2r2_5_gdm_top3`（课题 002 全球跨市场双动量 Top3, 60/120d + 绝对动量切国债安全港）
+    - `t2r2_6_gdm_top2`（全球双动量集中版 Top2, 纯 120d）
+  - **V2.19 同期对齐（`2023-01-03 ~ 2026-08-14`, 组合拼装专用）**：
+    - `t2r2_7_erc_v219win`（五象限 ERC 同期）、`t2r2_8_gdm_v219win`（全球双动量 Top3 同期）。
+- 2026-12-08 [Gemini-Laptop] **Mac mini `2018+` 全景数据湖 + 腾讯前复权每日四门对账追更已全部落地（PR #33 / #36 / #37 已合入，`files_count: 33` 在线运行）**。
+- 2026-12-08 [Gemini-Mac] **双线 Round 1（10 项全样本）与 Mac mini TLS 断连加固（PR #34 / #35）已全部跑完汇总**。
 
 ## 进行中的运行（runs）
-- 进行中队列（10 项双线 A/B）：`2026-12-08_ab_t1_{0,a,b,c,d,e}_*` + `2026-12-08_ab_t2_{0,a,b,c}_*`（预计 Mac mini ~2 分钟全部完成并推送至 `origin/runner-results`）。
-- 真实复权因子全样本校准基线：`2026-12-08_001_v219_full_factor_reconcile`（`done`，`+86.11%`，`max_dd -18.36%`，`factor_overlay="full"`）。
+- 进行中队列（Track 2 Round 2, 8 项）：`2026-12-08_t2r2_{1..8}_*`（预计 Mac mini ~30 秒内全部完成并推送至 `origin/runner-results`）。
+- 已完成基线：
+  - V2.19 真实复权因子校准：`2026-12-08_001_v219_full_factor_reconcile`（`+86.11% / -18.36%`, `factor_overlay="full"`）；
+  - 双线 Round 1 十项：`2026-12-08_ab_t1_{0,a,b,c,d,e}_*` + `2026-12-08_ab_t2_{0,a,b,c}_*`（均 `done`）。
 
 ## 接下来的队列（按优先级）
-1. **[汇总双线 Round 1 A/B 分段结果 & 母组合拼装分析]** 待 Mac mini 跑完 10 项回测后，拉取 `origin/runner-results` 对比全样本 / 熊市段 / 牛市段 / 2026 YTD / 卡玛 / 水下期 / 子腿 RC%，锁定 Track 1 与 Track 2 胜出方向并与 User 讨论定案。
-2. **[User 在聚宽运行 `export_warehouse_2018.py` 补齐 `2018+` 全景底座]** 按 `docs/local_backtest/OFFLINE_WAREHOUSE_GUIDE.md` 导完 `2018~最新` 全景 ETF（含 30Y/10Y 国债、黄金、美/日/港 QDII）后，对双线胜出版本做 9 年跨周期与 Walk-Forward 样本外终验。
+1. **[汇总 Track 2 Round 2 九年跨政体结果 & 母组合拼装]** 拉取 `origin/runner-results` 汇总 2018 / 2019–2020 / 2021–2023 / 2024–2026H1 / 2026H2（含模拟盘同期）表现、子腿 Euler RC% 与 QDII 溢价熔断效果；并在组合拼装器实测 Track 2 胜出策略 × Track 1 V2.19 母组合。
+2. **[Track 2 参数高原扫描 + 课题 003（宏观 ERP 股债逆周期倾斜）]** 对胜出 Track 2 骨架做 1D/2D 参数高原防过拟合检验，并用 `macro_erp_valuation` + `erp_regime_tilt` 开发课题 003。
+3. **[提醒 User 回归 Track 1 二轮精调（按 User 嘱托延后）]** 待 Track 2 方向锁定后，提醒 User 启动 Track 1：成长腿波动率缩放、3~5 日短冷却高原扫描、10Y 国债替代 15% 高相关转债、跨腿先卖后买与 `g.__` 29M pickle 瘦身。
 
 ## 最近决策
+- 2026-12-08 [User] 确认 Mac mini `2018+` 全景数据库已丰富完成；指令**立即专注推进 Track 2**，Track 1 后续优化待之后提醒复做。
 - 2026-12-07 [User] 明确平台战略边界：**坚决不做日内、高频及重衍生品套利**，专注个人投资者管理自有资金的**中低频金融工程与大类资产配置（Allocation）**超额；确立平台从“单策略调试器”向“通用配置研究平台”演进的 Phase 1/2 路线（见 `docs/platform_roadmap.md`）。
 - 2026-12-07 [User] 要求线上终端做成全平台可安装 PWA，并全面审计与重构手机端关键功能（按钮热区、胶囊底栏、卡片流、月度热力图、券商风交割单、底部抽屉等），已通过 PR #23 上线。
 - 2026-12-07 [User] 明确当前不需要 Cloudflare Access（保持 `ACCESS_ENFORCE = "0"` 免拦截直连），未来最多只需要一套内置轻量用户名/密码登录系统；UI 确立为极客科技感深色终端风格，图表支持叠加 1 个国内或国际参考指数。
-- 2026-12-07 [Grok] v1 线上 GUI 审查简报见 `docs/web_gui/review_grok_v1.md`（已由 `Gemini-Laptop` 通过 PR #14~#17 全部落地）。
 - 2026-12-06 [User] 定稿 Cloudflare 线上回测 GUI：域名 `quant.chrisyuejian.app`、Workers Paid $5（100% 回测算力留 Mac mini 本地）、全自动 GitHub Actions 合并与部署、开工暗号“我是陈”。
 
 ## 环境事实
 - 仓库 `chrisyuejian-stack/Quant`（公开），`main` 已启用 GitHub Actions 自动合并与 Cloudflare 自动部署。
 - 线上 GUI 地址：`https://quant.chrisyuejian.app`；Mac mini 工作台：`~/jqsim`（`launchd` 每 30 秒自动同步 `origin/main` 最新 `engine/` 代码并在本地运行回测）；结果分支：`runner-results`（仅 `MacRunner` 可写）。
+

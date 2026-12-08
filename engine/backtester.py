@@ -63,6 +63,7 @@ def _build_jqdata_module(rt: JQRuntime) -> types.ModuleType:
     mod.get_index_stocks = rt.get_index_stocks
     mod.get_current_data = rt.get_current_data
     mod.get_price = rt.get_price
+    mod.attribute_history = rt.attribute_history
     mod.get_fundamentals = rt.get_fundamentals
     mod.get_valuation = rt.get_valuation
     mod.run_query = rt.run_query

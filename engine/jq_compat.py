@@ -628,6 +628,43 @@ class JQRuntime:
             return out
         return df
 
+    def attribute_history(
+        self,
+        security: str,
+        count: int,
+        unit: str = '1d',
+        fields=None,
+        skip_paused: bool = True,
+        df: bool = True,
+        fq: Optional[str] = 'pre',
+    ):
+        """JoinQuant attribute_history: daily historical bars for one security, strictly excluding today."""
+        end_dt = self.context.previous_date
+        if end_dt is None:
+            return pd.DataFrame() if df else {}
+        req_fields = list(fields) if fields is not None else ['open', 'close', 'volume', 'money']
+        if skip_paused and 'paused' not in req_fields:
+            fetch_fields = req_fields + ['paused']
+        else:
+            fetch_fields = req_fields
+        out = self.get_price(
+            security,
+            end_date=end_dt,
+            count=count,
+            frequency='daily',
+            fields=fetch_fields,
+            skip_paused=skip_paused,
+            fq=fq,
+            panel=False,
+        )
+        if not out.empty and skip_paused and 'paused' in out.columns:
+            out = out[out['paused'].fillna(0) == 0]
+            if 'paused' not in req_fields:
+                out = out.drop(columns=['paused'])
+        if df:
+            return out
+        return {col: out[col].to_numpy() for col in out.columns}
+
     def get_fundamentals(self, query_obj: QueryObject, date=None, statDate=None) -> pd.DataFrame:
         q_date = self._safe_date(date)
         codes_filter = None

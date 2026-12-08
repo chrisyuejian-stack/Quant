@@ -1,0 +1,39 @@
+{
+  "name": "全天候风险平价多资产配置 v1",
+  "category": "asset_allocation",
+  "description": "月度等波风险平价 + 均线趋势过滤，自适应兼容现有 ETF 池与 Phase 2 全景国债/黄金/QDII 底座",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "params": [
+    { "key": "vol_window", "label": "波动率窗口 (vol_window)", "type": "int", "default": 60, "placeholder": "默认 60 (如 20/40/60/120)" },
+    { "key": "trend_window", "label": "趋势均线窗口 (trend_window)", "type": "int", "default": 120, "placeholder": "默认 120 (0=关闭)" },
+    { "key": "equity_cap", "label": "权益总上限 (equity_cap)", "type": "float", "default": 0.55, "placeholder": "默认 0.55" },
+    { "key": "defensive_floor", "label": "债券防御底仓 (defensive_floor)", "type": "float", "default": 0.30, "placeholder": "默认 0.30" },
+    { "key": "downtrend_scale", "label": "破位缩放系数 (downtrend_scale)", "type": "float", "default": 0.50, "placeholder": "默认 0.50" }
+  ],
+  "presets": [
+    {
+      "id": "aw_rp_full",
+      "name": "全天候风险平价 · 全样本 (2023~2026)",
+      "description": "60日波动率 + 120日趋势过滤 + 30%防御底仓",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000300.XSHG",
+        "params_override": { "vol_window": 60, "trend_window": 120, "equity_cap": 0.55, "defensive_floor": 0.30 }
+      }
+    },
+    {
+      "id": "aw_rp_conservative",
+      "name": "全天候保守稳健版 (权益≤40% / 防御≥50%)",
+      "description": "面向低回撤个人稳健资金的风险预算配置",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000300.XSHG",
+        "params_override": { "vol_window": 60, "trend_window": 120, "equity_cap": 0.40, "defensive_floor": 0.50 }
+      }
+    }
+  ]
+}

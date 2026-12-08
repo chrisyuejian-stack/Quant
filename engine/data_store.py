@@ -247,6 +247,24 @@ class DataStore:
         p = self._find_file('conbond_daily_price')
         self.conbond_price_df = pd.read_csv(p) if p else pd.DataFrame()
 
+        p = self._find_file('macro_erp_valuation')
+        if p:
+            df = pd.read_csv(p)
+            if 'date' in df.columns:
+                df['date'] = df['date'].astype(str).str.slice(0, 10)
+            self.macro_erp_df = df
+        else:
+            self.macro_erp_df = pd.DataFrame()
+
+    def get_macro_erp(self, date_str: str) -> Optional[dict]:
+        if self.macro_erp_df.empty or 'date' not in self.macro_erp_df.columns:
+            return None
+        sub = self.macro_erp_df[self.macro_erp_df['date'] <= str(date_str)[:10]]
+        if sub.empty:
+            return None
+        row = sub.iloc[-1].to_dict()
+        return {k: (None if pd.isna(v) else v) for k, v in row.items()}
+
     # ------------------------------------------------------------------
     # 行情面板 (N_days x N_codes float32)
     # ------------------------------------------------------------------
@@ -255,11 +273,17 @@ class DataStore:
         etf_file = self._find_file('px_index_etf')
         if etf_file:
             px_files.append(etf_file)
+        alloc_etf_file = self._find_file('px_alloc_etf')
+        if alloc_etf_file:
+            px_files.append(alloc_etf_file)
         px_files.extend(self._find_year_files('px_stock'))
         factor_files = self._find_year_files('px_factor')
         etf_factor = self._find_file('px_index_etf_factor')
         if etf_factor:
             factor_files.append(etf_factor)
+        alloc_factor = self._find_file('px_alloc_etf_factor')
+        if alloc_factor:
+            factor_files.append(alloc_factor)
 
         all_src = px_files + factor_files
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')

@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_rf_w05_e2_v4_trileg_45_30_25",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v4.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.45,
+    "w_tsmom": 0.3,
+    "w_sector": 0.25,
+    "w_stock": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track E] 前沿纯ETF耦合45/30/25(R2拼装理论Sharpe>2.0直面实盘现金池) [2026封存]"
+}

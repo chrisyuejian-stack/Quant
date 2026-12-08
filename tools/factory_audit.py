@@ -214,19 +214,24 @@ def _load_job_spec(run_id: str) -> dict[str, Any]:
 
 
 def _fetch_curve_daily_returns(run_id: str) -> dict[str, float] | None:
+    import time
     url = f'{R2_BASE}/{run_id}/artifacts/curve.json'
     raw_text = None
-    try:
-        res = subprocess.run(
-            ['curl', '-4', '-sS', '-m', '10', '-H', 'Accept: application/json', url],
-            capture_output=True,
-            text=True,
-            timeout=12,
-        )
-        if res.returncode == 0 and res.stdout.strip().startswith('{'):
-            raw_text = res.stdout
-    except Exception:
-        raw_text = None
+    for attempt in range(3):
+        try:
+            res = subprocess.run(
+                ['curl', '-4', '-sS', '-m', '12', '-H', 'Accept: application/json', url],
+                capture_output=True,
+                text=True,
+                timeout=14,
+            )
+            if res.returncode == 0 and res.stdout.strip().startswith('{'):
+                raw_text = res.stdout
+                break
+        except Exception:
+            pass
+        if attempt < 2:
+            time.sleep(0.3 * (attempt + 1))
 
     try:
         if raw_text is None:
@@ -390,7 +395,7 @@ def harvest() -> None:
     curve_map: dict[str, dict[str, float] | None] = {}
     if bench_rets is not None:
         fetch_ids = [rid for rid, _, _, s, _ in raw_items if s and rid != BENCHMARK_ANCHOR_17_25_ID]
-        with ThreadPoolExecutor(max_workers=12) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             for rid, rets in zip(fetch_ids, pool.map(_fetch_curve_daily_returns, fetch_ids)):
                 curve_map[rid] = rets
 

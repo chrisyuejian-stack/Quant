@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_t1r3_10_ultrasat_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.24_ultrasat_jq.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[T1R3-10 十年全基本面压力测试] V2.24 UltraSat 聚宽直贴版直面 2017小盘熊(-17.4%)+2018(-36.9%)连续两年大熊市"
+}

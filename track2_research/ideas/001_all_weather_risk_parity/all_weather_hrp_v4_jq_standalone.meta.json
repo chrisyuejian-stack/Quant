@@ -1,0 +1,40 @@
+{
+  "name": "全天候五象限 HRP v4 聚宽云端自包含部署版",
+  "category": "asset_allocation",
+  "description": "零外部依赖单文件，可直接全文粘贴至聚宽云端跑模拟盘/实盘；默认 w60/b05（12年 +150.52%/-4.41% Calmar 1.822），可一键切换 w90/b03（12/12 全正年）",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    { "key": "cov_window", "label": "协方差窗口 (60=高卡玛 / 90=12/12全正年)", "type": "int", "default": 60, "placeholder": "60" },
+    { "key": "abs_band", "label": "绝对偏离带 (0.05配w60 / 0.03配w90)", "type": "float", "default": 0.05, "placeholder": "0.05" },
+    { "key": "rel_band", "label": "相对偏离带 (rel_band)", "type": "float", "default": 0.15, "placeholder": "0.15" },
+    { "key": "qdii_soft_cap", "label": "QDII溢价软降仓阈值% (qdii_soft_cap)", "type": "float", "default": 3.0, "placeholder": "3.0" },
+    { "key": "qdii_hard_halt", "label": "QDII溢价硬熔断阈值% (qdii_hard_halt)", "type": "float", "default": 6.0, "placeholder": "6.0" }
+  ],
+  "presets": [
+    {
+      "id": "hrp_standalone_w60_12y",
+      "name": "HRP v4 独立版 w60/b05 (12年压力检验)",
+      "description": "验证与 all_weather_erc_v4.py 逐比特零误差等价",
+      "spec": {
+        "start_date": "2015-01-05",
+        "end_date": "2026-12-07",
+        "benchmark": "000300.XSHG",
+        "reconcile_against": null,
+        "params_override": { "cov_window": 60, "abs_band": 0.05 }
+      }
+    },
+    {
+      "id": "hrp_standalone_w90_12y",
+      "name": "HRP v4 独立版 w90/b03 (12/12全正年档)",
+      "description": "12 年全部自然年正收益极稳配置",
+      "spec": {
+        "start_date": "2015-01-05",
+        "end_date": "2026-12-07",
+        "benchmark": "000300.XSHG",
+        "reconcile_against": null,
+        "params_override": { "cov_window": 90, "abs_band": 0.03 }
+      }
+    }
+  ]
+}

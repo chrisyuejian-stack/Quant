@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_t1r3_11_ultrasat_23_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.24_ultrasat_jq.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[T1R3-11 主窗口同期对齐] V2.24 UltraSat 聚宽直贴版 2023~2026-08（供线上组合拼装器与 HRP v4 拼装）"
+}

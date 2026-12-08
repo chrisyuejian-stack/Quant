@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_t2_vfy_hrp_standalone_12y",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_hrp_v4_jq_standalone.py",
+  "start_date": "2015-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[聚宽独立单文件12年等价核验] HRP v4 零依赖单文件版 (w60/b05) 对照 t2_plat_hrp_w60_b05 (+150.52%/-4.41%)"
+}

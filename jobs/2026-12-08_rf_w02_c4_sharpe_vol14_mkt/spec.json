@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w02_c4_sharpe_vol14_mkt",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_c_sector_etf_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "sharpe_mom",
+    "lookback_win": 60,
+    "abs_ma_window": 60,
+    "top_k": 2,
+    "vol_scale_target": 0.14,
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track C] 行业夏普动量+14%单腿控波+沪深300 MA120熊市半仓盾牌(压降MaxDD至-14%内) [2026封存]"
+}

@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_c1_sharpe2_win48",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_c_sector_etf_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "sharpe_mom",
+    "lookback_win": 48,
+    "abs_ma_window": 48,
+    "vol_scale_target": 0.18,
+    "top_k": 2,
+    "rebalance_weeks": 2
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track C] c1 -20%窗口高原扰动(48d动量/48d均线/18%控波) [2026封存]"
+}

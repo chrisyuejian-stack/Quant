@@ -177,7 +177,7 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
 # ---------------------------------------------------------------------------
 def _git_list_factory_runs() -> list[str]:
     out = subprocess.check_output(
-        ['git', 'ls-tree', '--name-only', 'origin/runner-results', 'runs'],
+        ['git', 'ls-tree', '--name-only', 'origin/runner-results', 'runs/'],
         cwd=str(ROOT),
         text=True,
     )
@@ -202,22 +202,37 @@ def _git_show_json(run_id: str, fname: str) -> dict[str, Any] | None:
         return None
 
 
+def _load_job_spec(run_id: str) -> dict[str, Any]:
+    spec_path = ROOT / 'jobs' / run_id / 'spec.json'
+    if spec_path.exists():
+        try:
+            return json.loads(spec_path.read_text(encoding='utf-8'))
+        except Exception:
+            pass
+    return {}
+
+
 def _fetch_curve_daily_returns(run_id: str) -> dict[str, float] | None:
     url = f'{R2_BASE}/{run_id}/artifacts/curve.json'
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'QuantFactory/1.0'})
-        with urllib.request.urlopen(req, timeout=8) as r:
+        req = urllib.request.Request(
+            url,
+            headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'},
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
             data = json.loads(r.read().decode('utf-8'))
         dates = data.get('dates') or []
-        vals = data.get('strategy_nav') or data.get('strategy_pct') or []
+        is_pct = False
+        vals = data.get('total_value') or data.get('strategy_nav') or []
+        if not vals:
+            vals = data.get('strategy_ret') or data.get('strategy_pct') or []
+            is_pct = True
         if not dates or len(dates) != len(vals):
             return None
-        # Convert cumulative pct or nav to daily returns
         rets: dict[str, float] = {}
-        is_pct = abs(vals[0]) < 20.0 and min(vals) < 0.5
-        prev = (1.0 + vals[0] / 100.0) if is_pct else float(vals[0])
+        prev = (1.0 + float(vals[0]) / 100.0) if is_pct else float(vals[0])
         for d, v in zip(dates[1:], vals[1:]):
-            cur = (1.0 + v / 100.0) if is_pct else float(v)
+            cur = (1.0 + float(v) / 100.0) if is_pct else float(v)
             if prev > 0:
                 rets[str(d)[:10]] = (cur / prev) - 1.0
             prev = cur
@@ -242,7 +257,7 @@ def _blend_metrics(bench_rets: dict[str, float], cand_rets: dict[str, float], w_
     def sharpe(xs: list[float]) -> float:
         m = sum(xs) / len(xs)
         s = math.sqrt(sum((x - m) ** 2 for x in xs) / max(1, len(xs) - 1))
-        return (m / s) * math.sqrt(252.0) if s > 1e-12 else 0.0
+        return (m / s) * math.sqrt(244.0) if s > 1e-12 else 0.0
 
     blend = [(1.0 - w_cand) * x + w_cand * y for x, y in zip(b, c)]
     return corr, sharpe(blend) - sharpe(b), sharpe(blend)
@@ -344,24 +359,59 @@ def harvest() -> None:
     rows: list[dict[str, Any]] = []
     track_counts: dict[str, int] = defaultdict(int)
 
-    raw_items: list[tuple[str, str, str, dict[str, Any], dict[str, Any]]] = []
+    raw_items: list[tuple[str, str, str, dict[str, Any] | None, dict[str, Any]]] = []
     for rid in run_ids:
         s = _git_show_json(rid, 'summary.json')
         st = _git_show_json(rid, 'status.json') or {}
-        if not s:
+        if not s and st.get('status') not in ('failed', 'error', 'cancelled') and not st.get('error'):
             continue
         wave, track = _parse_wave_track(rid)
         track_counts[track] += 1
         raw_items.append((rid, wave, track, s, st))
 
     for rid, wave, track, s, st in raw_items:
+        spec = _load_job_spec(rid)
+        if not s:
+            err_msg = str(st.get('error') or st.get('status') or 'missing summary')
+            row = {
+                'run_id': rid,
+                'wave': wave,
+                'track': track,
+                'strategy': spec.get('strategy', ''),
+                'start_date': spec.get('start_date', ''),
+                'end_date': spec.get('end_date', ''),
+                'total_ret_pct': 0.0,
+                'cagr_pct': 0.0,
+                'max_dd_pct': 0.0,
+                'calmar': 0.0,
+                'sharpe_rf0': 0.0,
+                'uw_days': 0,
+                'disc_ret_pct': 0.0,
+                'disc_dd_pct': 0.0,
+                'val_ret_pct': 0.0,
+                'val_dd_pct': 0.0,
+                'pos_years': '0/0',
+                'trades': 0,
+                'fee': 0.0,
+                'rejected': 0,
+                'corr_v2': '',
+                'blend_d_sharpe': None,
+                'error': err_msg[:240],
+                'params': json.dumps(spec.get('params_override') or {}, ensure_ascii=False),
+            }
+            row['verdict'] = _grade_row(track, row, track_counts[track])
+            rows.append(row)
+            continue
+
         ann = s.get('annual', {})
         disc_ret, disc_dd, disc_pos, disc_cnt = _compound_regime(ann, 2014, 2022)
         val_ret, val_dd, val_pos, val_cnt = _compound_regime(ann, 2023, 2025)
         tr = s.get('trades', {})
         trades_n = int(tr.get('count', 0)) if isinstance(tr, dict) else int(tr or 0)
         fee = float(tr.get('total_fee', 0.0)) if isinstance(tr, dict) else 0.0
-        rej = int(tr.get('rejected_insufficient_cash', 0)) if isinstance(tr, dict) else 0
+        rej = int((tr.get('rejected_insufficient_cash') or 0) if isinstance(tr, dict) else 0)
+        err_cnt = int((tr.get('error_count') or 0) if isinstance(tr, dict) else 0)
+        err_str = str(st.get('error') or (f'runtime error_count={err_cnt}' if err_cnt > 0 else ''))
 
         corr = None
         d_shp = None
@@ -372,18 +422,22 @@ def harvest() -> None:
                 if bm:
                     corr, d_shp, _ = bm
 
+        strat_str = str(s.get('strategy') or spec.get('strategy') or '')
+        if '/Quant/' in strat_str:
+            strat_str = strat_str.split('/Quant/', 1)[1]
+
         row = {
             'run_id': rid,
             'wave': wave,
             'track': track,
-            'strategy': s.get('strategy', ''),
+            'strategy': strat_str,
             'start_date': s.get('start_date', ''),
             'end_date': s.get('end_date', ''),
             'total_ret_pct': round(float(s.get('total_return_pct', 0.0)), 2),
             'cagr_pct': round(float(s.get('annualized_return_pct', 0.0)), 2),
             'max_dd_pct': round(float(s.get('max_drawdown_pct', 0.0)), 2),
-            'calmar': round(float(s.get('calmar_ratio', 0.0)), 3),
-            'sharpe_rf0': round(float(s.get('sharpe_rf0', 0.0)), 3),
+            'calmar': round(float(s.get('calmar_ratio') or 0.0), 3),
+            'sharpe_rf0': round(float(s.get('sharpe_rf0') or 0.0), 3),
             'uw_days': int(s.get('max_underwater_days', 0)),
             'disc_ret_pct': round(disc_ret, 2),
             'disc_dd_pct': round(disc_dd, 2),
@@ -395,7 +449,7 @@ def harvest() -> None:
             'rejected': rej,
             'corr_v2': round(corr, 3) if corr is not None else '',
             'blend_d_sharpe': round(d_shp, 4) if d_shp is not None else None,
-            'error': str(st.get('error') or ''),
+            'error': err_str,
             'params': json.dumps(s.get('params_override') or {}, ensure_ascii=False),
         }
         row['verdict'] = _grade_row(track, row, track_counts[track])
@@ -437,7 +491,7 @@ def harvest() -> None:
         lines.append('| Run ID | 赛道 | 结论 | 年化 | 最大回撤 | Calmar | Sharpe | 探索(`<=22`) | 验证(`23~25`) | 正年 | 相关(v2) | 20%拼装ΔSharpe |')
         lines.append('|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
         for r in sorted(promising, key=lambda x: (-x['sharpe_rf0'], -x['calmar'])):
-            ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.3f}"
+            ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.4f}"
             cr = '—' if r['corr_v2'] == '' else f"{r['corr_v2']:.3f}"
             lines.append(
                 f"| `{r['run_id']}` | {r['track']} | {r['verdict']} | {r['cagr_pct']:+.2f}% | {r['max_dd_pct']:.2f}% | "
@@ -450,13 +504,15 @@ def harvest() -> None:
 
     lines.append('## 全量实验台账（含失败与证伪项）')
     if rows:
-        lines.append('| Run ID | 波次 | 赛道 | 结论 | 区间 | 年化 | MaxDD | Calmar | Sharpe | 探索(`<=22`) | 验证(`23~25`) | 笔数 | 拒单 |')
-        lines.append('|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|')
+        lines.append('| Run ID | 波次 | 赛道 | 结论 | 区间 | 年化 | MaxDD | Calmar | Sharpe | 探索(`<=22`) | 验证(`23~25`) | 相关(v2) | 20%ΔSharpe | 笔数 | 拒单 |')
+        lines.append('|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
         for r in rows:
+            ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.4f}"
+            cr = '—' if r['corr_v2'] == '' else f"{r['corr_v2']:.3f}"
             lines.append(
                 f"| `{r['run_id']}` | {r['wave']} | {r['track']} | {r['verdict']} | {r['start_date'][:4]}~{r['end_date'][:4]} | "
                 f"{r['cagr_pct']:+.2f}% | {r['max_dd_pct']:.2f}% | {r['calmar']:.3f} | {r['sharpe_rf0']:.3f} | "
-                f"{r['disc_ret_pct']:+.1f}% | {r['val_ret_pct']:+.1f}% | {r['trades']} | {r['rejected']} |"
+                f"{r['disc_ret_pct']:+.1f}% | {r['val_ret_pct']:+.1f}% | {cr} | {ds} | {r['trades']} | {r['rejected']} |"
             )
     else:
         lines.append('_等待 Wave 1 完赛。_')

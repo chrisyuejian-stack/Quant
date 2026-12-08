@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w02_a3_tsmom_cost2x",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "60,120,240",
+    "rebalance_freq": "monthly",
+    "rebal_band": 0.02,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track A] a2 双倍滑点佣金摩擦压力测试 + 2%紧带宽检验 [2026封存]"
+}

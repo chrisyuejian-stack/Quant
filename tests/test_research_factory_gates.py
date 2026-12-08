@@ -87,3 +87,75 @@ def test_track_b_all_four_alpha_families_scoring():
         assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
         assert np.isfinite(scores.values).all()
 
+
+def test_track_b_v2_alpha_families_scoring():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    p = FACTORY_DIR / 'track_b_ortho_alpha_v2.py'
+    spec = importlib.util.spec_from_file_location('track_b_v2_mod', str(p))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    rng = np.random.default_rng(7)
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=65)
+    rets = rng.normal(0.0005, 0.02, size=(65, len(codes) + 1))
+    px = 10.0 * np.exp(np.cumsum(rets, axis=0))
+    piv = pd.DataFrame(px, index=dates, columns=codes + ['000300.XSHG'])
+
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 300, len(codes)),
+        'pe_ratio': rng.uniform(8, 35, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(6.0, 25.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'inc_revenue_year_on_year': rng.uniform(8.0, 45.0, len(codes)),
+        'inc_net_profit_year_on_year': rng.uniform(12.0, 60.0, len(codes)),
+        'debt_to_assets': rng.uniform(0.2, 0.7, len(codes)),
+    })
+
+    for fam in ('cashcow_rev_shield', 'lowivol_rev_shield', 'ind_neutral_qval'):
+        scores = mod._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+
+
+def test_track_d_v2_qdii_guard_nonempty_prem_map():
+    import importlib.util
+
+    p = FACTORY_DIR / 'track_d_core_next_v2.py'
+    spec = importlib.util.spec_from_file_location('track_d_v2_mod', str(p))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    tgt = {'513500.XSHG': 0.20, '513100.XSHG': 0.15, '511260.XSHG': 0.35, '518880.XSHG': 0.28}
+    prem = {'513500.XSHG': 4.5, '513100.XSHG': 7.5, '518880.XSHG': 1.0}
+    out = mod._apply_qdii_guard_safe(tgt, prem, soft_cap=3.0, hard_halt=6.0, safe_dest='511360.XSHG')
+    assert isinstance(out, dict)
+    assert '513100.XSHG' not in out  # hard halted at 7.5% >= 6.0%
+    assert abs(out['513500.XSHG'] - 0.10) < 1e-6  # half tapered at 4.5%
+    assert abs(out['511360.XSHG'] - 0.25) < 1e-6  # 0.15 + 0.10 routed to short-bond shield
+
+
+def test_factory_wave_specs_integrity():
+    from collections import defaultdict
+    waves = defaultdict(list)
+    for spec_path in sorted(JOBS_DIR.glob('*_rf_w*/spec.json')):
+        spec = json.loads(spec_path.read_text(encoding='utf-8'))
+        jid = str(spec.get('job_id', ''))
+        strat_rel = str(spec.get('strategy', ''))
+        assert (ROOT / strat_rel).is_file(), f'{jid}: missing strategy file {strat_rel}'
+        for part in jid.split('_'):
+            if part.startswith('w') and part[1:].isdigit():
+                waves[part].append(jid)
+                break
+    for w, jids in sorted(waves.items()):
+        assert 12 <= len(jids) <= 20, f'Wave {w} has {len(jids)} jobs (must be 12..20)'
+
+

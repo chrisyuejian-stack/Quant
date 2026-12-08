@@ -10,3 +10,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_ab_t1_b_growth_guard,2026-12-08,Gemini-Mac,c198eb9,"{""growth_min_score"": 0.02, ""growth_single_max_share"": 0.5}",jq_local,2023-01-03~2026-08-14,73.06%,-17.68%,[T1-AB-B] 单变量B：成长腿门槛 0.02 + 单候选上限 50%（余量转红利缓冲，防弱信号单押）
 2026-12-08_ab_t1_c_breaker_cd10,2026-12-08,Gemini-Mac,788d9f3,"{""growth_breaker_cooldown_days"": 10}",jq_local,2023-01-03~2026-08-14,77.87%,-18.88%,[T1-AB-C] 单变量C：成长腿熔断后单标的 10 交易日冷却期（检验 2026-07 连续熔断锯齿）
 2026-12-08_ab_t1_d_pure_etf,2026-12-08,Gemini-Mac,651e449,"{""disable_active_stocks"": true}",jq_local,2023-01-03~2026-08-14,56.09%,-21.48%,[T1-AB-D] 单变量D：10万资金纯ETF化（去主动小盘股，预算全转 1000ETF）
+2026-12-08_ab_t1_e_no_conbond,2026-12-08,Gemini-Mac,72dfd40,"{""conbond_fixed_weight"": 0.0}",jq_local,2023-01-03~2026-08-14,91.36%,-20.79%,[T1-AB-E] 单变量E：移除固定 15% 转债仓位（检验假防御转债对净值/回撤的真实影响）

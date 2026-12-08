@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t1_e_no_conbond",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "72dfd40",
-  "updated_at": "2026-12-08T06:22:21Z",
-  "started_at": "2026-12-08T06:22:21Z"
+  "updated_at": "2026-12-08T06:22:46Z",
+  "finished_at": "2026-12-08T06:22:46Z",
+  "elapsed_seconds": 18.0,
+  "total_return_pct": 91.36,
+  "max_drawdown_pct": -20.79
 }

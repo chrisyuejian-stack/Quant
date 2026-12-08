@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_a3_tsmom_halfconc_ewma",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "76c43df",
+  "updated_at": "2026-12-08T18:17:23Z",
+  "finished_at": "2026-12-08T18:17:23Z",
+  "elapsed_seconds": 2.57,
+  "total_return_pct": 124.03,
+  "max_drawdown_pct": -9.53
+}

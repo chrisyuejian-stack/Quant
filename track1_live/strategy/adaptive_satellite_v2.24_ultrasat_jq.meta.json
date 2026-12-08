@@ -1,0 +1,51 @@
+{
+  "name": "Adaptive Satellite V2.24 UltraSat MMF (聚宽直贴定稿卫星版)",
+  "category": "adaptive_satellite",
+  "description": "默认参数已预置为 UltraSat MMF 最优配置（去红利/去转债进银华日利 + 成长20日控波 + 主动小盘100%常驻 + 先卖后买 + g.__ 29M 瘦身），可直接全文粘贴进聚宽开跑模拟盘/实盘；9年 +178.76%/-19.62% Sharpe 0.843",
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "params": [
+    { "key": "active_min_allocation", "label": "主动小盘底线 (1.0=UltraSat常驻 / 0.5=PureSat保守)", "type": "float", "default": 1.0, "placeholder": "1.0" },
+    { "key": "growth_vol_target_ann", "label": "成长腿20日目标年化波动率", "type": "float", "default": 0.20, "placeholder": "0.20" },
+    {
+      "key": "defensive_mode",
+      "label": "现金与防御管理模式",
+      "type": "select",
+      "default": "mmf_only",
+      "options": [
+        { "value": "mmf_only", "label": "mmf_only（默认：闲置满1手进银华日利511880）" },
+        { "value": "cash_only", "label": "cash_only（纯现金下界）" }
+      ]
+    },
+    { "key": "conbond_fixed_weight", "label": "转债权重（默认 0.0）", "type": "float", "default": 0.0, "placeholder": "0.0" },
+    { "key": "cross_leg_sell_first", "label": "跨腿两阶段先卖后买", "type": "boolean", "default": true },
+    { "key": "slim_pickle_caches", "label": "g.__ 29M 状态瘦身", "type": "boolean", "default": true }
+  ],
+  "presets": [
+    {
+      "id": "v224_ultrasat_10y",
+      "name": "V2.24 UltraSat 十年全基本面压力测试 (2017~2026)",
+      "description": "直面 2017 蓝筹牛/小盘熊 + 2018 去杠杆熊 + 2022 股债双杀 + 2026H2 回撤",
+      "spec": {
+        "start_date": "2017-01-03",
+        "end_date": "2026-12-07",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {}
+      }
+    },
+    {
+      "id": "v224_ultrasat_23_26",
+      "name": "V2.24 UltraSat 主窗口对齐 (2023~2026-08)",
+      "description": "供 Web 控制台组合拼装器与 HRP v4 逐日拼装",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {}
+      }
+    }
+  ]
+}

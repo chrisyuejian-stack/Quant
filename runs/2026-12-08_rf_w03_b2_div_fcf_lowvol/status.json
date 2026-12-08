@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_b2_div_fcf_lowvol",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "25df640",
+  "updated_at": "2026-12-08T18:17:59Z",
+  "finished_at": "2026-12-08T18:17:59Z",
+  "elapsed_seconds": 5.86,
+  "total_return_pct": 94.95,
+  "max_drawdown_pct": -15.37
+}

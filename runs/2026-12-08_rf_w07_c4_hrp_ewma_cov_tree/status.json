@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_c4_hrp_ewma_cov_tree",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "091c7dc",
+  "updated_at": "2026-12-08T22:19:59Z",
+  "finished_at": "2026-12-08T22:19:59Z",
+  "elapsed_seconds": 3.71,
+  "total_return_pct": 159.19,
+  "max_drawdown_pct": -12.22
+}

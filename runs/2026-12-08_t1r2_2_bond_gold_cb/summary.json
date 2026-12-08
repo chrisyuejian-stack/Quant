@@ -1,0 +1,126 @@
+{
+  "total_return_pct": 86.07,
+  "benchmark_return_pct": 23.69,
+  "excess_return_pct": 50.43,
+  "annualized_return_pct": 18.88,
+  "max_drawdown_pct": -15.16,
+  "max_drawdown_date": "2024-09-18",
+  "calmar_ratio": 1.245,
+  "max_underwater_days": 350,
+  "sharpe_rf0": 1.024,
+  "sharpe_rf04": 0.808,
+  "final_value": 186072.1,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 6.77,
+      "benchmark_pct": -6.28,
+      "excess_pct": 13.05,
+      "max_dd_pct": -8.74
+    },
+    "2024": {
+      "strategy_pct": 15.66,
+      "benchmark_pct": 1.2,
+      "excess_pct": 14.46,
+      "max_dd_pct": -13.43
+    },
+    "2025": {
+      "strategy_pct": 38.46,
+      "benchmark_pct": 27.49,
+      "excess_pct": 10.98,
+      "max_dd_pct": -11.15
+    },
+    "2026": {
+      "strategy_pct": 8.82,
+      "benchmark_pct": 2.3,
+      "excess_pct": 6.53,
+      "max_dd_pct": -13.71
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -2.56,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -14.62
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 90.97,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -13.71
+    }
+  },
+  "trades": {
+    "count": 535,
+    "total_fee": 2212.32,
+    "realized_pnl": 86411.88,
+    "buy_count": 270,
+    "sell_count": 265,
+    "error_count": 0,
+    "warn_count": 1006
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.21.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "bond_gold_cb"
+  },
+  "elapsed_seconds": 17.65,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "红利缓冲": [
+      "515080.XSHG",
+      "510880.XSHG"
+    ],
+    "长债防御": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "黄金防御": [
+      "518880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.21 (跨腿先卖后买 + 跨资产防御升级)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_t1r2_2_bond_gold_cb",
+  "code_sha": "611b1ca",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

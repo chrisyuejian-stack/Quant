@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_c1_c4_plateau_lo",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "33d60d2",
+  "updated_at": "2026-12-08T18:19:01Z",
+  "finished_at": "2026-12-08T18:19:01Z",
+  "elapsed_seconds": 3.67,
+  "total_return_pct": 74.66,
+  "max_drawdown_pct": -12.58
+}

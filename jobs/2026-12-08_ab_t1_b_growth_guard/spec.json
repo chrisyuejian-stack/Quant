@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_ab_t1_b_growth_guard",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "growth_min_score": 0.02,
+    "growth_single_max_share": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[T1-AB-B] 单变量B：成长腿门槛 0.02 + 单候选上限 50%（余量转红利缓冲，防弱信号单押）"
+}

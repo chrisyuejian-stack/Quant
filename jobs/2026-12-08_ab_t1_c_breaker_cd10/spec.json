@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_ab_t1_c_breaker_cd10",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "growth_breaker_cooldown_days": 10
+  },
+  "reconcile_against": null,
+  "notes": "[T1-AB-C] 单变量C：成长腿熔断后单标的 10 交易日冷却期（检验 2026-07 连续熔断锯齿）"
+}

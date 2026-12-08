@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_ab_t2_b_aw_erc_vol8",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v2.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.08,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2-AB-B] 现代金融工程 v2：Ledoit-Wolf 收缩协方差 + Spinu 精确 ERC 风险平价 + 8% 目标波动率 + 3% 偏离带"
+}

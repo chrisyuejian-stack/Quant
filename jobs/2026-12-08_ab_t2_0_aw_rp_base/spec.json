@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_ab_t2_0_aw_rp_base",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_rp_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "vol_window": 60,
+    "trend_window": 120,
+    "equity_cap": 0.55,
+    "defensive_floor": 0.3
+  },
+  "reconcile_against": null,
+  "notes": "[T2-AB-0] 全天候风险平价基线 v1（60日倒数波动率 + 120日趋势过滤 + 30%防御底仓）"
+}

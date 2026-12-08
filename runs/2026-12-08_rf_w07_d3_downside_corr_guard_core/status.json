@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_d3_downside_corr_guard_core",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c26d445",
+  "updated_at": "2026-12-08T22:20:25Z",
+  "finished_at": "2026-12-08T22:20:25Z",
+  "elapsed_seconds": 2.25,
+  "total_return_pct": 99.08,
+  "max_drawdown_pct": -4.18
+}

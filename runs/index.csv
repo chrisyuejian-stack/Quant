@@ -93,3 +93,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t1r4_0_base_10y,2026-12-08,Gemini-Laptop,f523d28,{},jq_local,2017-01-03~2026-12-07,107.18%,-23.88%,"[Track1 Round4 S0基线 10年] V2.25默认基线(等价V2.24 UltraSat MMF, 25万)"
 2026-12-08_t1r4_1_delist_10y,2026-12-08,Gemini-Laptop,d73a821,"{""enable_delist_guard"": true}",jq_local,2017-01-03~2026-12-07,92.64%,-25.34%,[Track1 Round4 S1 10年] 新国九条退市防雷(隐含营收>=3亿+ROE>0+净利率>0+负债率<=75%)
 2026-12-08_t1r4_2_apr_guard_10y,2026-12-08,Gemini-Laptop,03f4459,"{""earnings_guard_mode"": ""april_only""}",jq_local,2017-01-03~2026-12-07,120.79%,-25.76%,[Track1 Round4 S2 10年] 4月财报雷季主动小盘空窗扫入511880
+2026-12-08_t1r4_3_janapr_guard_10y,2026-12-08,Gemini-Laptop,0a939e3,"{""earnings_guard_mode"": ""jan_apr""}",jq_local,2017-01-03~2026-12-07,160.55%,-26.5%,[Track1 Round4 S3 10年] 1月下半+4月双财报雷季空窗扫入511880

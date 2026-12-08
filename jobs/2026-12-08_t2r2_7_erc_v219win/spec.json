@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_t2r2_7_erc_v219win",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v3.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2R2-7] V2.19同期(2023~2026)：五象限全景 ERC，专供组合拼装器与 Track 1 V2.19 做母组合拼装与相关性检验"
+}

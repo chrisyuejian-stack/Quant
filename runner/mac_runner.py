@@ -39,28 +39,84 @@ def run_cmd(cmd, cwd=REPO_ROOT, check=True):
     return p
 
 
+def run_git_network_retry(cmd, retries: int = 6, base_delay: float = 2.0, check: bool = True):
+    last_p = None
+    for attempt in range(1, retries + 1):
+        p = run_cmd(cmd, check=False)
+        last_p = p
+        if p.returncode == 0:
+            return p
+        err_l = (p.stderr or '').lower()
+        transient = any(
+            k in err_l
+            for k in (
+                'ssl_error_syscall',
+                'ssl_connect',
+                'unexpected_eof',
+                'connection reset',
+                'timed out',
+                'unable to access',
+                'could not resolve',
+                'recv failure',
+                'gnutls',
+                'http2',
+            )
+        )
+        if not transient or attempt == retries:
+            break
+        wait_s = min(base_delay * attempt, 10.0)
+        print(f'[GIT RETRY {attempt}/{retries}] 网络抖动，{wait_s:.0f}s 后重试: {" ".join(cmd)}', flush=True)
+        time.sleep(wait_s)
+    if check and last_p is not None and last_p.returncode != 0:
+        raise RuntimeError(
+            f'Command failed ({last_p.returncode}): {" ".join(cmd)}\nSTDOUT:\n{last_p.stdout}\nSTDERR:\n{last_p.stderr}'
+        )
+    return last_p
+
+
 def now_iso():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def git_has_remote_branch(branch: str) -> bool:
-    p = run_cmd(['git', 'ls-remote', '--heads', 'origin', branch], check=False)
-    return p.returncode == 0 and bool(p.stdout.strip())
+    p = run_git_network_retry(['git', 'ls-remote', '--heads', 'origin', branch], retries=4, check=False)
+    if p is None or p.returncode != 0:
+        # Fallback to already-fetched remote-tracking ref so a transient TLS failure never drops branch history
+        chk = run_cmd(['git', 'rev-parse', '--verify', f'refs/remotes/origin/{branch}'], check=False)
+        return chk.returncode == 0
+    return bool(p.stdout.strip())
 
 
 def ensure_runner_branch(watch_branch: str, results_branch: str):
-    run_cmd(['git', 'fetch', 'origin', f'+refs/heads/{watch_branch}:refs/remotes/origin/{watch_branch}'])
+    # Reset any leftover dirty tracked files under runs/ from an interrupted prior push
+    run_cmd(['git', 'checkout', '--', 'runs/'], check=False)
+
+    run_git_network_retry(
+        ['git', 'fetch', 'origin', f'+refs/heads/{watch_branch}:refs/remotes/origin/{watch_branch}'],
+        retries=6,
+    )
     if results_branch == watch_branch:
-        run_cmd(['git', 'checkout', watch_branch])
-        run_cmd(['git', 'pull', '--ff-only', 'origin', watch_branch])
+        run_cmd(['git', 'checkout', '-f', watch_branch])
+        run_cmd(['git', 'reset', '--hard', f'origin/{watch_branch}'])
         return
 
-    if git_has_remote_branch(results_branch):
-        run_cmd(['git', 'fetch', 'origin', f'+refs/heads/{results_branch}:refs/remotes/origin/{results_branch}'])
-        run_cmd(['git', 'checkout', '-B', results_branch, f'origin/{results_branch}'])
+    # Fetch results branch directly (succeeds in 1 TLS handshake if it exists)
+    res_fetch = run_git_network_retry(
+        ['git', 'fetch', 'origin', f'+refs/heads/{results_branch}:refs/remotes/origin/{results_branch}'],
+        retries=6,
+        check=False,
+    )
+    has_remote_res = (
+        res_fetch is not None and res_fetch.returncode == 0
+    ) or (
+        run_cmd(['git', 'rev-parse', '--verify', f'refs/remotes/origin/{results_branch}'], check=False).returncode == 0
+    )
+
+    if has_remote_res:
+        run_cmd(['git', 'checkout', '-f', '-B', results_branch, f'origin/{results_branch}'])
         run_cmd(['git', 'merge', '--no-edit', f'origin/{watch_branch}'])
     else:
-        run_cmd(['git', 'checkout', '-B', results_branch, f'origin/{watch_branch}'])
+        run_cmd(['git', 'checkout', '-f', '-B', results_branch, f'origin/{watch_branch}'])
 
 
 def push_results(results_branch: str, paths_to_add, message: str):
@@ -71,12 +127,18 @@ def push_results(results_branch: str, paths_to_add, message: str):
     if not st.stdout.strip():
         return
     run_cmd(['git', 'commit', '-m', message])
-    for _ in range(3):
+    for attempt in range(1, 7):
         p = run_cmd(['git', 'push', '-u', 'origin', results_branch], check=False)
         if p.returncode == 0:
             return
-        run_cmd(['git', 'pull', '--rebase', 'origin', results_branch], check=False)
-    run_cmd(['git', 'push', '-u', 'origin', results_branch])
+        err_l = (p.stderr or '').lower()
+        if 'non-fast-forward' in err_l or 'rejected' in err_l:
+            run_git_network_retry(['git', 'pull', '--rebase', 'origin', results_branch], retries=4, check=False)
+        else:
+            wait_s = min(2.0 * attempt, 10.0)
+            print(f'[GIT PUSH RETRY {attempt}/6] 网络抖动，{wait_s:.0f}s 后重试 push', flush=True)
+            time.sleep(wait_s)
+    run_git_network_retry(['git', 'push', '-u', 'origin', results_branch], retries=3, check=True)
 
 
 def safe_push_results(results_branch: str, paths_to_add, message: str) -> Tuple[bool, Optional[str]]:

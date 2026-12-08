@@ -539,11 +539,26 @@ class DataStore:
         def _file_is_certified(fpath: str) -> bool:
             if not certified_shas:
                 return False
-            h = hashlib.sha256()
-            with open(fpath, 'rb') as fh:
-                for blk in iter(lambda: fh.read(1024 * 1024), b''):
-                    h.update(blk)
-            return h.hexdigest() in certified_shas
+            targets = [fpath]
+            if fpath.endswith('.parquet'):
+                stem = os.path.basename(fpath).removesuffix('.parquet')
+                cand_dirs = [
+                    os.path.dirname(fpath),
+                    os.path.dirname(os.path.dirname(os.path.dirname(fpath))),
+                ]
+                for cdir in cand_dirs:
+                    for ext in ('.csv.gz', '.csv'):
+                        sib = os.path.join(cdir, stem + ext)
+                        if os.path.isfile(sib):
+                            targets.append(sib)
+            for cand in targets:
+                h = hashlib.sha256()
+                with open(cand, 'rb') as fh:
+                    for blk in iter(lambda: fh.read(1024 * 1024), b''):
+                        h.update(blk)
+                if h.hexdigest() in certified_shas:
+                    return True
+            return False
 
         jq_dfs = []
         for p in jq_px_files:

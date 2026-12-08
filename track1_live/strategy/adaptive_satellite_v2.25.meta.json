@@ -1,0 +1,58 @@
+{
+  "name": "Adaptive Satellite V2.25 (主动小盘防雷与多因子升级研究)",
+  "category": "satellite_alpha",
+  "description": "基于 V2.24 UltraSat MMF（9年 +178.76%/-19.62%）的单变量主动小盘升级：新国九条退市防雷 / 财报季空窗避险 / 质量现金流 / 20日超跌反转 / 真实成长 / 低换手拥挤度",
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params": [
+    {
+      "key": "earnings_guard_mode",
+      "label": "财报季小盘空窗避险",
+      "type": "select",
+      "default": "none",
+      "options": ["none", "april_only", "jan_apr"]
+    },
+    {
+      "key": "enable_delist_guard",
+      "label": "新国九条退市防雷过滤",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "key": "weight_quality",
+      "label": "质量现金流因子权重",
+      "type": "number",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.05
+    },
+    {
+      "key": "weight_reversal",
+      "label": "20日超跌反转因子权重",
+      "type": "number",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.05
+    },
+    {
+      "key": "weight_growth",
+      "label": "营收/利润真实成长因子权重",
+      "type": "number",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.05
+    },
+    {
+      "key": "weight_turnover",
+      "label": "低换手拥挤度因子权重",
+      "type": "number",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.05
+    }
+  ]
+}

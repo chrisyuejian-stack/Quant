@@ -13,6 +13,8 @@ import type {
   ReferenceSeriesResponse,
   SignalsArtifact,
   StrategiesResponse,
+  SweepCreateRequest,
+  SweepCreateResponse,
   TransactionsArtifact,
 } from '../types';
 import v219Raw from '../mock/v219Data.json';
@@ -592,6 +594,17 @@ export async function cancelJob(jobId: string): Promise<void> {
     found.job.status = 'cancelled';
     found.job.updated_at = new Date().toISOString();
   }
+}
+
+export async function createSweep(payload: SweepCreateRequest): Promise<SweepCreateResponse> {
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<SweepCreateResponse>('/api/sweeps', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+  const sweepId = `swp_demo_${Date.now().toString(16).slice(-6)}`;
+  return { sweep_id: sweepId, count: 0, job_ids: [] };
 }
 
 export async function triggerSync(): Promise<void> {

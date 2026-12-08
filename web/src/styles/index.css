@@ -2131,6 +2131,10 @@ table.data-table th.num {
     width: 100%;
   }
 
+  .blender-mode-bar.blender-mode-bar-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .blender-control-group {
     width: 100%;
     flex-direction: column;
@@ -2143,4 +2147,15 @@ table.data-table th.num {
     gap: 6px;
   }
 }
+
+.sweep-heat-cell {
+  border-radius: 5px;
+  min-width: 78px;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.sweep-heat-cell:hover {
+  filter: brightness(1.16);
+}
+
 

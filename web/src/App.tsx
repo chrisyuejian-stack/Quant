@@ -272,9 +272,17 @@ export function App() {
             }
           >
             <CompareView
+              allJobs={Array.from(
+                new Map(
+                  [...(overview?.recent_jobs || []), ...jobs, ...doneJobs].map((x) => [x.job.job_id, x]),
+                ).values(),
+              )}
               allDoneJobs={doneJobs}
+              strategiesData={strategiesData}
               selectedIds={compareIds}
               onChangeSelected={setCompareIds}
+              onSelectJob={handleSelectJob}
+              onSweepCreated={refreshAll}
             />
           </Suspense>
         )}

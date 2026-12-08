@@ -188,6 +188,125 @@ publicRoutes.post("/jobs", async (c) => {
     201,
   );
 });
+const sweepScalar = z.union([
+  z.number().finite(),
+  z.string().trim().min(1).max(64),
+  z.boolean(),
+]);
+const sweepAxisSchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "Parameter key must be a valid identifier"),
+  values: z.array(sweepScalar).min(2).max(12),
+});
+publicRoutes.post("/sweeps", async (c) => {
+  const raw = await body(
+    c,
+    z.object({
+      author: specSchema.shape.author.optional(),
+      strategy: specSchema.shape.strategy,
+      start_date: specSchema.shape.start_date,
+      end_date: specSchema.shape.end_date,
+      initial_cash: specSchema.shape.initial_cash,
+      benchmark: specSchema.shape.benchmark,
+      price_mode: specSchema.shape.price_mode,
+      reconcile_against: specSchema.shape.reconcile_against,
+      base_params: z.record(z.string(), z.unknown()).default({}),
+      notes: z.string().max(2000).default(""),
+      sweep_name: z.string().trim().max(80).optional(),
+      axis_x: sweepAxisSchema,
+      axis_y: sweepAxisSchema.optional(),
+    }),
+  );
+  if (raw.start_date > raw.end_date)
+    fail(400, "INVALID_SPEC", "start_date must not exceed end_date");
+  if (raw.axis_y && raw.axis_y.key === raw.axis_x.key)
+    fail(400, "INVALID_SWEEP", "axis_x and axis_y must use distinct parameter keys");
+  const yVals = raw.axis_y ? raw.axis_y.values : [null];
+  const totalPoints = raw.axis_x.values.length * yVals.length;
+  if (totalPoints < 2 || totalPoints > 25)
+    fail(400, "INVALID_SWEEP", `Sweep grid size must be 2..25 (got ${totalPoints})`);
+
+  const accessEmail = (
+    c.req.header("Cf-Access-Authenticated-User-Email") ?? ""
+  ).trim();
+  const emailLocal = accessEmail.includes("@")
+    ? accessEmail.split("@")[0].trim()
+    : "";
+  const resolvedAuthor =
+    (!raw.author || raw.author === "User") && emailLocal
+      ? emailLocal.slice(0, 100)
+      : (raw.author ?? "User");
+
+  const datePart = now().slice(0, 10);
+  const randHex = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+  const sweepId = `swp_${datePart.replace(/-/g, "")}_${randHex}`;
+  const cleanName = (raw.sweep_name || raw.axis_x.key + (raw.axis_y ? `x${raw.axis_y.key}` : ""))
+    .replace(/[\[\]\r\n]/g, "")
+    .slice(0, 60);
+  const userNotes = raw.notes.trim();
+
+  const specs: z.infer<typeof specSchema>[] = [];
+  let seq = 0;
+  for (const yVal of yVals) {
+    for (const xVal of raw.axis_x.values) {
+      const jobId = `${datePart}_${randHex}_s${String(seq).padStart(2, "0")}`;
+      seq += 1;
+      const paramsOverride: Record<string, unknown> = {
+        ...raw.base_params,
+        [raw.axis_x.key]: xVal,
+        ...(raw.axis_y ? { [raw.axis_y.key]: yVal } : {}),
+      };
+      const tag = `[SWEEP:${sweepId} x=${raw.axis_x.key}:${JSON.stringify(xVal)}${
+        raw.axis_y ? ` y=${raw.axis_y.key}:${JSON.stringify(yVal)}` : ""
+      } name=${cleanName}]`;
+      const parsed = specSchema.safeParse({
+        job_id: jobId,
+        author: resolvedAuthor,
+        strategy: raw.strategy,
+        start_date: raw.start_date,
+        end_date: raw.end_date,
+        initial_cash: raw.initial_cash,
+        benchmark: raw.benchmark,
+        price_mode: raw.price_mode,
+        params_override: paramsOverride,
+        reconcile_against: raw.reconcile_against ?? null,
+        notes: userNotes ? `${tag} ${userNotes}` : tag,
+      });
+      if (!parsed.success)
+        fail(400, "INVALID_SPEC", "Invalid sweep task specification");
+      specs.push(parsed.data);
+    }
+  }
+
+  const sha = await new GitHub(c.env).createJobsBatch(
+    specs,
+    `[tools] GUI批量参数扫描 ${sweepId} (${specs.length}项)`,
+  );
+  try {
+    await c.env.DB.batch(
+      specs.map((s) => insertJob(c.env.DB, s, "gui", sha)),
+    );
+  } catch {
+    fail(
+      503,
+      "JOB_MIRROR_PENDING",
+      "Sweep committed to GitHub; D1 mirror pending. Sync before retrying.",
+    );
+  }
+  return c.json(
+    {
+      sweep_id: sweepId,
+      count: specs.length,
+      github_commit_sha: sha,
+      job_ids: specs.map((s) => s.job_id),
+    },
+    201,
+  );
+});
 publicRoutes.get("/jobs/:id", async (c) =>
   c.json(await mustDetail(c.env.DB, id(c.req.param("id")))),
 );

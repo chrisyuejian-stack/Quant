@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_vfy_hrp_standalone_12y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "cf48ed5",
+  "updated_at": "2026-12-08T12:45:56Z",
+  "finished_at": "2026-12-08T12:45:56Z",
+  "elapsed_seconds": 2.51,
+  "total_return_pct": 150.52,
+  "max_drawdown_pct": -4.41
+}

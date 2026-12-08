@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_t2_v4_erc_23_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2-Blend] 五象限 ERC v4 (严格T-2) V2.19同期对齐(2023~2026-08)：供组合拼装器逐日拼装与危机相关性测算"
+}

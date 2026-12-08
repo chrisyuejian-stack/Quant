@@ -65,6 +65,7 @@
 - 2026-12-08 [Gemini-Mac] 完成 V2.20 单变量 A/B 矩阵（`2026-12-08_ab_t1_{0,a,b,c,d,e}_*`，6 项全跑完，`factor_overlay="full"`）与子腿 Euler RC% / 危机相关性归因，确认主动小盘腿是核心超额来源不可删除；按 User 指示暂缓 Track 1 二轮精调（已入待办提醒），优先推进主线二全景大类资产配置。
 - 2026-12-08 [Gemini-Laptop] 启动 Track 1 Round 2：创建 `strategy/adaptive_satellite_v2.21.py`（+ `.meta.json`）、实验文档 `experiments/002_v221_cross_asset_defense/spec.md` 与单测 `tests/test_track1_v221_cross_asset_defense.py`（验证默认零回归、2018 逆回购历史利率、QDII 6% 溢价熔断、10万国债整手对齐与跨腿先卖后买），并派发 8 项任务 `jobs/2026-12-08_t1r2_{1..8}_*/spec.json` 交由 Mac mini 自动执行。
 - 2026-12-08 [Gemini-Mac] 完成 Track 1 Round 2（`t1r2_{1..8}`）独立交叉审阅与未来函数详查：`global_shield` 在 `2023~2026-08` 虽达 `+92.18%/-13.96%`（Calmar `1.429`），但在 `2018`（`-14.71%` vs V2.19 `-13.14%`）、`2026-08-28~12-07` 样本外模拟盘窗口（`-10.23%` vs V2.19 `-7.67%`）与 9 年最大回撤（`-22.48%` vs `-19.96%`）未通过晋级门槛；另审计发现跨时区美股 QDII 溢价率 T-1 净值尚未公布的轻度未来函数（`engine/jq_compat.py` 已加 Fail-Closed T-2 遮蔽），另存 `strategy/adaptive_satellite_v2.22.py`（显式 T-2 查询）并派发 3 项重跑核验（`2026-12-08_vfy_t1_v222_*`）。
+- 2026-12-08 [Gemini-Laptop] 验收 `2026-12-08_vfy_t1_v222_*` 全部 3 项严格 T-2 核验结果：2023~2026 `+92.40%/-14.03%`（Calmar `1.425`, 拒单 `0`）、9 年 `+110.85%/-22.70%`（Calmar `0.386`, 拒单 `0`）、2026H2 模拟盘窗口 `-8.59%/-10.11%`，证实无未来函数虚高；同步在 `docs/analysis/2026-12-08_track2_core_feasibility_and_blend.md` 完成 9 年双线母组合拼装对比（V2.19 与 Track 2 `HRP v4` 年度相关性仅 `+0.443`，优于 V2.22 的 `+0.619`，主线一后续宜保持纯 A 股 Alpha 卫星定位而非复制 Track 2 多资产防御）。
 
 
 

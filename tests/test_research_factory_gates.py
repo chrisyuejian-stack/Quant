@@ -293,3 +293,110 @@ def test_track_d_v4_and_track_e_v3_true_hrp_is_cov_guard():
     spec_e.loader.exec_module(mod_e)
     w_e = mod_e._solve_core_hrp_from_rets(rets, ew_alpha=0.0)
     assert w_e[3] > 2.5 * w_e[0], f'Track E v3 HRP degenerated: {w_e}'
+
+
+def test_track_b_v5_alpha_families_and_invvol():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    p = FACTORY_DIR / 'track_b_ortho_alpha_v5.py'
+    spec = importlib.util.spec_from_file_location('track_b_v5_mod', str(p))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    rng = np.random.default_rng(2025)
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=135)
+    rets = rng.normal(0.0005, 0.02, size=(135, len(codes) + 1))
+    px = 10.0 * np.exp(np.cumsum(rets, axis=0))
+    piv = pd.DataFrame(px, index=dates, columns=codes + ['000300.XSHG'])
+
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 400, len(codes)),
+        'pe_ratio': rng.uniform(8, 35, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'pcf_ratio': rng.uniform(5.0, 30.0, len(codes)),
+        'dividend_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(6.0, 25.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'debt_to_assets': rng.uniform(0.2, 0.7, len(codes)),
+    })
+
+    for fam in ('cashcow_div_mom', 'cashcow_rev20'):
+        scores = mod._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+
+    w_iv = mod._compute_stock_weights(codes[:10], piv, weight_mode='inv_vol', vol_win=60)
+    assert len(w_iv) == 10
+    assert abs(sum(w_iv.values()) - 1.0) < 1e-6
+
+
+def test_track_a_v5_erc_and_track_c_v5_hrp_alloc():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(77)
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v5.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v5_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+
+    rets_map = {
+        '510300.XSHG': rng.normal(0.0, 0.015, size=60),
+        '511260.XSHG': rng.normal(0.0, 0.002, size=60),
+        '518880.XSHG': rng.normal(0.0, 0.009, size=60),
+    }
+    w_a = mod_a._solve_erc_cluster_weights(rets_map, {'510300.XSHG': 0.8, '511260.XSHG': 0.8, '518880.XSHG': 0.8}, 0.45, 0.40)
+    assert w_a['511260.XSHG'] > w_a['510300.XSHG']
+
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v5.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v5_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+
+    sec_rets = pd.DataFrame({
+        '512480.XSHG': rng.normal(0.0, 0.025, size=60),
+        '510880.XSHG': rng.normal(0.0, 0.008, size=60),
+        '512800.XSHG': rng.normal(0.0, 0.012, size=60),
+    })
+    w_c = mod_c._solve_sector_hrp_weights(sec_rets)
+    assert w_c['510880.XSHG'] > w_c['512480.XSHG']
+
+
+def test_track_d_v5_and_track_e_v4_true_hrp_is_cov_guard():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(108)
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+
+    p_d = FACTORY_DIR / 'track_d_core_next_v5.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v5_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    for rm in ('variance', 'cvar95'):
+        w_d, _ = mod_d._compute_core_weights_from_rets(rets, ewma_weight=0.5, ewma_halflife=30.0, risk_measure=rm)
+        assert w_d[3] > 2.5 * w_d[0], f'Track D v5 HRP ({rm}) degenerated: {w_d}'
+
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v4.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v4_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v4 HRP degenerated: {w_e}'
+

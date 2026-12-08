@@ -77,6 +77,13 @@
   - **Track B 首破双政体晋级门**：剥离 `MA120` 二元锯齿并叠加 10% 控波后，`w03_b1_cashcow_vol10_pure`（`+9.22% / -15.82% / Sharpe 0.813`, 探索 `+48.0%` / 验证 `+49.0%`）与 `w03_b4_lowvol_div_mom120`（`+9.13% / -14.41% / Sharpe 0.791`, `corr 0.574`）晋级 `PLATEAU_PENDING`；**证伪淘汰无估值约束 `novymarx_gpm_ivol`（`+0.66% / -38.6%`）**。Wave 4 `track_b_ortho_alpha_v4.py` 切月频削减 ¥14.5k–¥17.5k 换手并做 2x 成本/高原复核，同时检验 `cashcow_div_mom` 融合+7%控波及 `CSI500+1000` 正交外推。
   - **Track C 超额夏普创新高**：`w03_c4_excess_sharpe_vol10`（相对 300 超额夏普 Top3 + 10% 组合协方差控波 + MA120 盾牌）达 **`+11.08% / -12.22% / Calmar 0.906 / Sharpe 1.092`**（5%~10% 拼装正增厚 `V2`）；`w03_c1` 确定 `48d+11%` 为过度阻尼边界；`w03_c2` 顶住 `2x cost` 取得 `+13.30% / 0.982`。Wave 4 `track_c_sector_etf_v4.py` 对 `w03_c4` 安排 `±20%` 高原+2x成本、序列贪心去相关 Top3（破除半导体+芯片抱团）及双视窗 `60+120d` + EWMA20 8% 封顶。
   - **Track D/E 真 HRP 验证与诊断**：同口径复核证实纯 `HRP+B4`（`t2d3_4` `15~25` Sharpe **`1.927`**, `-4.41%` DD）与 `CVaR95+B4`（`w03_d2` `-4.95%` DD, Calmar `1.563`）稳健；诊断出 `w03_d3` 失效源于 `B6` pre-2020 双持黄金且 `5.5%` 控波误砍防御资产。真 HRP 三腿 `w03_e1/e3` 取得 **`+8.01%~+8.38% / -6.36%~-6.58% / Sharpe 1.732~1.752`**（2x 成本 `w03_e4` 仍 `1.721`）；Wave 4 `track_d_core_next_v4.py` 与 `track_e_trileg_portfolio_v3.py` 补全 `corr_spike_guard` / `50%LW+50%EWMA30` / 纯净 25%EW 收缩，并将三腿升级至 `a4 Dual-Top5 + c4 ExcessSharpe` 及四腿现金牛融合（`55/20/10/15`）。
+- 2026-12-08 [Antigravity] **完成 Quant Research Factory Wave 4（19 项，累计 75 项）全量收割复盘并派发 Wave 5（19 项）**（未经交叉审阅；依据：`docs/research_factory/registry.csv`、`docs/research_factory/LEADERBOARD.md`、`origin/runner-results:runs/2026-12-08_rf_w04_*`）：
+  - **收割器稳定性修复**：`tools/factory_audit.py` 新增 R2 `curve.json` 3 次短退避重试并将 `ThreadPoolExecutor` 并发降至 `6`，消除并发抽风导致的相关性/拼装缺漏，75 项全量完整对齐。
+  - **Track A（Ortho-CN 突破与高原通过）**：`w04_a4_tsmom_ortho_cn_tilt`（`continuous_z + ewma30 + ortho_cn_tilt=0.45`）11 年达 **`+7.79% / -7.60% / Calmar 1.025 / Sharpe 1.681`**（**`11/11` 全正年**），与 `BENCHMARK_V2` 相关性暴降至 **`0.446`（验证期 `23~25` 仅 `0.348`）**，20% 拼装抬升 `V2` 夏普 **`+0.1842`**；`w04_a1/a2` 验证 `Dual-Top5` 完美通过 `±20%` 高原与 `2x` 成本（`w04_a2` **`+9.30% / 1.532 / 11/11 正年 / ΔSharpe +0.1521`**）。Wave 5 `track_a_tsmom_cta_v5.py` 对 `w04_a4` 执行 `±20%` 高原与 `2x` 成本复核，并新增 Top5 `ERC` 协方差去重与 `511880` 短债利率超额门槛。
+  - **Track B（融合低波突破与中证 1000 淘汰）**：`w04_b3_cashcow_div_fusion_vol7`（月频+行业限2+7%控波）实现 **`+7.29% / -11.96% / Calmar 0.610 / Sharpe 0.917`**（探索 `+37.9%` / 验证 `+36.3%` 完全对称，成交砍半至 1,116 笔）；`w04_b1` 顶住 `2x` 成本达 `+8.06% / 0.871`；**永久淘汰 `w04_b4`（CSI500+1000 静态质量低波 `+2.34% / -19.08% / 0.294`）**。Wave 5 `track_b_ortho_alpha_v5.py` 对 `w04_b3` 执行 `±20%` 高原与 `2x` 成本复核，并测试组合内逆波加权+`5.5%`紧控波及红利现金牛+`20d`温和反转（无 `MA120` 锯齿）。
+  - **Track C（Dual-EWMA20 首转正 `ΔSharpe` 与宽松边界证伪）**：`w04_c4_excess_sharpe_dual_ewma20` 达 **`+10.92% / -11.54% / Sharpe 1.234`**（**20% ΔSharpe `+0.0360`**），`w04_c1`（`60d/8%封顶`）达 **`+9.72% / -9.41% / Calmar 1.033 / Sharpe 1.212`**（**ΔSharpe `+0.0424`**）；**淘汰/划界 `w04_c2`（`84d + Top4 + 12%` 宽松区导致 2022 回撤扩至 `-22.80%`）**。Wave 5 `track_c_sector_etf_v5.py` 对 `w04_c4` 做 `±20%`（严守 `<=9.5%` 封顶）+ `2x` 成本复核，并首测真 `HRP` 行业配权+轻去相关及连续沪深 300 趋势盾牌。
+  - **Track D（`LW+EWMA30` 登顶全场与两大防御误区证伪）**：`w04_d2_hrp_b4_ewma_blend` 取得 **Sharpe `1.974` / MaxDD `-4.18%` / Calmar `1.570` / `11/11` 全正年**（2022 `+1.0% / -1.6%`），429 笔成交仅 ¥653；**彻底淘汰 `w04_d3`（25% EW 收缩 `-8.34%` DD）与 `w04_d1`（无差别全资产相关性削减 `-6.37%` DD，2020-03 错砍国债黄金）**。Wave 5 `track_d_core_next_v5.py` 对 `w04_d2` 做 `±20%` 高原+`2x`成本，并验证“仅削减权益/QDII、绝不砍国债黄金”的相关性防线 + `CVaR95`。
+  - **Track E（全耦合待解锁）**：R2 2,185 日数学拼装证实 `50% d2 + 30% a4 + 20% c4` 理论可达 **`+8.19% / -5.88% / Sharpe 2.104`**；实盘耦合 `w04_e1` 达 `+8.45% / -6.13% / Sharpe 1.810`、`w04_e3` 首破 `+9.01%` CAGR、`w04_e4` 达 `-5.95%` DD。Wave 5 `track_e_trileg_portfolio_v4.py` 全面接入 Wave 4 四赛道冠军子腿，实测 `60/25/15`、`45/30/25`、`40/35/25+2x成本` 与升级四腿 `50/25/15/10`。
 
 ## 待办
 - [x] 汇总 Round 2（`2026-12-08_t2r2_1..8`）及 T-2 核验（`vfy_t2_*`）9 年跨政体回测结果
@@ -86,8 +93,8 @@
 - [x] **[高]** 合成并验收 `Core+Satellite` 一体化聚宽直贴单文件 v1（`core_satellite_v1_jq_standalone.py`）10 万~25 万真账户 4 项回测（全绿 0 拒单）
 - [x] **[高]** 完成课题 005（方向 3）低利率债熊压力测试与久期/抗通胀结构 12 项单变量实证
 - [x] **[高]** 结合方向 3（`B4 长债顶30%→短融 511360`）与方向 1（已接收 `V2.25` 主动小盘 `S5 反转 0.15 + S7 低换手 0.15`）合成 `core_satellite_v2_jq_standalone.py` 并完成 4 项真账户对比验收（`cs_v2_78_22_250k_{10y,9y,23_26,sim}` 全绿完胜 `v1`）
-- [x] **[Factory]** 完成 Quant Research Factory Wave 1–3（累计 56 项）收割复盘，撰写归档《阶段性量化研究工厂战报》（`docs/research_factory/reports/wave_03_report.md`）并派发 Wave 4（19 项，A4/B4/C4/D3/E4，全过 47/47 门禁）
-- [ ] **[Factory]** 收割 Wave 4（19 项）后复盘进化 Wave 5；若 `w04_e1/e3` 在 `2017–2025` 全面达标，组织多 AI 审阅并由 User 批准是否开箱 `2026` 封存盲测箱
+- [x] **[Factory]** 完成 Quant Research Factory Wave 1–4（累计 75 项）收割复盘，归档《Wave 3 阶段性战报》并派发 Wave 5（19 项，A4/B4/C4/D3/E4，全过 60/60 门禁）
+- [ ] **[Factory]** 收割 Wave 5（19 项）后复盘并进化设计 Wave 6（Wave 6 为每 3 波总结节点，需撰写归档 `docs/research_factory/reports/wave_06_report.md`）；若 `w05_e2/e3` 与 `w04_a4/d2` 全面过关，组织多 AI 交叉审阅是否由 User 批准开启 `2026` 封存盲测箱
 - [ ] **[高]** 待聚宽云端恢复后，User 在聚宽跑 `core_satellite_v2_jq_standalone.py`（`2023-01-03 ~ 2026-08-14`, `25万`），与 Mac mini **`+62.27% / -4.36% / 700 笔`** 完成双端对账后上模拟盘
 
 
@@ -96,6 +103,7 @@
 - 2026-12-08 [Gemini-Mac] 10 万实盘小资金下，`511260` / `511880` 单手约 1 万元的整手颗粒度是否对风险平价/双动量造成显著现金拖累？12 年实测 `+134.82% / -4.33%` 及一体单文件 10 万 vs 25 万 9 年 `+104.31%` vs `+109.56%` 证明即便在 10 万下限依然极稳（年化摩擦仅 ~0.31%）。
 - 2026-12-08 [Gemini-Laptop] 全 ETF 三腿耦合组合（`Core + TSMOM + 18行业夏普动量`）在真账户合并调仓、手续费与整手舍入约束下，能否正面跑赢含主动微盘的 `BENCHMARK_V2`？Wave 3 真 HRP 版 `w03_e1/e3` 已实现夏普 `1.732~1.752`、MaxDD `-6.36%~-6.58%` 全面胜出 `V2` 风险比（`1.588 / -7.27%`），但年化（`+8.01%~+8.38%`）略低于 `V2`（`+8.87%`）；升级至 `w03_a4 + w03_c4` 及可选 25%EW 收缩核的 Wave 4 `rf_w04_e1..e4` 待实证能否在年化上亦全面超越 `V2`。
 - 2026-12-08 [Antigravity] `DeMiguel 50% HRP + 50% 等权` + `B4+B6` + `5.5%` 控波（`w03_d3`）已在 Wave 3 证伪（`-7.73%` 回撤，因 `B6` 增大 EW 权益/商品比重且 `5.5%` 控波误砍防御资产）。纯净不砍防御资产的 `75% HRP + 25% EW`（`gold_only`, `w04_d3`）与真 `HRP + corr_spike_guard`（`w04_d1`）待 Wave 4 检验。
+- 2026-12-08 [Antigravity] **Wave 4 解答与 Wave 5 新问题**：`w04_d3`（`-8.34%`）与 `w04_d1`（`-6.37%`）均在 Wave 4 证伪；`w04_e3` 已把全 ETF 年化推至 `+9.01%`（超越 `V2` `+8.87%`）但因使用已证伪的 `25% EW` 拉低了 Sharpe（`1.623`）。Wave 5 将 `d2(LW+EWMA30) + a4(Ortho-CN TSMOM) + c4(Dual-EWMA20 Sector)` 全部耦合进 `track_e_trileg_portfolio_v4.py`（`45/30/25` 与 `40/35/25+2x成本`），待实证纯真 HRP 全 ETF 能否在 **0 个股**条件下同时做到 **`CAGR >= 8.8%`、`MaxDD <= -6.2%`、`Sharpe >= 1.90`**。
 
 ## 工作日志
 - 2026-11-30 [Claude] 初始化主线二目录结构与想法模板 `ideas/_template/`
@@ -115,5 +123,6 @@
 - 2026-12-08 [Gemini-Laptop] 收割 Quant Research Factory Wave 1 全 18 项任务（`tools/factory_audit.py` 修复树列举/R2 `curve.json` 解析/失败记录补录，更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`），完成 Track A/B/C/D/E 复盘并新建 `track_a_tsmom_cta_v2.py`、`track_b_ortho_alpha_v2.py`、`track_c_sector_etf_v2.py`、`track_d_core_next_v2.py`、`track_e_trileg_portfolio_v1.py`，派发 Wave 2 共 19 项任务（全部截止 `2025-12-31`）。
 - 2026-12-08 [Antigravity] 收割 Quant Research Factory Wave 2 全 19 项任务（累计 37 项），优化 `tools/factory_audit.py` 并更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`；排查并修复 `track_d_v2`/`track_e_v1` 遗漏 `is_cov=True` 导致 HRP 退化为 1/N 的问题；新建 `track_a_tsmom_cta_v3.py`、`track_b_ortho_alpha_v3.py`、`track_c_sector_etf_v3.py`、`track_d_core_next_v3.py`、`track_e_trileg_portfolio_v2.py` 及对应 CI 防退化单测，派发 Wave 3 共 19 项任务（全部截止 `2025-12-31`）。
 - 2026-12-08 [Antigravity] 收割 Quant Research Factory Wave 3 全 19 项任务（累计 56 项），更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}` 并撰写首份阶段性战报 `docs/research_factory/reports/wave_03_report.md`；新建 `track_a_tsmom_cta_v4.py`、`track_b_ortho_alpha_v4.py`、`track_c_sector_etf_v4.py`、`track_d_core_next_v4.py`、`track_e_trileg_portfolio_v3.py` 及对应 CI 单测（47/47 门禁全绿），派发 Wave 4 共 19 项任务（全部截止 `2025-12-31`）。
+- 2026-12-08 [Antigravity] 收割 Quant Research Factory Wave 4 全 19 项任务（累计 75 项），优化 `tools/factory_audit.py` R2 并发重试并全量更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`；完成全 5 赛道相关性/数学拼装与失败归因复盘，新建 `track_a_tsmom_cta_v5.py`、`track_b_ortho_alpha_v5.py`、`track_c_sector_etf_v5.py`、`track_d_core_next_v5.py`、`track_e_trileg_portfolio_v4.py` 及对应 CI 门禁单测，派发 Wave 5 共 19 项任务（全部截止 `2025-12-31`）。
 
 

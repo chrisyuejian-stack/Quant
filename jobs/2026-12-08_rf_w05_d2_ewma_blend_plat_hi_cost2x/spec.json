@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w05_d2_ewma_blend_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v5.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 72,
+    "ewma_weight": 0.65,
+    "ewma_halflife": 36.0,
+    "max_long_bond_weight": 0.35,
+    "abs_band": 0.06,
+    "rel_band": 0.18,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track D] w04_d2 LW+EWMA30 +20%高原+2x成本(win72, ew0.65/hl36, cap35%) [2026封存]"
+}

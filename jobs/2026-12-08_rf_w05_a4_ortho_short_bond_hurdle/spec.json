@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w05_a4_ortho_short_bond_hurdle",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v5.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "60,120,240",
+    "cash_hurdle_mode": "short_bond",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.45,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.065
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track A] Ortho-CN 叠加511880货币短债利率超额门槛(淘汰跑输现金伪趋势) [2026封存]"
+}

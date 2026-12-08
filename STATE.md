@@ -4,9 +4,9 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-08 [Antigravity]
 
 ## 当前主导
-- **Antigravity**：已完成 **Quant Research Factory Wave 3（19/19，累计 56 项）** 全量收割、跨赛道日频相关性与数学拼装复盘，并撰写提交首份《阶段性量化研究工厂战报》（`docs/research_factory/reports/wave_03_report.md`）；现已进化设计并派发 **Wave 4（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**，通过全部 AST 静态扫描、动态前缀截断不变性与 `2026` 封存盲测箱门禁（`47/47 passed`）。
+- **Antigravity**：已完成 **Quant Research Factory Wave 4（19/19，累计 75 项）** 全量收割、R2 日频相关性与数学拼装复盘（修复 `tools/factory_audit.py` R2 并发重试使 75 项相关性 100% 补齐），并进化设计、全门禁通过及派发 **Wave 5（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`，`60/60 passed`）**。
 - **协作者配置**：
-  - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 同步）
+  - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
   - `GPT (Codex)`（已完成 M1 `worker/`、双盲引擎审计 `review_gpt_engine.md` 及 A~F 汇合修复 PR #25）
   - `Claude`（额度恢复后可随时接回）
@@ -16,20 +16,20 @@
 
 ## 进行中
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）已永久冻结**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔、债熊左尾腰斩），等待聚宽云端恢复后对账上模拟盘。
-- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 3 收割（19/19，累计 56 项）+《阶段性战报》归档并派发 Wave 4（19 项）**：
-  - **Wave 3 关键收割**：① Track A `w03_a4_tsmom_dual_top5` 实现 11 年 **`+8.01%` / 11/11 全正年 / 相关性降至 `0.600`（`23-25: 0.489`）**，20% 拼装抬升 `V2` Sharpe **`+0.1022`**；② Track B 剥离 MA120 锯齿并叠加 10% 控波后首次跑出两项双政体晋级候选：`w03_b1`（`+9.22% / -15.82% / Sharpe 0.813`, 探索 `+48%` / 验证 `+49%`）与 `w03_b4`（`+9.13% / -14.41% / Sharpe 0.791`, `corr 0.574`），同时**证伪淘汰无估值约束 `novymarx_gpm_ivol`（`+0.66% / -38.6%`）**；③ Track C `w03_c4_excess_sharpe_vol10`（超额夏普 Top3 + 10% 组合封顶 + MA120 盾牌）创下 **`+11.08% / -12.22% / Sharpe 1.092`**（5%~10% 拼装正增厚 `V2`），并确定 `48d+11%`（`w03_c1`）为过度阻尼边界；④ Track D/E 修复 `is_cov=True` 后证实真 `HRP+B4`（`t2d3_4` `15~25` Sharpe **`1.927`**, `-4.41%` DD）与 `CVaR95+B4`（`w03_d2` `-4.95%` DD, Calmar `1.563`）稳健，全 ETF 真 HRP 三腿 `w03_e1/e3` 取得 **`+8.01%~+8.38% / -6.36%~-6.58% / Sharpe 1.732~1.752`**（手续费仅 `V2` 的 1/8），`2x cost` 依然达 `1.721`。
-  - **Wave 4 派发重点**：对 `w03_a4`、`w03_b1/b4`、`w03_c4` 实施 `±20%` 高原与 `2x` 成本复核（Track B 同步切换月频削减 ¥14.5k 换手）；推进连续 Z 强度+EWMA30 及非 A 股正交倾斜（A）、现金流股息融合+7%控波及 CSI500+1000 外推（B）、序列贪心去相关 Top3 及双视窗 EWMA20 8%封顶（C）、真 HRP 下首测 `corr_spike_guard` / `50%LW+50%EWMA30` / 纯净 25%EW 收缩（D），以及冠军腿升级全 ETF 三腿/四腿统一现金池融合（E）。
+- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 4 收割（19/19，累计 75 项）并派发 Wave 5（19 项）**：
+  - **Wave 4 关键收割**：① Track A `w04_a4_tsmom_ortho_cn_tilt`（`continuous_z+ewma30+ortho_cn_tilt=0.45`）取得 **`+7.79% / -7.60% / Calmar 1.025 / Sharpe 1.681 / 11/11 全正年`**，相关性压至 **`0.446`（`23-25: 0.348`）**，20% 拼装抬升 `V2` Sharpe **`+0.1842`**；`w04_a1/a2` 确认 `Dual-Top5` 稳健通过 `±20%` 高原与 `2x` 成本（`w04_a2` `+9.30% / 1.532 / 11/11`）；② Track B `w04_b3_cashcow_div_fusion_vol7`（月频+行业限2+7%控波）实现 **`+7.29% / -11.96% / Sharpe 0.917`**（探索 `+37.9%`/验证 `+36.3%` 完全对称），**淘汰 `w04_b4`（CSI500+1000 静态质量低波 `+2.34% / -19.08% / 0.294`）**；③ Track C `w04_c4_excess_sharpe_dual_ewma20`（`+10.92% / -11.54% / Sharpe 1.234`, `ΔSharpe +0.0360`）与 `w04_c1`（`+9.72% / -9.41% / Calmar 1.033 / Sharpe 1.212`, `ΔSharpe +0.0424`）**首次令行业腿 `20% ΔSharpe` 转正**，划界淘汰 `w04_c2`（`84d/12%` 宽松失控至 `-22.80%`）；④ Track D `w04_d2_hrp_b4_ewma_blend`（`50%LW+50%EWMA30` 真 HRP）取得 **Sharpe `1.974` / MaxDD `-4.18%` / Calmar `1.570` / `11/11` 全正年**，**彻底淘汰 `w04_d3`（25% EW `-8.34%` DD）与 `w04_d1`（全资产误砍 `-6.37%` DD）**；⑤ Track E `w04_e1`（`60/25/15` 未升级腿）达 `+8.45% / -6.13% / Sharpe 1.810`、`w04_e3` 首破 `+9.01%` CAGR、`w04_e4` 达 `-5.95%` DD。
+  - **Wave 5 派发重点**：对 `w04_a4`、`w04_b3`、`w04_c4`、`w04_d2` 实施 `±20%` 高原与 `2x` 成本复核；验证 Track A Top5 `ERC` 聚类去重与 `511880` 短债利率门槛、Track B 逆波加权+`5.5%`紧控波与红利现金牛+`20d`温和反转（无 `MA120`）、Track C `HRP` 行业树配权与连续沪深300盾牌、Track D `CVaR95` + 仅削减权益/QDII 相关性防线，以及 **Track E v4 将 Wave 4 四赛道冠军子腿全面耦合进 `60/25/15`、`45/30/25`（R2 理论 Sharpe `>2.0`）、`40/35/25+2x成本` 与升级四腿 `50/25/15/10`**。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 4（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
-  - Track A TSMOM v4（4 项：`rf_w04_a1..a4`, `w03_a4` Dual-Top5 ±20%高原与2x成本 / `continuous_z`+EWMA30 / 正交非A股倾斜 `0.45x`, `2015~2025`）
-  - Track B 正交 A 股 Alpha v4（4 项：`rf_w04_b1..b4`, `w03_b1`月频+8%控波+2x成本 / `w03_b4`±20%高原 / 现金流股息120d动量融合+7%控波 / `CSI500+1000`正交外推, `2017~2025`）
-  - Track C 行业 ETF 风控轮动 v4（4 项：`rf_w04_c1..c4`, `w03_c4`偏紧与宽松+2x成本高原 / 序列贪心去相关Top3 / 双视窗`60+120d`+EWMA20组合8%封顶, `2017~2025`）
-  - Track D Core 压舱石深化 v4（3 项：`rf_w04_d1..d3`, 真HRP+B4首测`corr_spike_guard` / `50%LW+50%EWMA30` / 纯净DeMiguel 25%EW收缩, `2015~2025`）
-  - Track E 全 ETF 三腿/四腿耦合 v3（4 项：`rf_w04_e1..e4`, 冠军腿升级 `60/25/15`、`50/30/20+2x成本`、`55/25/20+25%EW核` 及 `55/20/10/15` 叠加 Track B 现金牛四腿, `2017~2025`）
+- **Quant Research Factory Wave 5（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
+  - Track A TSMOM v5（4 项：`rf_w05_a1..a4`, `w04_a4` Ortho-CN ±20%高原与2x成本 / Top5协方差ERC聚类去重 / `511880` 短债利率超额门槛, `2015~2025`）
+  - Track B 正交 A 股 Alpha v5（4 项：`rf_w05_b1..b4`, `w04_b3` ±20%高原与2x成本 / 组合内逆波加权+5.5%紧控波 / 现金流红利+20d温和超跌反转(无MA120), `2017~2025`）
+  - Track C 行业 ETF 风控轮动 v5（4 项：`rf_w05_c1..c4`, `w04_c4 dual_ewma20` ±20%甜区高原(`<=9.5%`封顶)与2x成本 / 真HRP行业树配权+0.20去相关 / 连续沪深300趋势盾牌, `2017~2025`）
+  - Track D Core 压舱石深化 v5（3 项：`rf_w05_d1..d3`, `w04_d2 LW+EWMA30` ±20%高原与2x成本 / `CVaR95`+仅缩权益/QDII相关性防线(不砍国债黄金), `2015~2025`）
+  - Track E 全 ETF 三腿/四腿全冠军耦合 v4（4 项：`rf_w05_e1..e4`, 全面升级接入 `d2+a4+c4+b3`：`60/25/15`、`45/30/25`、`40/35/25+高原+2x成本`、`50/25/15/10` 升级四腿, `2017~2025`）
 
 ## 接下来的队列（按优先级）
-1. **[Quant Research Factory Wave 4 收割与进化]** 等待 Mac mini 完成 Wave 4（19 项）后执行 `python3 tools/factory_audit.py harvest`，复盘结果并进化设计 Wave 5（若 `w04_e1/e3` 全面达标则提交多 AI 审阅是否向 User 申请开启 2026 封存盲测箱）。
+1. **[Quant Research Factory Wave 5 收割与 Wave 6 战报]** 等待 Mac mini 完成 Wave 5（19 项）后执行 `python3 tools/factory_audit.py harvest`，深度复盘并进化 Wave 6（第 6 波需撰写归档《阶段性量化研究工厂战报》`docs/research_factory/reports/wave_06_report.md`；若 `w05_e2/e3` 与 `w04_a4/d2` 达标则发起多 AI 审阅是否向 User 申请开启 2026 封存盲测箱）。
 2. **[聚宽云端对账与模拟盘上线]** 待聚宽回测节点恢复后，User 在聚宽粘贴 `core_satellite_v2_jq_standalone.py`（`main` @ `3dbff69`）跑 `2023-01-03 ~ 2026-08-14`（`25万`），与 Mac mini 基准 **`+62.27% / -4.36% / 700 笔`** 对账并检查 pickle 体积后挂模拟盘。
 
 

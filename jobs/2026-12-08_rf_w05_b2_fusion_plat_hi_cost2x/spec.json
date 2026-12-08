@@ -1,0 +1,24 @@
+{
+  "job_id": "2026-12-08_rf_w05_b2_fusion_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v5.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "cashcow_div_mom",
+    "weight_mode": "equal",
+    "hold_num": 12,
+    "vol_window": 72,
+    "mom_window": 144,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.4,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.085,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track B] w04_b3 +20%高原+2x成本压力(hold12, vol72/mom144, 8.5%控波) [2026封存]"
+}

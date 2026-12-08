@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_t2_v4_erc_sim",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2-OOS-Sim] 五象限 ERC v4 样本外模拟盘窗口(2026-08-28~12-07)：直面 V2.19 实跑(-7.98% / -10.48%)"
+}

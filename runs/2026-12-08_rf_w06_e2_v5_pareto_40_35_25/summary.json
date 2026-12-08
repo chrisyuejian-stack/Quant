@@ -1,0 +1,187 @@
+{
+  "total_return_pct": 115.45,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 54.03,
+  "annualized_return_pct": 8.95,
+  "max_drawdown_pct": -5.93,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.509,
+  "max_underwater_days": 274,
+  "sharpe_rf0": 2.034,
+  "sharpe_rf04": 1.095,
+  "final_value": 538627.25,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 12.28,
+      "benchmark_pct": 21.78,
+      "excess_pct": -9.49,
+      "max_dd_pct": -2.05
+    },
+    "2018": {
+      "strategy_pct": 0.62,
+      "benchmark_pct": -25.31,
+      "excess_pct": 25.93,
+      "max_dd_pct": -5.93
+    },
+    "2019": {
+      "strategy_pct": 8.34,
+      "benchmark_pct": 36.07,
+      "excess_pct": -27.72,
+      "max_dd_pct": -1.5
+    },
+    "2020": {
+      "strategy_pct": 12.79,
+      "benchmark_pct": 27.21,
+      "excess_pct": -14.42,
+      "max_dd_pct": -4.2
+    },
+    "2021": {
+      "strategy_pct": 8.08,
+      "benchmark_pct": -5.2,
+      "excess_pct": 13.28,
+      "max_dd_pct": -1.97
+    },
+    "2022": {
+      "strategy_pct": -1.1,
+      "benchmark_pct": -21.63,
+      "excess_pct": 20.53,
+      "max_dd_pct": -2.76
+    },
+    "2023": {
+      "strategy_pct": 6.79,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.17,
+      "max_dd_pct": -1.45
+    },
+    "2024": {
+      "strategy_pct": 18.09,
+      "benchmark_pct": 14.68,
+      "excess_pct": 3.41,
+      "max_dd_pct": -1.81
+    },
+    "2025": {
+      "strategy_pct": 15.76,
+      "benchmark_pct": 17.66,
+      "excess_pct": -1.9,
+      "max_dd_pct": -2.2
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 13.02,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.81
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 29.17,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.2
+    }
+  },
+  "trades": {
+    "count": 1121,
+    "total_fee": 1312.17,
+    "realized_pnl": 259315.72,
+    "buy_count": 565,
+    "sell_count": 556,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_e_trileg_portfolio_v5.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.4,
+    "w_tsmom": 0.35,
+    "w_sector": 0.25,
+    "core_equity_only_corr_guard": true,
+    "core_corr_thresh": 0.3,
+    "core_corr_trim": 0.3,
+    "tsmom_trend_windows": "60,120,240",
+    "tsmom_select_top_k": 5,
+    "tsmom_concentrate_alpha": 0.5,
+    "tsmom_target_vol": 0.065,
+    "tsmom_ortho_cn_tilt": 0.45,
+    "tsmom_risk_mode": "erc_ortho",
+    "sector_alloc_mode": "hrp",
+    "sector_decorr_penalty": 0.2
+  },
+  "elapsed_seconds": 6.84,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM商品全球": [
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track E: 全 ETF 三腿正交母组合 v5",
+    "category": "factory_track_e"
+  },
+  "job_id": "2026-12-08_rf_w06_e2_v5_pareto_40_35_25",
+  "code_sha": "8391e27",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w01_b3_low_ivol_bab",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "7f64df9",
+  "updated_at": "2026-12-08T16:15:01Z",
+  "finished_at": "2026-12-08T16:15:01Z",
+  "elapsed_seconds": 30.35,
+  "total_return_pct": 51.49,
+  "max_drawdown_pct": -37.38
+}

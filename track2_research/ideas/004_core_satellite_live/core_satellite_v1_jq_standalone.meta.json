@@ -1,0 +1,44 @@
+{
+  "name": "Core+Satellite 一体化实盘单文件 v1 (78% HRP v4 + 22% V2.24 UltraSat)",
+  "category": "core_satellite",
+  "description": "零外部依赖聚宽直贴单文件：78%五象限HRP v4月频压舱石 + 22%纯A股UltraSat周频进攻卫星 + 511880合池现金管理，适配10~30万实盘与聚宽云端对账",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    { "key": "core_weight", "label": "核心占比 core_weight (0.78=78/22甜点 / 0.92=极稳 / 0.60=进取)", "type": "float", "default": 0.78, "placeholder": "0.78" },
+    { "key": "core_cov_window", "label": "核心协方差窗口 (60=高卡玛 / 90=极稳)", "type": "int", "default": 60, "placeholder": "60" },
+    { "key": "core_abs_band", "label": "核心绝对偏离带 (0.05配w60 / 0.03配w90)", "type": "float", "default": 0.05, "placeholder": "0.05" },
+    { "key": "growth_vol_target_ann", "label": "卫星成长腿目标年化波动率", "type": "float", "default": 0.20, "placeholder": "0.20" },
+    { "key": "active_min_allocation", "label": "卫星主动小盘最低占比 (1.0=常驻 / 0.5=软底线)", "type": "float", "default": 1.0, "placeholder": "1.0" },
+    { "key": "core_qdii_soft_cap", "label": "QDII溢价软降仓阈值%", "type": "float", "default": 3.0, "placeholder": "3.0" },
+    { "key": "core_qdii_hard_halt", "label": "QDII溢价硬熔断阈值%", "type": "float", "default": 6.0, "placeholder": "6.0" }
+  ],
+  "presets": [
+    {
+      "id": "cs_v1_78_22_250k_9y",
+      "name": "78/22 一体化 25万实盘九年 (2018~2026)",
+      "description": "10~30万实盘推荐中位资金(25万)九年全周期真整手回测",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-12-07",
+        "initial_cash": 250000,
+        "benchmark": "000300.XSHG",
+        "reconcile_against": null,
+        "params_override": {}
+      }
+    },
+    {
+      "id": "cs_v1_78_22_250k_23_26",
+      "name": "78/22 一体化 25万聚宽对账窗 (2023~2026-08)",
+      "description": "与聚宽云端单文件逐日对账验证本地引擎与数据湖准确性",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "initial_cash": 250000,
+        "benchmark": "000300.XSHG",
+        "reconcile_against": null,
+        "params_override": {}
+      }
+    }
+  ]
+}

@@ -58,6 +58,7 @@
 - 2026-12-08 [Gemini-Laptop] 验收 12 年压力测试全部通过（`HRP v4` 12/12 全正 `+134.82%/-4.33%`，2026H2 模拟盘窗 `-0.01%/-0.81%`）；新建课题 003 `ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py`（+ `.meta.json` + 单测 `tests/test_track2_topic003_macro_erp.py`），并派发 11 项 12 年参数高原扫描 + 6 项课题 003 消融任务（共 17 项）。
 - 2026-12-08 [Gemini-Laptop] 验收全部 17 项结果（`96890e9`）：`HRP v4` 12 格 2D 参数高原全绿（MaxDD 全锁在 `-4.33% ~ -5.08%`，`w60/b05` 达 `+150.52%/-4.41%` Calmar `1.822`，`w90/b03` 12/12 全正 `+134.82%/-4.33%`）；课题 003 全部 6 项跑输纯 `HRP v4` 并正式否决，锁定纯 `HRP v4` 作为未来主线核心骨架。
 - 2026-12-08 [Gemini-Laptop] 交付零外部依赖聚宽直贴单文件 `ideas/001_all_weather_risk_parity/all_weather_hrp_v4_jq_standalone.py`（+ `.meta.json` + `docs/ops/core_satellite_monthly_sop.md` + 逐比特等价单测 `tests/test_jq_standalone_deployments.py`），自动适配聚宽云端 `get_extras('unit_net_value')` + 未复权收盘价计算 T-2 QDII 溢价，并派发 12 年等价核验 `2026-12-08_t2_vfy_hrp_standalone_12y`。
+- 2026-12-08 [Gemini-Laptop] 验收 `2026-12-08_t2_vfy_hrp_standalone_12y` 12 年 `+150.52% / -4.41%`（483 笔，¥329，与原版 0.00% 逐比特一致）；按 User 需求合成一体单文件 `ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py`（78% `HRP v4` + 22% `V2.24 UltraSat MMF` + `511880` 合池现金管理，适配 10~30 万实盘），派发 4 项真账户回测与聚宽对账队列（`cs_v1_78_22_{250k_9y,100k_9y,250k_23_26,250k_sim}`）。
 
 
 

@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t1_c_breaker_cd10",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "788d9f3",
-  "updated_at": "2026-12-08T06:20:46Z",
-  "started_at": "2026-12-08T06:20:46Z"
+  "updated_at": "2026-12-08T06:21:09Z",
+  "finished_at": "2026-12-08T06:21:09Z",
+  "elapsed_seconds": 17.29,
+  "total_return_pct": 77.87,
+  "max_drawdown_pct": -18.88
 }

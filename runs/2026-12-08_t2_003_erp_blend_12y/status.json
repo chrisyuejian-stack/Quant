@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_003_erp_blend_12y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "60b4fcd",
+  "updated_at": "2026-12-08T10:52:10Z",
+  "finished_at": "2026-12-08T10:52:10Z",
+  "elapsed_seconds": 5.1,
+  "total_return_pct": 134.87,
+  "max_drawdown_pct": -7.35
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_d2_ewma_eq_corr_guard_plat_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "49d097d",
+  "updated_at": "2026-12-08T21:22:43Z",
+  "finished_at": "2026-12-08T21:22:43Z",
+  "elapsed_seconds": 2.12,
+  "total_return_pct": 84.92,
+  "max_drawdown_pct": -3.81
+}

@@ -1,0 +1,122 @@
+{
+  "total_return_pct": 79.78,
+  "benchmark_return_pct": 23.69,
+  "excess_return_pct": 45.35,
+  "annualized_return_pct": 17.75,
+  "max_drawdown_pct": -13.77,
+  "max_drawdown_date": "2024-09-18",
+  "calmar_ratio": 1.289,
+  "max_underwater_days": 208,
+  "sharpe_rf0": 1.144,
+  "sharpe_rf04": 0.883,
+  "final_value": 179783.3,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 11.73,
+      "benchmark_pct": -6.28,
+      "excess_pct": 18.0,
+      "max_dd_pct": -5.06
+    },
+    "2024": {
+      "strategy_pct": 8.68,
+      "benchmark_pct": 1.2,
+      "excess_pct": 7.48,
+      "max_dd_pct": -12.67
+    },
+    "2025": {
+      "strategy_pct": 44.63,
+      "benchmark_pct": 27.49,
+      "excess_pct": 17.15,
+      "max_dd_pct": -9.43
+    },
+    "2026": {
+      "strategy_pct": 2.38,
+      "benchmark_pct": 2.3,
+      "excess_pct": 0.08,
+      "max_dd_pct": -10.09
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -0.61,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -13.59
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 80.89,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -13.49
+    }
+  },
+  "trades": {
+    "count": 576,
+    "total_fee": 2929.39,
+    "realized_pnl": 81088.22,
+    "buy_count": 288,
+    "sell_count": 288,
+    "error_count": 2,
+    "warn_count": 1006
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": false,
+    "cross_leg_sell_first": true,
+    "defensive_mode": "mmf_only",
+    "conbond_fixed_weight": 0.0,
+    "growth_vol_target_ann": 0.2,
+    "active_min_allocation": 0.5
+  },
+  "elapsed_seconds": 28.99,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.23 (纯 A 股高锐度 Alpha 卫星版)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_t1r3_8_puresat_mmf_23_26",
+  "code_sha": "05d6d5f",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

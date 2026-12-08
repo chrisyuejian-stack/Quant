@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w01_a3_tsmom_biweekly",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v1.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "20,60,120",
+    "rebalance_freq": "biweekly"
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track A] 全宏观池快速TSMOM(20/60/120d, 双周调仓测试危机响应) [2026封存]"
+}

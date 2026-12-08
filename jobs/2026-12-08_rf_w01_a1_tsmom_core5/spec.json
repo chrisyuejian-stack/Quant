@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w01_a1_tsmom_core5",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v1.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "core5",
+    "trend_windows": "60,120,240",
+    "rebalance_freq": "monthly"
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track A] 5象限纯多头跨资产TSMOM(60/120/240d, 月频, 负趋势切短融511360) [2026封存]"
+}

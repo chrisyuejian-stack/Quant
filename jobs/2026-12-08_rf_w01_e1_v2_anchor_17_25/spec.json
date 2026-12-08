@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_rf_w01_e1_v2_anchor_17_25",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track E] BENCHMARK_V2 同窗口严格对照锚 (78/22, 2017~2025, 2026封存)"
+}

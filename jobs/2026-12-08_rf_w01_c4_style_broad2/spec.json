@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w01_c4_style_broad2",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_c_sector_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "style_broad",
+    "top_k": 2,
+    "rebalance_weeks": 1
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track C] 纯宽基风格ETF(300/500/1000/创/科/红利/银行/黄金)趋势轮动Top2 [2026封存]"
+}

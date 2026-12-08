@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w01_c3_sector_lowcrowd2",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_c_sector_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "lowcrowd_mom",
+    "top_k": 2,
+    "rebalance_weeks": 2
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave01 Track C] 全18行业ETF 动量-放量拥挤度比Top2 (防高位接盘) [2026封存]"
+}

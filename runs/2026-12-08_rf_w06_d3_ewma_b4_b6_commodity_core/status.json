@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_d3_ewma_b4_b6_commodity_core",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "31910ec",
+  "updated_at": "2026-12-08T21:22:52Z",
+  "finished_at": "2026-12-08T21:22:52Z",
+  "elapsed_seconds": 2.42,
+  "total_return_pct": 104.14,
+  "max_drawdown_pct": -4.18
+}

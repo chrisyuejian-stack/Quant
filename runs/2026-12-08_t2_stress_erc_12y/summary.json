@@ -1,0 +1,188 @@
+{
+  "total_return_pct": 162.76,
+  "benchmark_return_pct": 13.03,
+  "excess_return_pct": 132.47,
+  "annualized_return_pct": 8.47,
+  "max_drawdown_pct": -8.76,
+  "max_drawdown_date": "2015-07-08",
+  "calmar_ratio": 0.968,
+  "max_underwater_days": 333,
+  "sharpe_rf0": 1.501,
+  "sharpe_rf04": 0.776,
+  "final_value": 262755.2,
+  "trading_days": 2898,
+  "annual": {
+    "2015": {
+      "strategy_pct": 7.76,
+      "benchmark_pct": 5.58,
+      "excess_pct": 2.18,
+      "max_dd_pct": -8.76
+    },
+    "2016": {
+      "strategy_pct": 8.66,
+      "benchmark_pct": -11.28,
+      "excess_pct": 19.94,
+      "max_dd_pct": -3.46
+    },
+    "2017": {
+      "strategy_pct": 7.11,
+      "benchmark_pct": 21.77,
+      "excess_pct": -14.67,
+      "max_dd_pct": -2.88
+    },
+    "2018": {
+      "strategy_pct": -0.42,
+      "benchmark_pct": -25.31,
+      "excess_pct": 24.88,
+      "max_dd_pct": -5.17
+    },
+    "2019": {
+      "strategy_pct": 14.28,
+      "benchmark_pct": 36.07,
+      "excess_pct": -21.79,
+      "max_dd_pct": -2.31
+    },
+    "2020": {
+      "strategy_pct": 8.13,
+      "benchmark_pct": 27.21,
+      "excess_pct": -19.08,
+      "max_dd_pct": -5.83
+    },
+    "2021": {
+      "strategy_pct": 7.33,
+      "benchmark_pct": -5.2,
+      "excess_pct": 12.53,
+      "max_dd_pct": -2.99
+    },
+    "2022": {
+      "strategy_pct": -1.32,
+      "benchmark_pct": -21.63,
+      "excess_pct": 20.31,
+      "max_dd_pct": -3.52
+    },
+    "2023": {
+      "strategy_pct": 8.12,
+      "benchmark_pct": -11.38,
+      "excess_pct": 19.5,
+      "max_dd_pct": -2.11
+    },
+    "2024": {
+      "strategy_pct": 22.46,
+      "benchmark_pct": 14.68,
+      "excess_pct": 7.78,
+      "max_dd_pct": -2.86
+    },
+    "2025": {
+      "strategy_pct": 16.81,
+      "benchmark_pct": 17.66,
+      "excess_pct": -0.85,
+      "max_dd_pct": -2.29
+    },
+    "2026": {
+      "strategy_pct": 3.94,
+      "benchmark_pct": -13.73,
+      "excess_pct": 17.67,
+      "max_dd_pct": -4.18
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 16.04,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.86
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 40.88,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -3.74
+    }
+  },
+  "trades": {
+    "count": 345,
+    "total_fee": 184.93,
+    "realized_pnl": 137962.49,
+    "buy_count": 188,
+    "sell_count": 157,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py",
+  "start_date": "2015-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "elapsed_seconds": 4.01,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG"
+    ],
+    "现金管理": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全景五象限全天候风险平价 v4 (2018+ / QDII T-2 无未来函数)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2_stress_erc_12y",
+  "code_sha": "5dd59b5",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

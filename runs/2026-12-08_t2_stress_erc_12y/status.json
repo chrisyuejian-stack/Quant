@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_stress_erc_12y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5dd59b5",
+  "updated_at": "2026-12-08T10:31:16Z",
+  "finished_at": "2026-12-08T10:31:16Z",
+  "elapsed_seconds": 4.01,
+  "total_return_pct": 162.76,
+  "max_drawdown_pct": -8.76
+}

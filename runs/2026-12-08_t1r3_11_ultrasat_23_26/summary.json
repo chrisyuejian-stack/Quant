@@ -1,0 +1,115 @@
+{
+  "total_return_pct": 86.54,
+  "benchmark_return_pct": 23.69,
+  "excess_return_pct": 50.81,
+  "annualized_return_pct": 18.97,
+  "max_drawdown_pct": -14.53,
+  "max_drawdown_date": "2026-07-13",
+  "calmar_ratio": 1.305,
+  "max_underwater_days": 208,
+  "sharpe_rf0": 1.209,
+  "sharpe_rf04": 0.948,
+  "final_value": 186538.6,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 16.09,
+      "benchmark_pct": -6.28,
+      "excess_pct": 22.37,
+      "max_dd_pct": -4.78
+    },
+    "2024": {
+      "strategy_pct": 10.8,
+      "benchmark_pct": 1.2,
+      "excess_pct": 9.61,
+      "max_dd_pct": -10.11
+    },
+    "2025": {
+      "strategy_pct": 47.45,
+      "benchmark_pct": 27.49,
+      "excess_pct": 19.96,
+      "max_dd_pct": -10.3
+    },
+    "2026": {
+      "strategy_pct": -1.65,
+      "benchmark_pct": 2.3,
+      "excess_pct": -3.95,
+      "max_dd_pct": -14.53
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 6.38,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -10.03
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 75.35,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -14.53
+    }
+  },
+  "trades": {
+    "count": 591,
+    "total_fee": 3557.57,
+    "realized_pnl": 85732.49,
+    "buy_count": 298,
+    "sell_count": 293,
+    "error_count": 1,
+    "warn_count": 1006
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.24_ultrasat_jq.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 30.1,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.24 UltraSat MMF (聚宽直贴定稿卫星版)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_t1r3_11_ultrasat_23_26",
+  "code_sha": "52a88db",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_t1r2_2_bond_gold_cb",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.21.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "bond_gold_cb"
+  },
+  "reconcile_against": null,
+  "notes": "[T1R2-2] V2.21 防御升级：先卖后买 + 50%10Y国债511260+50%黄金518880替代高相关转债511380"
+}

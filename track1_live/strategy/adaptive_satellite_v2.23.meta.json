@@ -1,0 +1,72 @@
+{
+  "name": "Adaptive Satellite V2.23 (纯 A 股高锐度 Alpha 卫星版)",
+  "category": "adaptive_satellite",
+  "description": "面向 Core(Track 2 HRP v4) + Satellite(Track 1) 母组合专项改造：支持去冗余红利/转债防御(cash_only/mmf_only)、成长腿20日逆波动率缩放、主动小盘软降权底线与 g.__ 29M 状态瘦身；全默认参数 100% 等同 V2.19",
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "params": [
+    { "key": "cross_leg_sell_first", "label": "跨腿两阶段先卖后买 (cross_leg_sell_first)", "type": "boolean", "default": false },
+    {
+      "key": "defensive_mode",
+      "label": "防御与现金管理模式 (defensive_mode)",
+      "type": "select",
+      "default": "default",
+      "options": [
+        { "value": "default", "label": "default（V2.19原版：转债511380 + 红利515080）" },
+        { "value": "cash_only", "label": "cash_only（去红利/去转债，防御与重定向留纯现金）" },
+        { "value": "mmf_only", "label": "mmf_only（去红利/去转债，闲置现金满1手进银华日利511880）" },
+        { "value": "bond_cb", "label": "bond_cb（10Y国债511260替代转债腿）" },
+        { "value": "bond_gold_cb", "label": "bond_gold_cb（50%10Y国债+50%黄金替代转债腿）" },
+        { "value": "global_shield", "label": "global_shield（全球护盾跨资产防御）" }
+      ]
+    },
+    { "key": "conbond_fixed_weight", "label": "转债/防御腿固定权重 (conbond_fixed_weight)", "type": "float", "default": 0.15, "placeholder": "0.15" },
+    { "key": "growth_vol_target_ann", "label": "成长腿20日目标年化波动率 (growth_vol_target_ann, 0=关闭)", "type": "float", "default": 0.0, "placeholder": "0.20" },
+    { "key": "growth_vol_min_scale", "label": "成长腿控波最低缩放系数 (growth_vol_min_scale)", "type": "float", "default": 0.25, "placeholder": "0.25" },
+    { "key": "active_min_allocation", "label": "主动小盘最低占比底线 (active_min_allocation, 0=V2.19/0.5=软降权/1.0=常驻)", "type": "float", "default": 0.0, "placeholder": "0.5" },
+    { "key": "enable_2018_compat", "label": "2018九年兼容（逆回购历史利率+510880衔接）", "type": "boolean", "default": false },
+    { "key": "slim_pickle_caches", "label": "g.__ 状态缓存瘦身（根治29M/30M红线）", "type": "boolean", "default": true },
+    { "key": "disable_active_stocks", "label": "去主动小盘股·纯ETF化 (disable_active_stocks)", "type": "boolean", "default": false }
+  ],
+  "presets": [
+    {
+      "id": "v223_pure_sat_mmf_9y",
+      "name": "V2.23 纯Alpha卫星·银华日利版 (2018~2026九年)",
+      "description": "去红利/去转债(mmf_only) + 成长20%目标波动缩放 + 主动小盘50%软底线 + 先卖后买",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-12-07",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {
+          "enable_2018_compat": true,
+          "cross_leg_sell_first": true,
+          "defensive_mode": "mmf_only",
+          "conbond_fixed_weight": 0.0,
+          "growth_vol_target_ann": 0.20,
+          "active_min_allocation": 0.50
+        }
+      }
+    },
+    {
+      "id": "v223_ultra_sat_mmf_9y",
+      "name": "V2.23 高纯Alpha卫星·主动小盘常驻 (2018~2026九年)",
+      "description": "主动小盘100%常驻 + 成长20%控波 + 银华日利现金管理 + 先卖后买",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-12-07",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {
+          "enable_2018_compat": true,
+          "cross_leg_sell_first": true,
+          "defensive_mode": "mmf_only",
+          "conbond_fixed_weight": 0.0,
+          "growth_vol_target_ann": 0.20,
+          "active_min_allocation": 1.0
+        }
+      }
+    }
+  ]
+}

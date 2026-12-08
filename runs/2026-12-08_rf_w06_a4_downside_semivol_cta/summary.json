@@ -1,0 +1,179 @@
+{
+  "total_return_pct": 120.67,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 68.42,
+  "annualized_return_pct": 7.49,
+  "max_drawdown_pct": -6.26,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.196,
+  "max_underwater_days": 308,
+  "sharpe_rf0": 1.568,
+  "sharpe_rf04": 0.713,
+  "final_value": 551683.0,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 3.24,
+      "benchmark_pct": 5.58,
+      "excess_pct": -2.34,
+      "max_dd_pct": -4.36
+    },
+    "2016": {
+      "strategy_pct": 4.31,
+      "benchmark_pct": -11.28,
+      "excess_pct": 15.6,
+      "max_dd_pct": -1.89
+    },
+    "2017": {
+      "strategy_pct": 10.91,
+      "benchmark_pct": 21.77,
+      "excess_pct": -10.86,
+      "max_dd_pct": -1.91
+    },
+    "2018": {
+      "strategy_pct": 2.25,
+      "benchmark_pct": -25.31,
+      "excess_pct": 27.56,
+      "max_dd_pct": -6.26
+    },
+    "2019": {
+      "strategy_pct": 5.5,
+      "benchmark_pct": 36.07,
+      "excess_pct": -30.57,
+      "max_dd_pct": -2.96
+    },
+    "2020": {
+      "strategy_pct": 10.35,
+      "benchmark_pct": 27.21,
+      "excess_pct": -16.86,
+      "max_dd_pct": -4.59
+    },
+    "2021": {
+      "strategy_pct": 11.96,
+      "benchmark_pct": -5.2,
+      "excess_pct": 17.16,
+      "max_dd_pct": -3.29
+    },
+    "2022": {
+      "strategy_pct": 1.83,
+      "benchmark_pct": -21.63,
+      "excess_pct": 23.46,
+      "max_dd_pct": -2.51
+    },
+    "2023": {
+      "strategy_pct": 7.35,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.73,
+      "max_dd_pct": -2.8
+    },
+    "2024": {
+      "strategy_pct": 8.09,
+      "benchmark_pct": 14.68,
+      "excess_pct": -6.59,
+      "max_dd_pct": -3.1
+    },
+    "2025": {
+      "strategy_pct": 17.31,
+      "benchmark_pct": 17.66,
+      "excess_pct": -0.36,
+      "max_dd_pct": -1.65
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 15.56,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.8
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 17.8,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.34
+    }
+  },
+  "trades": {
+    "count": 525,
+    "total_fee": 1422.32,
+    "realized_pnl": 277262.03,
+    "buy_count": 270,
+    "sell_count": 255,
+    "error_count": 0,
+    "warn_count": 2
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "48,96,192",
+    "vol_mode": "downside_ewma30",
+    "risk_mode": "inv_vol",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.45,
+    "target_vol_ann": 0.06,
+    "max_single_weight": 0.28,
+    "rebal_band": 0.025
+  },
+  "elapsed_seconds": 2.41,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债趋势": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v6",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w06_a4_downside_semivol_cta",
+  "code_sha": "5a2960d",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

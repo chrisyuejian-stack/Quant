@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t2_0_aw_rp_base",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "27236f5",
-  "updated_at": "2026-12-08T06:23:10Z",
-  "started_at": "2026-12-08T06:23:10Z"
+  "updated_at": "2026-12-08T06:23:17Z",
+  "finished_at": "2026-12-08T06:23:17Z",
+  "elapsed_seconds": 1.08,
+  "total_return_pct": 27.45,
+  "max_drawdown_pct": -13.59
 }

@@ -1,0 +1,138 @@
+{
+  "total_return_pct": 54.77,
+  "benchmark_return_pct": 20.51,
+  "excess_return_pct": 28.43,
+  "annualized_return_pct": 12.94,
+  "max_drawdown_pct": -3.58,
+  "max_drawdown_date": "2024-09-11",
+  "calmar_ratio": 3.615,
+  "max_underwater_days": 130,
+  "sharpe_rf0": 2.317,
+  "sharpe_rf04": 1.564,
+  "final_value": 154775.0,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 5.2,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.58,
+      "max_dd_pct": -3.39
+    },
+    "2024": {
+      "strategy_pct": 23.38,
+      "benchmark_pct": 14.68,
+      "excess_pct": 8.7,
+      "max_dd_pct": -3.58
+    },
+    "2025": {
+      "strategy_pct": 14.61,
+      "benchmark_pct": 17.66,
+      "excess_pct": -3.05,
+      "max_dd_pct": -1.86
+    },
+    "2026": {
+      "strategy_pct": 4.04,
+      "benchmark_pct": 0.78,
+      "excess_pct": 3.27,
+      "max_dd_pct": -2.57
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 12.21,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -3.58
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 37.93,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -2.57
+    }
+  },
+  "trades": {
+    "count": 181,
+    "total_fee": 71.81,
+    "realized_pnl": 43367.71,
+    "buy_count": 105,
+    "sell_count": 76,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp_erc_blend",
+    "erp_tilt_strength": 0.25,
+    "global_broad_qdii": true,
+    "bond_trend_window": 0
+  },
+  "elapsed_seconds": 1.24,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG",
+      "513520.XSHG"
+    ],
+    "现金管理": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "宏观 ERP 逆周期全天候配置 v1 (课题 003 / 严格 T-2)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2_003_erp_blend_23_26",
+  "code_sha": "db59540",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

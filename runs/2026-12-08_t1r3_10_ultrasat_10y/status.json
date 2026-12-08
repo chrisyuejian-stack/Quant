@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r3_10_ultrasat_10y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "7685713",
+  "updated_at": "2026-12-08T12:45:00Z",
+  "finished_at": "2026-12-08T12:45:00Z",
+  "elapsed_seconds": 86.85,
+  "total_return_pct": 80.18,
+  "max_drawdown_pct": -22.22
+}

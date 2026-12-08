@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t2d3_2_volfloor045_12y",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py",
+  "start_date": "2015-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "bond_vol_floor_ann": 0.045
+  },
+  "reconcile_against": null,
+  "notes": "[Topic005 B2 12年] 利率债波动率下限 4.5%（防低波吸筹）"
+}

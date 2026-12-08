@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_b1_fusion_plat_lo",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "9e1c540",
+  "updated_at": "2026-12-08T20:17:29Z",
+  "finished_at": "2026-12-08T20:17:29Z",
+  "elapsed_seconds": 4.53,
+  "total_return_pct": 71.23,
+  "max_drawdown_pct": -11.94
+}

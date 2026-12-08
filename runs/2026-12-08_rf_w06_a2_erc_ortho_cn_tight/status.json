@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_a2_erc_ortho_cn_tight",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "7e54415",
+  "updated_at": "2026-12-08T21:20:38Z",
+  "finished_at": "2026-12-08T21:20:38Z",
+  "elapsed_seconds": 2.6,
+  "total_return_pct": 123.76,
+  "max_drawdown_pct": -6.39
+}

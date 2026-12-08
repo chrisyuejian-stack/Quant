@@ -1,0 +1,24 @@
+{
+  "job_id": "2026-12-08_rf_w06_b2_bab_cashcow_ivol",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v6.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "bab_cashcow_ivol",
+    "weight_mode": "inv_vol",
+    "regime_scale_mode": "none",
+    "hold_num": 8,
+    "vol_window": 60,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.06,
+    "rebal_band_pct": 0.25
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track B] 真BAB低贝塔+残差IVOL+现金牛估值护城河(无MA120砍仓) [2026封存]"
+}

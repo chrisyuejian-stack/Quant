@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w06_d3_ewma_b4_b6_commodity_core",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "risk_measure": "variance",
+    "equity_only_corr_guard": false,
+    "max_long_bond_weight": 0.3,
+    "include_commodity_quad": true
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track D] LW+EWMA30真HRP+gold_only+单非金抗通胀商品象限+B4 [2026封存]"
+}

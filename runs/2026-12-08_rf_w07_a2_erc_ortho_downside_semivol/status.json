@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_a2_erc_ortho_downside_semivol",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "144fb11",
+  "updated_at": "2026-12-08T22:18:13Z",
+  "finished_at": "2026-12-08T22:18:13Z",
+  "elapsed_seconds": 2.56,
+  "total_return_pct": 118.59,
+  "max_drawdown_pct": -6.29
+}

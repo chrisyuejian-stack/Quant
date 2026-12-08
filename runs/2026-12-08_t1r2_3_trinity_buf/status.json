@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r2_3_trinity_buf",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 8665,
+  "code_sha": "947ad2c",
+  "updated_at": "2026-12-08T08:52:09Z",
+  "finished_at": "2026-12-08T08:52:09Z",
+  "elapsed_seconds": 17.54,
+  "total_return_pct": 84.18,
+  "max_drawdown_pct": -14.16
+}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { AlertTriangle } from 'lucide-react';
 import { getCompare, getReferenceIndex } from '../api/client';
-import type { CompareResponse, JobWithRun, ReferenceSeriesResponse } from '../types';
+import type { CompareResponse, JobWithRun, ReferenceSeriesResponse, StrategiesResponse } from '../types';
 import {
   alignReferenceToDates,
   CHART_COLORS,
@@ -23,12 +23,17 @@ import {
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
+import { ParamSweepPanel } from './ParamSweepPanel';
 import { PortfolioBlenderPanel } from './PortfolioBlenderPanel';
 
 interface CompareViewProps {
+  allJobs: JobWithRun[];
   allDoneJobs: JobWithRun[];
+  strategiesData: StrategiesResponse;
   selectedIds: string[];
   onChangeSelected: (ids: string[]) => void;
+  onSelectJob: (jobId: string) => void;
+  onSweepCreated: () => Promise<void>;
 }
 
 const SPEC_LABELS: Record<string, string> = {
@@ -65,13 +70,21 @@ function lastFinite(arr?: (number | null)[]): number | null {
   return null;
 }
 
-export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: CompareViewProps) {
+export function CompareView({
+  allJobs,
+  allDoneJobs,
+  strategiesData,
+  selectedIds,
+  onChangeSelected,
+  onSelectJob,
+  onSweepCreated,
+}: CompareViewProps) {
   const isMobile = useIsMobile(768);
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [trackFilter, setTrackFilter] = useState<'all' | 'track1' | 'track2'>('all');
-  const [viewMode, setViewMode] = useState<'compare' | 'blender'>('compare');
+  const [viewMode, setViewMode] = useState<'compare' | 'blender' | 'sweep'>('compare');
 
   const [refCode, setRefCode] = useState<string>(() => {
     try {
@@ -418,16 +431,6 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
     }
   }
 
-  if (allDoneJobs.length < 2) {
-    return (
-      <div className="panel">
-        <div className="panel-body" style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-          至少需要 2 个已完成的回测任务才能开展 A/B 对比。
-        </div>
-      </div>
-    );
-  }
-
   const baseRun = items[0]?.run;
   const anyReconcileFail = items.some((it) => evaluateReconcile(it.run?.reconcile).failed);
   const anyFactorWarn = items.some((it) => evaluateFactorOverlay(it.run?.factor_overlay).isWarning);
@@ -438,14 +441,14 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         <div className="panel-header">
           <div>
             <h1 className="panel-title">
-              <span className="panel-tag">COMPARE</span>
-              A/B 多任务日期对齐对比（首项为基线 A）
+              <span className="panel-tag">LAB</span>
+              多任务对比 · 组合拼装 · 参数高原实验室
             </h1>
             <div className="text-muted hide-mobile" style={{ fontSize: 12, marginTop: 3 }}>
-              走服务端 <span className="mono">GET /api/compare</span> 按交易日并集对齐（缺失区间自动留白断点）
+              A/B 对齐对比 · 在线多策略风险平价拼装（Portfolio Blender）· 防过拟合 1D/2D 参数高原扫描
             </div>
           </div>
-          {selectedIds.length > 0 && (
+          {viewMode !== 'sweep' && selectedIds.length > 0 && (
             <button type="button" className="btn btn-sm" onClick={() => onChangeSelected([])}>
               清空 ({selectedIds.length})
             </button>
@@ -453,29 +456,74 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
         </div>
 
         <div className="panel-body stack-v">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div className="track-workspace-bar" role="tablist" aria-label="对比候选主线过滤">
-              {(
-                [
-                  ['all', 'ALL · 全部'],
-                  ['track1', 'T1 · 实盘主线'],
-                  ['track2', 'T2 · 新想法'],
-                ] as const
-              ).map(([tk, lbl]) => (
-                <button
-                  key={tk}
-                  type="button"
-                  role="tab"
-                  aria-selected={trackFilter === tk}
-                  className={`track-pill ${trackFilter === tk ? 'active' : ''}`}
-                  onClick={() => setTrackFilter(tk)}
-                >
-                  {lbl}
-                </button>
-              ))}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div className="blender-mode-bar blender-mode-bar-3" role="tablist" aria-label="研究实验室模式切换">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'compare'}
+                className={`track-pill ${viewMode === 'compare' ? 'active' : ''}`}
+                onClick={() => setViewMode('compare')}
+              >
+                A/B 对齐对比
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'blender'}
+                className={`track-pill ${viewMode === 'blender' ? 'active' : ''}`}
+                onClick={() => setViewMode('blender')}
+              >
+                ★ 组合拼装器
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'sweep'}
+                className={`track-pill ${viewMode === 'sweep' ? 'active' : ''}`}
+                onClick={() => setViewMode('sweep')}
+              >
+                ⊞ 参数高原扫描
+              </button>
             </div>
+
+            {viewMode !== 'sweep' && (
+              <div className="track-workspace-bar" role="tablist" aria-label="对比候选主线过滤">
+                {(
+                  [
+                    ['all', 'ALL · 全部'],
+                    ['track1', 'T1 · 实盘主线'],
+                    ['track2', 'T2 · 新想法'],
+                  ] as const
+                ).map(([tk, lbl]) => (
+                  <button
+                    key={tk}
+                    type="button"
+                    role="tab"
+                    aria-selected={trackFilter === tk}
+                    className={`track-pill ${trackFilter === tk ? 'active' : ''}`}
+                    onClick={() => setTrackFilter(tk)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
+          {viewMode === 'sweep' ? (
+            <ParamSweepPanel
+              allJobs={allJobs}
+              strategiesData={strategiesData}
+              onSelectJob={onSelectJob}
+              onSweepCreated={onSweepCreated}
+            />
+          ) : allDoneJobs.length < 2 ? (
+            <div style={{ padding: 36, textAlign: 'center', color: 'var(--text-muted)' }}>
+              至少需要 2 个已完成的回测任务才能开展 A/B 对比或组合拼装（可先切换上方「⊞ 参数高原扫描」派发批量实验）。
+            </div>
+          ) : (
+            <>
           {/* Selector chips covering filtered done jobs */}
           <div className="compare-selector-pool">
             {visibleDoneJobs.length === 0 && (
@@ -531,7 +579,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
               }}
             >
               <div style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
-                请点选上方 <strong>2 ~ 4 个</strong> 已完成任务进行对比（已选 {activeIds.length} 个）。
+                请点选上方 <strong>2 ~ 4 个</strong> 已完成任务进行{viewMode === 'blender' ? '多策略组合拼装' : '对比'}（已选 {activeIds.length} 个）。
               </div>
               <button
                 type="button"
@@ -553,27 +601,6 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
 
           {!loading && items.length >= 2 && (
             <>
-              <div className="blender-mode-bar" role="tablist" aria-label="对比与组合拼装模式切换">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'compare'}
-                  className={`track-pill ${viewMode === 'compare' ? 'active' : ''}`}
-                  onClick={() => setViewMode('compare')}
-                >
-                  A/B 对齐对比
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'blender'}
-                  className={`track-pill ${viewMode === 'blender' ? 'active' : ''}`}
-                  onClick={() => setViewMode('blender')}
-                >
-                  ★ 组合拼装器 // PORTFOLIO BLENDER
-                </button>
-              </div>
-
               {viewMode === 'blender' ? (
                 <PortfolioBlenderPanel items={items} dates={dates} curves={curves} />
               ) : (
@@ -817,6 +844,8 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
               </div>
                 </>
               )}
+            </>
+          )}
             </>
           )}
         </div>

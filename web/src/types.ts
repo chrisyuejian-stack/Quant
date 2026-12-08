@@ -457,3 +457,32 @@ export interface ReferenceSeriesResponse extends ReferenceIndexMeta {
   points: [string, number][];
 }
 
+export interface SweepAxisSpec {
+  key: string;
+  values: (number | string | boolean)[];
+}
+
+export interface SweepCreateRequest {
+  author?: string;
+  strategy: string;
+  start_date: string;
+  end_date: string;
+  initial_cash: number;
+  benchmark?: string;
+  price_mode?: 'open' | 'mid' | '10:30' | 'px_1030';
+  reconcile_against?: string | null;
+  base_params?: Record<string, unknown>;
+  notes?: string;
+  sweep_name?: string;
+  axis_x: SweepAxisSpec;
+  axis_y?: SweepAxisSpec;
+}
+
+export interface SweepCreateResponse {
+  sweep_id: string;
+  count: number;
+  github_commit_sha?: string;
+  job_ids: string[];
+}
+
+

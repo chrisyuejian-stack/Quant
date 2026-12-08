@@ -871,4 +871,80 @@ describe("comparison, filtering and webhook", () => {
       "track2_research/ideas/001_all_weather/all_weather_v1.py",
     );
   });
+
+  it("creates 1D/2D parameter plateau sweeps in one atomic GitHub commit and enforces grid limits", async () => {
+    let createdTreeEntries: any[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.endsWith("/git/ref/heads/main") && method === "GET") {
+        return Response.json({ object: { sha: "base_commit_sha" } });
+      }
+      if (url.endsWith("/git/commits/base_commit_sha") && method === "GET") {
+        return Response.json({ tree: { sha: "base_tree_sha" } });
+      }
+      if (url.endsWith("/git/trees") && method === "POST") {
+        const parsed = JSON.parse(String(init?.body || "{}"));
+        createdTreeEntries = parsed.tree || [];
+        return Response.json({ sha: "new_tree_sha" });
+      }
+      if (url.endsWith("/git/commits") && method === "POST") {
+        return Response.json({ sha: "sweep_commit_sha" });
+      }
+      if (url.endsWith("/git/refs/heads/main") && method === "PATCH") {
+        return Response.json({ object: { sha: "sweep_commit_sha" } });
+      }
+      return Response.json({}, { status: 404 });
+    });
+
+    // Reject duplicate X/Y keys
+    const dup = await req("/sweeps", "POST", {
+      strategy: "track1_live/strategy/adaptive_satellite_v2.19.py",
+      start_date: "2023-01-03",
+      end_date: "2026-08-14",
+      initial_cash: 100000,
+      axis_x: { key: "rebalance_days", values: [5, 10] },
+      axis_y: { key: "rebalance_days", values: [15, 20] },
+    });
+    expect(dup.status).toBe(400);
+
+    // Reject grid > 25 points (6 * 5 = 30)
+    const tooBig = await req("/sweeps", "POST", {
+      strategy: "track1_live/strategy/adaptive_satellite_v2.19.py",
+      start_date: "2023-01-03",
+      end_date: "2026-08-14",
+      initial_cash: 100000,
+      axis_x: { key: "rebalance_days", values: [1, 2, 3, 4, 5, 6] },
+      axis_y: { key: "growth_min_score", values: [0, 0.01, 0.02, 0.03, 0.04] },
+    });
+    expect(tooBig.status).toBe(400);
+
+    // Valid 2x3 = 6-point 2D sweep
+    const res = await req("/sweeps", "POST", {
+      strategy: "track1_live/strategy/adaptive_satellite_v2.19.py",
+      start_date: "2023-01-03",
+      end_date: "2026-08-14",
+      initial_cash: 100000,
+      benchmark: "000852.XSHG",
+      sweep_name: "V219调仓与门槛高原",
+      base_params: { conbond_fixed_weight: 0.15 },
+      axis_x: { key: "rebalance_days", values: [5, 10, 15] },
+      axis_y: { key: "growth_min_score", values: [0, 0.03] },
+      notes: "稳健性检验",
+    });
+    expect(res.status).toBe(201);
+    const body = await json(res);
+    expect(body.count).toBe(6);
+    expect(body.github_commit_sha).toBe("sweep_commit_sha");
+    expect(body.job_ids).toHaveLength(6);
+    expect(createdTreeEntries).toHaveLength(6);
+
+    const listed = await json(await req(`/jobs?q=${encodeURIComponent(body.sweep_id)}`));
+    expect(listed.total).toBe(6);
+    const firstJob = listed.items[0].job;
+    expect(firstJob.notes).toContain(`[SWEEP:${body.sweep_id}`);
+    expect(firstJob.params_override.conbond_fixed_weight).toBe(0.15);
+    expect([5, 10, 15]).toContain(firstJob.params_override.rebalance_days);
+    expect([0, 0.03]).toContain(firstJob.params_override.growth_min_score);
+  });
 });

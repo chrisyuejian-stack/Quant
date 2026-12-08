@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_c3_dual_ewma20_hrp_alloc",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "542e705",
+  "updated_at": "2026-12-08T20:18:32Z",
+  "finished_at": "2026-12-08T20:18:32Z",
+  "elapsed_seconds": 4.17,
+  "total_return_pct": 161.82,
+  "max_drawdown_pct": -11.89
+}

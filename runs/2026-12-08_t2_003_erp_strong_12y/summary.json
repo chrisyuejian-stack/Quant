@@ -1,0 +1,186 @@
+{
+  "total_return_pct": 150.47,
+  "benchmark_return_pct": 13.03,
+  "excess_return_pct": 121.6,
+  "annualized_return_pct": 8.04,
+  "max_drawdown_pct": -7.35,
+  "max_drawdown_date": "2015-07-08",
+  "calmar_ratio": 1.094,
+  "max_underwater_days": 374,
+  "sharpe_rf0": 1.362,
+  "sharpe_rf04": 0.672,
+  "final_value": 250468.6,
+  "trading_days": 2898,
+  "annual": {
+    "2015": {
+      "strategy_pct": 6.31,
+      "benchmark_pct": 5.58,
+      "excess_pct": 0.73,
+      "max_dd_pct": -7.35
+    },
+    "2016": {
+      "strategy_pct": 8.9,
+      "benchmark_pct": -11.28,
+      "excess_pct": 20.19,
+      "max_dd_pct": -3.07
+    },
+    "2017": {
+      "strategy_pct": 8.49,
+      "benchmark_pct": 21.77,
+      "excess_pct": -13.28,
+      "max_dd_pct": -2.05
+    },
+    "2018": {
+      "strategy_pct": -1.62,
+      "benchmark_pct": -25.31,
+      "excess_pct": 23.69,
+      "max_dd_pct": -5.98
+    },
+    "2019": {
+      "strategy_pct": 15.12,
+      "benchmark_pct": 36.07,
+      "excess_pct": -20.95,
+      "max_dd_pct": -2.2
+    },
+    "2020": {
+      "strategy_pct": 8.2,
+      "benchmark_pct": 27.21,
+      "excess_pct": -19.01,
+      "max_dd_pct": -7.11
+    },
+    "2021": {
+      "strategy_pct": 5.01,
+      "benchmark_pct": -5.2,
+      "excess_pct": 10.2,
+      "max_dd_pct": -3.26
+    },
+    "2022": {
+      "strategy_pct": -2.63,
+      "benchmark_pct": -21.63,
+      "excess_pct": 19.01,
+      "max_dd_pct": -5.88
+    },
+    "2023": {
+      "strategy_pct": 5.99,
+      "benchmark_pct": -11.38,
+      "excess_pct": 17.36,
+      "max_dd_pct": -3.59
+    },
+    "2024": {
+      "strategy_pct": 25.59,
+      "benchmark_pct": 14.68,
+      "excess_pct": 10.91,
+      "max_dd_pct": -3.78
+    },
+    "2025": {
+      "strategy_pct": 16.22,
+      "benchmark_pct": 17.66,
+      "excess_pct": -1.44,
+      "max_dd_pct": -2.47
+    },
+    "2026": {
+      "strategy_pct": 2.87,
+      "benchmark_pct": -13.73,
+      "excess_pct": 16.6,
+      "max_dd_pct": -4.26
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 13.17,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -3.78
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 43.49,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -2.93
+    }
+  },
+  "trades": {
+    "count": 565,
+    "total_fee": 260.72,
+    "realized_pnl": 137369.36,
+    "buy_count": 311,
+    "sell_count": 254,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py",
+  "start_date": "2015-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp_erc_blend",
+    "erp_tilt_strength": 0.4,
+    "global_broad_qdii": true,
+    "bond_trend_window": 0
+  },
+  "elapsed_seconds": 2.54,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG",
+      "513520.XSHG"
+    ],
+    "现金管理": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "宏观 ERP 逆周期全天候配置 v1 (课题 003 / 严格 T-2)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2_003_erp_strong_12y",
+  "code_sha": "24fdf09",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

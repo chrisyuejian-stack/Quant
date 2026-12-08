@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_t1r2_7_global_shield_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.21.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": true,
+    "cross_leg_sell_first": true,
+    "defensive_mode": "global_shield"
+  },
+  "reconcile_against": null,
+  "notes": "[T1R2-7] 9年全政体(2018~2026-12-07)：先卖后买 + 全球护盾跨资产防御(含QDII 6%溢价熔断)"
+}

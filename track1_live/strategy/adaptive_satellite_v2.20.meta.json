@@ -1,0 +1,41 @@
+{
+  "name": "Adaptive Satellite V2.20 (A/B 实验平台版)",
+  "category": "adaptive_satellite",
+  "description": "默认参数 100% 等同 V2.19 冻结基线，内置 5 个单变量 A/B 开关（卡档修复/成长防单押/熔断冷却/纯ETF化/转债权重）",
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "params": [
+    { "key": "fix_defend_confirm_stuck", "label": "修复防守确认卡档 (fix_defend_confirm_stuck)", "type": "boolean", "default": false },
+    { "key": "growth_min_score", "label": "成长最低动量门槛 (growth_min_score)", "type": "float", "default": 0.0, "placeholder": "0.0 (如 0.02)" },
+    { "key": "growth_single_max_share", "label": "单成长标的上限占比 (growth_single_max_share)", "type": "float", "default": 1.0, "placeholder": "1.0 (防单押填 0.5)" },
+    { "key": "growth_breaker_cooldown_days", "label": "熔断单标的冷却天数 (growth_breaker_cooldown_days)", "type": "int", "default": 0, "placeholder": "0 (如 10)" },
+    { "key": "disable_active_stocks", "label": "去主动小盘股·纯ETF化 (disable_active_stocks)", "type": "boolean", "default": false },
+    { "key": "conbond_fixed_weight", "label": "转债固定权重 (conbond_fixed_weight)", "type": "float", "default": 0.15, "placeholder": "0.15 (去掉填 0)" }
+  ],
+  "presets": [
+    {
+      "id": "v220_ctrl",
+      "name": "V2.20 对照基线 (=V2.19)",
+      "description": "全默认开关，验证与 V2.19 86.11% 零差异",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": "track1_live/backtests/v2.19",
+        "params_override": {}
+      }
+    },
+    {
+      "id": "v220_confirm_fix",
+      "name": "V2.20 单变量A：修复防守卡档",
+      "description": "仅开启 fix_defend_confirm_stuck=true",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000852.XSHG",
+        "params_override": { "fix_defend_confirm_stuck": true }
+      }
+    }
+  ]
+}

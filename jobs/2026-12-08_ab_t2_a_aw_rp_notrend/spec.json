@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_ab_t2_a_aw_rp_notrend",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_rp_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "vol_window": 60,
+    "trend_window": 0,
+    "equity_cap": 0.55,
+    "defensive_floor": 0.3
+  },
+  "reconcile_against": null,
+  "notes": "[T2-AB-A] 单变量A：关闭均线趋势过滤（纯月度等波风险平价对照）"
+}

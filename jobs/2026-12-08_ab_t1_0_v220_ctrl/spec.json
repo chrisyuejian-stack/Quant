@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_ab_t1_0_v220_ctrl",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "notes": "[T1-AB-0] V2.20 全默认对照基线（验证 100% 等同 V2.19，生成 Phase 2 子腿 RC% 与危机相关性）"
+}

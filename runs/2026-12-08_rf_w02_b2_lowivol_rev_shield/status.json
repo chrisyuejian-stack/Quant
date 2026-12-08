@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_b2_lowivol_rev_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f278034",
+  "updated_at": "2026-12-08T17:17:38Z",
+  "finished_at": "2026-12-08T17:17:38Z",
+  "elapsed_seconds": 30.63,
+  "total_return_pct": 29.2,
+  "max_drawdown_pct": -28.08
+}

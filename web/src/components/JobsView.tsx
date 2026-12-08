@@ -1,11 +1,27 @@
-import { useMemo, useState } from 'react';
-import { Activity, Copy, GitCompare, Search, Square } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, ChevronLeft, ChevronRight, Copy, GitCompare, Search, Square, X } from 'lucide-react';
 import type { JobRecord, JobWithRun, OverviewResponse } from '../types';
+import { compactJobId, inferTrackInfo } from '../utils/chartTheme';
+import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
+
+export interface JobFilterState {
+  track: 'all' | 'track1' | 'track2';
+  status: string;
+  author: string;
+  q: string;
+  page: number;
+}
 
 interface JobsViewProps {
   overview: OverviewResponse | null;
   jobs: JobWithRun[];
+  totalJobs: number;
+  pageSize: number;
+  filters: JobFilterState;
+  authors: string[];
+  onChangeFilters: (next: JobFilterState) => void;
   selectedCompareIds: string[];
+  onClearCompare?: () => void;
   onToggleCompare: (jobId: string) => void;
   onOpenCompare: () => void;
   onSelectJob: (jobId: string) => void;
@@ -16,7 +32,7 @@ interface JobsViewProps {
 const STATUS_LABEL: Record<string, string> = {
   queued: '排队中',
   running: '运行中',
-  uploading: '上传产物',
+  uploading: '上传中',
   done: '已完成',
   failed: '失败',
   cancelled: '已取消',
@@ -27,70 +43,109 @@ function fmtPct(v?: number | null): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
 }
 
+function toneClass(v?: number | null): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
+  return v >= 0 ? 'text-pos' : 'text-neg';
+}
+
 export function JobsView({
   overview,
   jobs,
+  totalJobs,
+  pageSize,
+  filters,
+  authors,
+  onChangeFilters,
   selectedCompareIds,
+  onClearCompare,
   onToggleCompare,
   onOpenCompare,
   onSelectJob,
   onCloneJob,
   onCancelJob,
 }: JobsViewProps) {
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [authorFilter, setAuthorFilter] = useState<string>('all');
-  const [query, setQuery] = useState<string>('');
+  const [searchDraft, setSearchDraft] = useState(filters.q);
 
-  const authors = useMemo(() => {
-    const s = new Set<string>();
-    jobs.forEach((x) => s.add(x.job.author));
-    return Array.from(s).sort();
-  }, [jobs]);
+  useEffect(() => {
+    setSearchDraft(filters.q);
+  }, [filters.q]);
 
-  const filtered = useMemo(() => {
-    return jobs.filter(({ job }) => {
-      if (statusFilter !== 'all' && job.status !== statusFilter) return false;
-      if (authorFilter !== 'all' && job.author !== authorFilter) return false;
-      if (query.trim()) {
-        const q = query.trim().toLowerCase();
-        const hay = `${job.job_id} ${job.strategy} ${job.notes || ''} ${JSON.stringify(job.params_override || {})}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [jobs, statusFilter, authorFilter, query]);
+  // Debounce search query before hitting server-side /api/jobs
+  useEffect(() => {
+    if (searchDraft === filters.q) return;
+    const timer = window.setTimeout(() => {
+      onChangeFilters({ ...filters, q: searchDraft, page: 1 });
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft, filters, onChangeFilters]);
 
   const active = overview?.active_job;
+  const runnerOnline = Boolean(overview?.runner?.online);
   const stats = overview?.stats || {
-    total: jobs.length,
+    total: totalJobs,
     queued: jobs.filter((x) => x.job.status === 'queued').length,
     running: jobs.filter((x) => x.job.status === 'running').length,
+    uploading: jobs.filter((x) => x.job.status === 'uploading').length,
     done: jobs.filter((x) => x.job.status === 'done').length,
     failed: jobs.filter((x) => x.job.status === 'failed').length,
   };
+  const uploadingCount = stats.uploading ?? jobs.filter((x) => x.job.status === 'uploading').length;
+  const activeInFlight = stats.running + uploadingCount;
+
+  const activeLiveAgeMs = active?.live?.updated_at
+    ? Date.now() - Date.parse(active.live.updated_at)
+    : active?.job.updated_at
+      ? Date.now() - Date.parse(active.job.updated_at)
+      : 0;
+  const activeStalled = Boolean(
+    active && (!runnerOnline || (Number.isFinite(activeLiveAgeMs) && activeLiveAgeMs > 60_000)),
+  );
+
+  const totalPages = Math.max(1, Math.ceil(totalJobs / pageSize));
+  const rangeStart = totalJobs === 0 ? 0 : (filters.page - 1) * pageSize + 1;
+  const rangeEnd = totalJobs === 0 ? 0 : Math.min(totalJobs, (filters.page - 1) * pageSize + jobs.length);
 
   return (
-    <div className="stack-v">
-      {active && active.live && (
-        <section className="live-banner">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="badge badge-running">
-                <Activity size={12} /> 实时回测中
+    <div className={`stack-v${selectedCompareIds.length > 0 ? ' has-compare-fab' : ''}`}>
+      {active && (
+        <section className={`live-banner ${activeStalled ? 'stalled' : ''}`}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className={`badge ${activeStalled ? 'badge-cancelled' : active.job.status === 'uploading' ? 'badge-uploading' : 'badge-running'}`}>
+                <Activity size={12} />{' '}
+                {activeStalled
+                  ? active.job.status === 'uploading'
+                    ? 'STALLED // 上传停滞'
+                    : 'STALLED // 进度停滞'
+                  : active.job.status === 'uploading'
+                    ? 'UPLOADING // R2'
+                    : 'LIVE // 实时回测'}
               </span>
-              <strong className="mono" style={{ fontSize: 14 }}>{active.job.job_id}</strong>
+              <strong className="mono" style={{ fontSize: 13.5 }}>{compactJobId(active.job.job_id).shortLabel}</strong>
               <span className="text-muted" style={{ fontSize: 12 }}>
-                当前模拟日 <span className="mono">{active.live.current_date || '—'}</span> · {active.live.days_done}/{active.live.total_days} 交易日
+                {activeStalled ? (
+                  <>
+                    停在 <span className="mono">{active.live?.current_date || '—'}</span>（{!runnerOnline ? 'Mac 离线' : '逾 60s 无更新'}）
+                  </>
+                ) : active.job.status === 'uploading' ? (
+                  <>计算完成，正在上传图表至 R2</>
+                ) : (
+                  <>
+                    模拟日 <span className="mono">{active.live?.current_date || '—'}</span> · {active.live?.days_done ?? 0}/{active.live?.total_days ?? 0} 天
+                  </>
+                )}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className="mono" style={{ fontSize: 13 }}>
-                收益 <strong className={active.live.strategy_ret_pct >= 0 ? 'text-pos' : 'text-neg'}>{fmtPct(active.live.strategy_ret_pct)}</strong>
-                {' · '}
-                回撤 <strong className="text-neg">{active.live.max_dd_pct.toFixed(2)}%</strong>
-              </span>
+            <div className="live-banner-actions">
+              {active.live && (
+                <span className="mono" style={{ fontSize: 12.5 }}>
+                  收益 <strong className={toneClass(active.live.strategy_ret_pct)}>{fmtPct(active.live.strategy_ret_pct)}</strong>
+                  {' · '}
+                  回撤 <strong className="text-neg">{active.live.max_dd_pct.toFixed(2)}%</strong>
+                </span>
+              )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => onSelectJob(active.job.job_id)}>
-                查看实时动态
+                {active.job.status === 'uploading' ? '看已传图表' : '实时详情'}
               </button>
               <button
                 type="button"
@@ -98,81 +153,155 @@ export function JobsView({
                 onClick={() => onCancelJob(active.job.job_id)}
                 disabled={active.job.cancel_requested}
               >
-                <Square size={11} /> 终止
+                <Square size={11} /> {active.job.cancel_requested ? '取消中' : '终止'}
               </button>
             </div>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.min(100, active.live.progress_pct)}%` }} />
-          </div>
+          {active.live && !activeStalled && (
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${Math.min(100, active.job.status === 'uploading' ? 100 : active.live.progress_pct)}%`,
+                }}
+              />
+            </div>
+          )}
         </section>
       )}
 
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-overview">
         <div className="kpi-card">
-          <div className="kpi-label">总任务数</div>
+          <div className="kpi-label">JOBS // 总任务</div>
           <div className="kpi-value mono">{stats.total}</div>
-          <div className="kpi-sub">GitHub + GUI 双向同步</div>
+          <div className="kpi-sub">GitHub + D1 同步</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">运行 / 排队中</div>
-          <div className="kpi-value mono" style={{ color: 'var(--brand)' }}>
-            {stats.running} / {stats.queued}
+          <div className="kpi-label">EXEC // 运行·排队</div>
+          <div className="kpi-value mono text-brand">
+            {activeInFlight} / {stats.queued}
           </div>
-          <div className="kpi-sub">Mac mini 独占顺序执行</div>
+          <div className="kpi-sub">
+            {uploadingCount > 0
+              ? `运行 ${stats.running} · 上传 ${uploadingCount}`
+              : !runnerOnline && stats.queued > 0
+                ? 'Mac 离线等待上线'
+                : 'Mac mini 顺序执行'}
+          </div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">已完成回测</div>
+          <div className="kpi-label">DONE // 已完成</div>
           <div className="kpi-value mono text-pos">{stats.done}</div>
-          <div className="kpi-sub">图表产物托管于 R2</div>
+          <div className="kpi-sub">产物托管于 R2</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">最近失败</div>
+          <div className="kpi-label">FAIL // 失败数</div>
           <div className={`kpi-value mono ${stats.failed > 0 ? 'text-neg' : ''}`}>{stats.failed}</div>
-          <div className="kpi-sub">可点进详情排查 traceback</div>
+          <div className="kpi-sub">点进详情查日志</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div className="track-workspace-bar" role="tablist" aria-label="双主线工作区切换">
+          {(
+            [
+              ['all', 'ALL · 全部主线'],
+              ['track1', 'T1 · 实盘主策略'],
+              ['track2', 'T2 · 新想法实验室'],
+            ] as const
+          ).map(([tk, label]) => (
+            <button
+              key={tk}
+              type="button"
+              role="tab"
+              aria-selected={filters.track === tk}
+              className={`track-pill ${filters.track === tk ? 'active' : ''}`}
+              onClick={() => onChangeFilters({ ...filters, track: tk, page: 1 })}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
       <section className="panel">
-        <div className="panel-header">
-          <h1 className="panel-title">回测任务队列</h1>
-          <div className="toolbar">
-            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-              <Search size={14} style={{ position: 'absolute', left: 9, color: 'var(--text-muted)' }} />
+        <div className="panel-header queue-panel-header">
+          <h1 className="panel-title">
+            <span className="panel-tag">QUEUE</span>
+            {filters.track === 'track1'
+              ? 'Track 1 · 实盘主策略演进队列'
+              : filters.track === 'track2'
+                ? 'Track 2 · 新想法研究队列'
+                : '研究与回测任务队列'}
+          </h1>
+          <div className="queue-filter-bar">
+            <div className="queue-search-wrap">
+              <Search size={14} className="queue-search-icon" />
               <input
-                className="input"
-                style={{ paddingLeft: 28, width: 210 }}
-                placeholder="搜索 job_id / 策略 / 备注"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                id="queue-search-input"
+                className="input queue-search-input"
+                placeholder="搜索任务 ID / 策略 / 备注"
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
               />
+              {searchDraft && (
+                <button
+                  type="button"
+                  className="queue-search-clear"
+                  onClick={() => {
+                    setSearchDraft('');
+                    onChangeFilters({ ...filters, q: '', page: 1 });
+                  }}
+                  aria-label="清空搜索"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
 
-            <select className="select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="all">全部状态</option>
-              <option value="running">运行中</option>
-              <option value="queued">排队中</option>
-              <option value="done">已完成</option>
-              <option value="failed">失败</option>
-              <option value="cancelled">已取消</option>
-            </select>
+            <div className="queue-select-pair">
+              <select
+                id="queue-status-filter"
+                className="select"
+                value={filters.status}
+                onChange={(e) => onChangeFilters({ ...filters, status: e.target.value, page: 1 })}
+              >
+                <option value="all">全部状态</option>
+                <option value="running">运行中</option>
+                <option value="uploading">上传产物中</option>
+                <option value="queued">排队中</option>
+                <option value="done">已完成</option>
+                <option value="failed">失败</option>
+                <option value="cancelled">已取消</option>
+              </select>
 
-            <select className="select" value={authorFilter} onChange={(e) => setAuthorFilter(e.target.value)}>
-              <option value="all">全部发起方</option>
-              {authors.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
+              <select
+                id="queue-author-filter"
+                className="select"
+                value={filters.author}
+                onChange={(e) => onChangeFilters({ ...filters, author: e.target.value, page: 1 })}
+              >
+                <option value="all">全部发起方</option>
+                {authors.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+            </div>
 
             {selectedCompareIds.length >= 2 && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={onOpenCompare}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm hide-mobile-flex"
+                onClick={onOpenCompare}
+              >
                 <GitCompare size={13} /> 对比所选 ({selectedCompareIds.length})
               </button>
             )}
           </div>
         </div>
 
-        <div className="table-wrap">
+        {/* Desktop Table (> 768px) */}
+        <div className="table-wrap desktop-table-wrap">
           <table className="data-table">
             <thead>
               <tr>
@@ -186,22 +315,31 @@ export function JobsView({
                 <th className="num">最大回撤</th>
                 <th className="num">夏普 (rf=4%)</th>
                 <th className="num">耗时</th>
-                <th style={{ width: 136 }}>操作</th>
+                <th style={{ width: 176 }}>操作</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
+              {jobs.length === 0 && (
                 <tr>
                   <td colSpan={11} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
                     没有匹配的回测任务
                   </td>
                 </tr>
               )}
-              {filtered.map(({ job, run }) => {
+              {jobs.map(({ job, run }) => {
                 const isDone = job.status === 'done';
+                const canCancel = job.status === 'queued' || job.status === 'running' || job.status === 'uploading';
                 const checked = selectedCompareIds.includes(job.job_id);
                 const overrideKeys = Object.keys(job.params_override || {});
                 const stratShort = job.strategy.split('/').pop() || job.strategy;
+                const recEval = evaluateReconcile(run?.reconcile);
+                const factorEval = evaluateFactorOverlay(run?.factor_overlay);
+                const queuedAgeMs = Date.now() - Date.parse(job.created_at);
+                const showOfflineWait =
+                  job.status === 'queued' &&
+                  !job.cancel_requested &&
+                  (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
+
                 return (
                   <tr key={job.job_id}>
                     <td>
@@ -216,7 +354,7 @@ export function JobsView({
                     <td>
                       <div
                         className="mono"
-                        style={{ fontWeight: 600, color: 'var(--brand)', cursor: 'pointer' }}
+                        style={{ fontWeight: 600, color: 'var(--brand-bright)', cursor: 'pointer' }}
                         onClick={() => onSelectJob(job.job_id)}
                       >
                         {job.job_id}
@@ -231,13 +369,41 @@ export function JobsView({
                       </div>
                     </td>
                     <td>
-                      <span className={`badge badge-${job.status}`}>
-                        {STATUS_LABEL[job.status] || job.status}
-                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                        {job.cancel_requested && canCancel ? (
+                          <span className="badge badge-cancelled">取消中</span>
+                        ) : (
+                          <span className={`badge badge-${job.status}`}>
+                            {STATUS_LABEL[job.status] || job.status}
+                          </span>
+                        )}
+                        {showOfflineWait && (
+                          <span className="badge badge-cancelled" title="Mac mini 当前离线或排队已超过 5 分钟">
+                            执行器离线 / 排队等待
+                          </span>
+                        )}
+                        {recEval.tier !== 'none' && (
+                          <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
+                            {recEval.shortLabel}
+                          </span>
+                        )}
+                        {factorEval.show && (
+                          <span className={`badge ${factorEval.badgeClass}`} title={factorEval.detailText}>
+                            {factorEval.shortLabel}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td>
-                      <div className="mono" style={{ fontSize: 12 }}>{stratShort}</div>
-                      <div className="mono text-muted" style={{ fontSize: 11 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        <span
+                          className={`badge ${inferTrackInfo(job.strategy).track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}
+                        >
+                          {inferTrackInfo(job.strategy).shortBadge}
+                        </span>
+                        <span className="mono" style={{ fontSize: 12 }}>{stratShort}</span>
+                      </div>
+                      <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
                         {job.start_date} ~ {job.end_date}
                       </div>
                     </td>
@@ -247,13 +413,13 @@ export function JobsView({
                         {job.source === 'gui' ? 'Web GUI' : 'GitHub'}
                       </div>
                     </td>
-                    <td className={`num mono ${(run?.total_return_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`} style={{ fontWeight: 600 }}>
+                    <td className={`num mono ${toneClass(run?.total_return_pct)}`} style={{ fontWeight: 600 }}>
                       {fmtPct(run?.total_return_pct)}
                     </td>
-                    <td className={`num mono ${(run?.excess_return_pct ?? 0) >= 0 ? 'text-pos' : 'text-neg'}`}>
+                    <td className={`num mono ${toneClass(run?.excess_return_pct)}`}>
                       {fmtPct(run?.excess_return_pct)}
                     </td>
-                    <td className="num mono text-neg">
+                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
                       {run?.max_drawdown_pct !== undefined && run?.max_drawdown_pct !== null
                         ? `${run.max_drawdown_pct.toFixed(2)}%`
                         : '—'}
@@ -269,6 +435,17 @@ export function JobsView({
                         <button type="button" className="btn btn-sm" onClick={() => onSelectJob(job.job_id)}>
                           {job.status === 'running' ? '实时' : '详情'}
                         </button>
+                        {canCancel && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            disabled={job.cancel_requested}
+                            title="取消此任务（同步写入 D1 与 GitHub spec.json）"
+                            onClick={() => onCancelJob(job.job_id)}
+                          >
+                            {job.cancel_requested ? '取消中' : '取消'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -285,7 +462,189 @@ export function JobsView({
             </tbody>
           </table>
         </div>
+
+        {/* Mobile Cards (<= 768px): Purpose-built card deck with 40px touch targets */}
+        <div className="mobile-job-cards">
+          {jobs.length === 0 && (
+            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+              没有匹配的回测任务
+            </div>
+          )}
+          {jobs.map(({ job, run }) => {
+            const isDone = job.status === 'done';
+            const canCancel = job.status === 'queued' || job.status === 'running' || job.status === 'uploading';
+            const checked = selectedCompareIds.includes(job.job_id);
+            const stratShort = job.strategy.split('/').pop() || job.strategy;
+            const overrideKeys = Object.keys(job.params_override || {});
+            const idParts = compactJobId(job.job_id);
+            const recEval = evaluateReconcile(run?.reconcile);
+            const factorEval = evaluateFactorOverlay(run?.factor_overlay);
+            const tkInfo = inferTrackInfo(job.strategy);
+            const queuedAgeMs = Date.now() - Date.parse(job.created_at);
+            const showOfflineWait =
+              job.status === 'queued' &&
+              !job.cancel_requested &&
+              (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
+
+            return (
+              <article key={job.job_id} className={`mobile-job-card ${checked ? 'is-selected' : ''}`}>
+                <div className="mobile-card-top" onClick={() => onSelectJob(job.job_id)}>
+                  <div className="mobile-card-id-block">
+                    <span className="mono mobile-card-slug" title={job.job_id}>
+                      {idParts.slugPart}
+                    </span>
+                    {idParts.datePart && (
+                      <span className="mono mobile-card-date">{idParts.datePart}</span>
+                    )}
+                  </div>
+                  <div className="mobile-card-badges">
+                    <span className={`badge ${tkInfo.track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}>
+                      {tkInfo.track === 'track2' ? `T2·${tkInfo.ideaGroup || 'lab'}` : 'T1·实盘'}
+                    </span>
+                    {job.cancel_requested && canCancel ? (
+                      <span className="badge badge-cancelled">取消中</span>
+                    ) : (
+                      <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
+                    )}
+                    {recEval.tier !== 'none' && (
+                      <span className={`badge ${recEval.badgeClass}`}>{recEval.failed ? '对账未过' : recEval.tier === 'strict_pass' ? '对账通过' : '净值收敛'}</span>
+                    )}
+                    {factorEval.show && (
+                      <span className={`badge ${factorEval.badgeClass}`}>{factorEval.shortLabel}</span>
+                    )}
+                  </div>
+                </div>
+
+                {showOfflineWait && (
+                  <div className="alert-box alert-warn" style={{ padding: '6px 10px', fontSize: 11.5 }}>
+                    执行器离线 / 排队等待 Mac mini 上线
+                  </div>
+                )}
+
+                {job.notes && (
+                  <div className="mobile-card-notes">
+                    {job.notes}
+                    {overrideKeys.length > 0 && (
+                      <span className="mono text-warn" style={{ marginLeft: 6 }}>
+                        [{overrideKeys.length}项参数覆盖]
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="mobile-card-metrics" onClick={() => onSelectJob(job.job_id)}>
+                  <div>
+                    <div className="kpi-label">总收益</div>
+                    <div className={`mono mobile-metric-val ${toneClass(run?.total_return_pct)}`}>
+                      {fmtPct(run?.total_return_pct)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-label">超额收益</div>
+                    <div className={`mono mobile-metric-val ${toneClass(run?.excess_return_pct)}`}>
+                      {fmtPct(run?.excess_return_pct)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-label">最大回撤</div>
+                    <div className={`mono mobile-metric-val ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
+                      {run?.max_drawdown_pct != null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mobile-card-meta mono">
+                  <span>{stratShort}</span>
+                  <span>{job.start_date.slice(2)} ~ {job.end_date.slice(2)}</span>
+                  <span>{job.author}{run?.elapsed_seconds ? ` · ${run.elapsed_seconds.toFixed(0)}s` : ''}</span>
+                </div>
+
+                <div className="mobile-card-actions">
+                  <button type="button" className="btn btn-primary" onClick={() => onSelectJob(job.job_id)}>
+                    {job.status === 'running' ? '实时监控' : '查看详情'}
+                  </button>
+                  {canCancel && (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled={job.cancel_requested}
+                      onClick={() => onCancelJob(job.job_id)}
+                    >
+                      {job.cancel_requested ? '取消中' : '终止任务'}
+                    </button>
+                  )}
+                  {isDone && (
+                    <button
+                      type="button"
+                      className={`btn ${checked ? 'btn-selected-outline' : ''}`}
+                      disabled={!checked && selectedCompareIds.length >= 4}
+                      onClick={() => onToggleCompare(job.job_id)}
+                    >
+                      {checked ? '✓ 已选对比' : '加入对比'}
+                    </button>
+                  )}
+                  <button type="button" className="btn" onClick={() => onCloneJob(job)}>
+                    复制对照
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="pagination-footer">
+          <span className="mono">
+            显示 {rangeStart}–{rangeEnd} / 共 {totalJobs} 条
+          </span>
+          <div className="pagination-btns">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={filters.page <= 1}
+              onClick={() => onChangeFilters({ ...filters, page: Math.max(1, filters.page - 1) })}
+            >
+              <ChevronLeft size={14} /> 上一页
+            </button>
+            <span className="mono">
+              {filters.page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={filters.page >= totalPages}
+              onClick={() => onChangeFilters({ ...filters, page: Math.min(totalPages, filters.page + 1) })}
+            >
+              下一页 <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
       </section>
+
+      {/* Mobile Floating Compare Action Bar when >=1 job is checked */}
+      {selectedCompareIds.length > 0 && (
+        <div className="mobile-compare-fab" role="region" aria-label="已选对比任务快捷栏">
+          <span className="mono" style={{ fontSize: 12.5 }}>
+            已选 <strong className="text-brand">{selectedCompareIds.length}</strong> / 4 项
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {onClearCompare && (
+              <button type="button" className="btn btn-sm" onClick={onClearCompare}>
+                清空
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={selectedCompareIds.length < 2}
+              onClick={onOpenCompare}
+            >
+              <GitCompare size={14} />
+              {selectedCompareIds.length < 2 ? '再选 1 项对比' : '开始 A/B 对比'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

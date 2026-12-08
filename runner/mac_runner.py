@@ -24,12 +24,12 @@ import subprocess
 import sys
 import time
 import traceback
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
-from runner.cf_client import CFClient, ProgressReporter
+from runner.cf_client import CFClient, HeartbeatDaemon, ProgressReporter
 
 
 def run_cmd(cmd, cwd=REPO_ROOT, check=True):
@@ -79,13 +79,14 @@ def push_results(results_branch: str, paths_to_add, message: str):
     run_cmd(['git', 'push', '-u', 'origin', results_branch])
 
 
-def safe_push_results(results_branch: str, paths_to_add, message: str) -> bool:
+def safe_push_results(results_branch: str, paths_to_add, message: str) -> Tuple[bool, Optional[str]]:
     try:
         push_results(results_branch, paths_to_add, message)
-        return True
+        return True, None
     except Exception as e:
-        print(f'[GIT WARN] push_results 失败（不影响本机/Cloudflare 上报）: {e}', flush=True)
-        return False
+        err_msg = str(e)
+        print(f'[GIT ERROR] push_results 失败: {err_msg}', flush=True)
+        return False, err_msg
 
 
 def find_pending_jobs():
@@ -143,7 +144,7 @@ def append_runs_index(job_id: str, spec: dict, summary: dict, code_sha: str):
 
 
 def _get_data_summary(data_dir: str) -> dict:
-    info = {'data_dir': data_dir}
+    info: Dict[str, object] = {}
     if os.path.isdir(data_dir):
         csvs = [f for f in os.listdir(data_dir) if f.endswith('.csv') or f.endswith('.csv.gz')]
         info['files_count'] = len(csvs)
@@ -193,8 +194,10 @@ def execute_job(
         with open(status_abs, 'w', encoding='utf-8') as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    # 1. 检查排队期是否已被取消
-    pre_cancelled = any(c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands)
+    # 1. 检查排队期是否已被取消（兼顾 Git spec.json 的 cancel_requested 与 Cloudflare D1 commands）
+    pre_cancelled = bool(spec.get('cancel_requested')) or any(
+        c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands
+    )
     claimed_ok = False
     if cf.enabled and not pre_cancelled:
         try:
@@ -217,13 +220,29 @@ def execute_job(
     write_status('running', {'started_at': now_iso()})
     safe_push_results(results_branch, [status_rel], f'[runner] 开始执行任务 {job_id}')
 
+    data_summary = _get_data_summary(data_dir)
     if cf.enabled:
         try:
-            cf.heartbeat(status='running', current_job_id=job_id, code_sha=code_sha, data_summary=_get_data_summary(data_dir))
+            cf.heartbeat(status='running', current_job_id=job_id, code_sha=code_sha, data_summary=data_summary)
         except Exception:
             pass
 
     reporter = ProgressReporter(cf, job_id=job_id, code_sha=code_sha, min_interval_sec=2.0, timeout_sec=2.5)
+    discovered_cancel_cmds: List[dict] = []
+
+    def on_hb_cancel(cmd: dict):
+        discovered_cancel_cmds.append(cmd)
+        reporter.request_cancel()
+
+    hb_daemon = HeartbeatDaemon(
+        cf,
+        job_id=job_id,
+        code_sha=code_sha,
+        data_summary=data_summary,
+        interval_sec=15.0,
+        on_cancel=on_hb_cancel,
+    )
+    hb_daemon.start()
     reporter.start()
 
     def on_progress(snap: dict):
@@ -261,10 +280,10 @@ def execute_job(
             fin = now_iso()
             write_status('cancelled', {'finished_at': fin, 'elapsed_seconds': summary.get('elapsed_seconds')})
             cf.complete_job(job_id, status='cancelled', summary=summary, finished_at=fin)
-            _ack_cancel_commands(cf, pending_commands, job_id)
+            _ack_cancel_commands(cf, pending_commands + discovered_cancel_cmds, job_id)
             if cf.enabled:
                 try:
-                    cmds = cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha)
+                    cmds = cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=data_summary)
                     _ack_cancel_commands(cf, cmds, job_id)
                 except Exception:
                     pass
@@ -289,22 +308,6 @@ def execute_job(
         with open(os.path.join(run_dir_abs, 'summary.json'), 'w', encoding='utf-8') as f:
             json.dump(summary, f, ensure_ascii=False, indent=2)
 
-        # 生成前端直出图表 JSON 并上传全部产物到 Cloudflare R2
-        built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
-        uploaded_files: List[str] = []
-        if cf.enabled:
-            if not claimed_ok:
-                try:
-                    cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)
-                    claimed_ok = True
-                except Exception as e:
-                    print(f'[CF WARN] 上传前补 claim 失败 ({job_id}): {e}', flush=True)
-            candidates = built_jsons + ['log.txt', 'result.csv', 'transaction.csv', 'position.csv']
-            for fname in candidates:
-                fpath = os.path.join(run_dir_abs, fname)
-                if os.path.isfile(fpath) and cf.upload_artifact(job_id, fname, fpath):
-                    uploaded_files.append(fname)
-
         fin = now_iso()
         append_runs_index(job_id, spec, summary, code_sha)
         write_status('done', {
@@ -314,22 +317,74 @@ def execute_job(
             'max_drawdown_pct': summary.get('max_drawdown_pct'),
         })
 
+        # 2. 先推送 GitHub runner-results 真相源，绝不被 R2 大文件上传阻塞
+        git_ok, git_err = safe_push_results(
+            results_branch,
+            to_push,
+            f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
+        )
+        if not git_ok:
+            write_status('failed', {
+                'finished_at': fin,
+                'elapsed_seconds': summary.get('elapsed_seconds'),
+                'error': f'Git runner-results 推送失败: {git_err}',
+            })
+
+        # 3. 预聚合前端直出 JSON 并带硬截止上传 R2（单文件失败记入缺失名单，绝不卡死队列）
+        built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
+        uploaded_files: List[str] = []
+        missing_files: List[str] = []
+        if cf.enabled:
+            if not claimed_ok:
+                try:
+                    cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)
+                    claimed_ok = True
+                except Exception as e:
+                    print(f'[CF WARN] 上传前补 claim 失败 ({job_id}): {e}', flush=True)
+            candidates = [
+                fname for fname in (built_jsons + ['log.txt', 'result.csv', 'transaction.csv', 'position.csv'])
+                if os.path.isfile(os.path.join(run_dir_abs, fname))
+            ]
+            for fname in candidates:
+                fpath = os.path.join(run_dir_abs, fname)
+                if cf.upload_artifact(job_id, fname, fpath):
+                    uploaded_files.append(fname)
+                else:
+                    missing_files.append(fname)
+
+        if not git_ok:
+            git_fail_msg = f'Git runner-results 推送失败: {git_err}'
+            if missing_files:
+                git_fail_msg += f'；同时缺失 R2 产物: {", ".join(missing_files)}'
+            cf.complete_job(
+                job_id,
+                status='failed',
+                summary=summary,
+                reconcile=rep,
+                error=git_fail_msg,
+                finished_at=fin,
+                artifact_files=uploaded_files,
+            )
+            print(f'[FAILED] {job_id}: {git_fail_msg}', flush=True)
+            return
+
+        partial_warn = (
+            f'部分 R2 产物上传失败（缺失: {", ".join(missing_files)}）'
+            if missing_files
+            else None
+        )
         cf.complete_job(
             job_id,
             status='done',
             summary=summary,
             reconcile=rep,
+            error=partial_warn,
             finished_at=fin,
             artifact_files=uploaded_files,
         )
-        safe_push_results(
-            results_branch,
-            to_push,
-            f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
-        )
         print(
             f'[DONE] {job_id}: return={summary.get("total_return_pct")}% '
-            f'max_dd={summary.get("max_drawdown_pct")}% r2_files={len(uploaded_files)}',
+            f'max_dd={summary.get("max_drawdown_pct")}% r2_files={len(uploaded_files)} missing={missing_files}',
             flush=True,
         )
     except Exception as e:
@@ -342,9 +397,10 @@ def execute_job(
         safe_push_results(results_branch, [status_rel], f'[runner] 任务失败 {job_id}: {e}')
         print(f'[FAILED] {job_id}: {e}', flush=True)
     finally:
+        hb_daemon.stop()
         if cf.enabled:
             try:
-                cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=_get_data_summary(data_dir))
+                cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=data_summary)
             except Exception:
                 pass
 

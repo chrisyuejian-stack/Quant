@@ -13,23 +13,31 @@ const repoPath = z
       p.split("/").every((x) => x && x !== "." && x !== "..") &&
       !/[\\\x00-\x1f]/.test(p),
   );
+export function isAllowedStrategyPath(p: string): boolean {
+  if (!p.endsWith(".py")) return false;
+  const segs = p.split("/");
+  const file = segs[segs.length - 1] ?? "";
+  if (!file || file.startsWith("_") || /^test_/i.test(file)) return false;
+  if (segs.some((s) => s.startsWith("_") || s.startsWith("."))) return false;
+  return (
+    /^track1_live\/strategy\/[^/]+\.py$/.test(p) ||
+    /^track2_research\/(?:[^/]+\/)*[^/]+\.py$/.test(p)
+  );
+}
 export const specSchema = z
   .object({
     job_id: idSchema,
     author: z.string().trim().min(1).max(100),
-    strategy: repoPath.refine(
-      (p) =>
-        /^track1_live\/strategy\/[^/]+\.py$/.test(p) ||
-        /^track2_research\/(?:[^/]+\/)*strategy[^/]*\.py$/.test(p),
-    ),
+    strategy: repoPath.refine(isAllowedStrategyPath),
     start_date: date,
     end_date: date,
     initial_cash: z.number().positive().max(1e12),
     benchmark: z.string().max(64).optional(),
-    price_mode: z.enum(["open", "mid"]).default("open"),
+    price_mode: z.enum(["open", "mid", "10:30", "px_1030"]).default("open"),
     params_override: z.record(z.string(), z.unknown()).default({}),
     reconcile_against: repoPath.nullable().optional(),
     notes: z.string().max(10000).default(""),
+    cancel_requested: z.boolean().optional(),
   })
   .refine(
     (s) => s.start_date <= s.end_date,

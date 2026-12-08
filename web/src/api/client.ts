@@ -1,11 +1,16 @@
 import type {
+  AlignedCurve,
+  ArtifactFetchResult,
+  CompareResponse,
   CurveArtifact,
+  JobListResponse,
   JobLiveSnapshot,
   JobRecord,
   JobSpec,
   JobWithRun,
   OverviewResponse,
   PositionsArtifact,
+  ReferenceSeriesResponse,
   SignalsArtifact,
   StrategiesResponse,
   TransactionsArtifact,
@@ -22,12 +27,15 @@ interface V219Fixture {
 
 const FIXTURE = v219Raw as unknown as V219Fixture;
 
-let demoMode = false;
+const EXPLICIT_DEMO_MODE: boolean =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('demo') === '1';
+
 export function isDemoMode(): boolean {
-  return demoMode;
+  return EXPLICIT_DEMO_MODE;
 }
 
-// ---------- In-memory interactive demo store (used only when /api/* backend is unavailable) ----------
+// ---------- In-memory interactive demo store (ONLY active when URL explicitly requests ?demo=1) ----------
 const demoJobs: JobWithRun[] = [
   {
     job: {
@@ -268,6 +276,9 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     ...init,
   });
+  if (res.status === 204) {
+    return null as T;
+  }
   const ct = res.headers.get('content-type') || '';
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
@@ -278,7 +289,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error(msg);
   }
   if (!ct.includes('application/json')) {
-    throw new Error('NOT_JSON_API');
+    throw new Error('接口未返回 JSON（若已启用 Cloudflare Access，请刷新页面重新完成身份登录）');
   }
   return (await res.json()) as T;
 }
@@ -334,56 +345,62 @@ function buildDemoLive(jobId: string): JobLiveSnapshot {
 }
 
 export async function getOverview(): Promise<OverviewResponse> {
-  try {
-    const res = await fetchJson<OverviewResponse>('/api/overview');
-    demoMode = false;
-    return res;
-  } catch {
-    demoMode = true;
-    const active = demoJobs.find((j) => j.job.status === 'running') || null;
-    if (active) {
-      active.live = buildDemoLive(active.job.job_id);
-    }
-    return {
-      runner: {
-        runner_id: 'mac-mini-main',
-        hostname: 'chenyuejians-Mac-mini',
-        status: active ? 'running' : 'idle',
-        online: true,
-        current_job_id: active?.job.job_id || null,
-        code_sha: '86a4a1d',
-        data_summary: { trade_days: 1626, px_codes: 5542, data_dir: '~/jqsim/data' },
-        last_seen_at: new Date().toISOString(),
-      },
-      stats: {
-        total: demoJobs.length,
-        queued: demoJobs.filter((j) => j.job.status === 'queued').length,
-        running: demoJobs.filter((j) => j.job.status === 'running').length,
-        done: demoJobs.filter((j) => j.job.status === 'done').length,
-        failed: demoJobs.filter((j) => j.job.status === 'failed').length,
-      },
-      active_job: active,
-      recent_jobs: [...demoJobs],
-    };
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<OverviewResponse>('/api/overview');
   }
+  const active = demoJobs.find((j) => j.job.status === 'running') || null;
+  if (active) {
+    active.live = buildDemoLive(active.job.job_id);
+  }
+  return {
+    runner: {
+      runner_id: 'mac-mini-main',
+      hostname: 'chenyuejians-Mac-mini',
+      status: active ? 'running' : 'idle',
+      online: true,
+      current_job_id: active?.job.job_id || null,
+      code_sha: '86a4a1d',
+      data_summary: { trade_days: 1626, px_codes: 5542 },
+      last_seen_at: new Date().toISOString(),
+    },
+    stats: {
+      total: demoJobs.length,
+      queued: demoJobs.filter((j) => j.job.status === 'queued').length,
+      running: demoJobs.filter((j) => j.job.status === 'running').length,
+      done: demoJobs.filter((j) => j.job.status === 'done').length,
+      failed: demoJobs.filter((j) => j.job.status === 'failed').length,
+    },
+    active_job: active,
+    recent_jobs: [...demoJobs],
+  };
 }
 
-export async function getJobs(params?: { status?: string; author?: string; q?: string }): Promise<JobWithRun[]> {
-  if (!demoMode) {
-    try {
-      const sp = new URLSearchParams();
-      if (params?.status) sp.set('status', params.status);
-      if (params?.author) sp.set('author', params.author);
-      if (params?.q) sp.set('q', params.q);
-      const res = await fetchJson<{ items: JobWithRun[] }>(`/api/jobs?${sp.toString()}`);
-      return res.items;
-    } catch {
-      demoMode = true;
-    }
+export interface JobsQuery {
+  status?: string;
+  author?: string;
+  track?: 'track1' | 'track2';
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function getJobsPage(params?: JobsQuery): Promise<JobListResponse> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const sp = new URLSearchParams();
+    if (params?.status) sp.set('status', params.status);
+    if (params?.author) sp.set('author', params.author);
+    if (params?.track) sp.set('track', params.track);
+    if (params?.q) sp.set('q', params.q);
+    if (params?.limit !== undefined) sp.set('limit', String(params.limit));
+    if (params?.offset !== undefined) sp.set('offset', String(params.offset));
+    const qs = sp.toString();
+    return await fetchJson<JobListResponse>(qs ? `/api/jobs?${qs}` : '/api/jobs');
   }
-  return demoJobs.filter((item) => {
+  const matched = demoJobs.filter((item) => {
     if (params?.status && item.job.status !== params.status) return false;
     if (params?.author && item.job.author !== params.author) return false;
+    if (params?.track === 'track1' && !item.job.strategy.startsWith('track1_live/')) return false;
+    if (params?.track === 'track2' && !item.job.strategy.startsWith('track2_research/')) return false;
     if (params?.q) {
       const q = params.q.toLowerCase();
       const hay = `${item.job.job_id} ${item.job.strategy} ${item.job.notes || ''} ${item.job.author}`.toLowerCase();
@@ -391,15 +408,22 @@ export async function getJobs(params?: { status?: string; author?: string; q?: s
     }
     return true;
   });
+  const offset = params?.offset ?? 0;
+  const limit = params?.limit ?? 50;
+  return {
+    items: matched.slice(offset, offset + limit),
+    total: matched.length,
+  };
+}
+
+export async function getJobs(params?: JobsQuery): Promise<JobWithRun[]> {
+  const res = await getJobsPage(params);
+  return res.items;
 }
 
 export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {
-  if (!demoMode) {
-    try {
-      return await fetchJson<JobWithRun>(`/api/jobs/${encodeURIComponent(jobId)}`);
-    } catch {
-      demoMode = true;
-    }
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<JobWithRun>(`/api/jobs/${encodeURIComponent(jobId)}`);
   }
   const found = demoJobs.find((j) => j.job.job_id === jobId) || null;
   if (found && found.job.status === 'running') {
@@ -409,7 +433,7 @@ export async function getJobDetail(jobId: string): Promise<JobWithRun | null> {
 }
 
 export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     try {
       return await fetchJson<JobLiveSnapshot>(`/api/jobs/${encodeURIComponent(jobId)}/live`);
     } catch {
@@ -419,10 +443,36 @@ export async function getJobLive(jobId: string): Promise<JobLiveSnapshot | null>
   return buildDemoLive(jobId);
 }
 
-export async function getArtifact<T>(jobId: string, name: string): Promise<T | null> {
-  if (!demoMode) {
+export function getArtifactUrl(jobId: string, name: string): string {
+  return `/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`;
+}
+
+export async function getArtifactState<T>(jobId: string, name: string): Promise<ArtifactFetchResult<T>> {
+  if (!EXPLICIT_DEMO_MODE) {
     try {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/artifacts/${encodeURIComponent(name)}`);
+      const res = await fetch(getArtifactUrl(jobId, name));
+      if (res.status === 404) {
+        return { status: 'missing' };
+      }
+      if (!res.ok) {
+        return { status: 'error', message: `HTTP ${res.status}` };
+      }
+      if (name.endsWith('.json')) {
+        return { status: 'ready', data: (await res.json()) as T };
+      }
+      return { status: 'ready', data: (await res.text()) as unknown as T };
+    } catch (err) {
+      return { status: 'error', message: (err as Error).message || '读取产物失败' };
+    }
+  }
+  const demoVal = await getArtifact<T>(jobId, name);
+  return demoVal !== null ? { status: 'ready', data: demoVal } : { status: 'missing' };
+}
+
+export async function getArtifact<T>(jobId: string, name: string): Promise<T | null> {
+  if (!EXPLICIT_DEMO_MODE) {
+    try {
+      const res = await fetch(getArtifactUrl(jobId, name));
       if (!res.ok) return null;
       if (name.endsWith('.json')) return (await res.json()) as T;
       return (await res.text()) as unknown as T;
@@ -451,19 +501,54 @@ export async function getArtifact<T>(jobId: string, name: string): Promise<T | n
   return null;
 }
 
-export async function getStrategies(): Promise<StrategiesResponse> {
-  if (!demoMode) {
-    try {
-      return await fetchJson<StrategiesResponse>('/api/strategies');
-    } catch {
-      // fall through
+export async function getCompare(ids: string[]): Promise<CompareResponse> {
+  const uniqueIds = Array.from(new Set(ids)).slice(0, 4);
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<CompareResponse>(
+      `/api/compare?ids=${uniqueIds.map((x) => encodeURIComponent(x)).join(',')}`,
+    );
+  }
+  const items = uniqueIds
+    .map((id) => demoJobs.find((j) => j.job.job_id === id))
+    .filter((x): x is JobWithRun => Boolean(x));
+  const rawPairs = await Promise.all(
+    uniqueIds.map(async (id) => [id, await getArtifact<CurveArtifact>(id, 'curve.json')] as const),
+  );
+  const dates = Array.from(new Set(rawPairs.flatMap(([, c]) => c?.dates || []))).sort();
+  const curves: Record<string, AlignedCurve | null> = {};
+  for (const [id, c] of rawPairs) {
+    if (!c) {
+      curves[id] = null;
+      continue;
     }
+    const idxMap = new Map(c.dates.map((d, i) => [d, i]));
+    curves[id] = {
+      job_id: id,
+      dates,
+      strategy_ret: dates.map((d) => (idxMap.has(d) ? c.strategy_ret[idxMap.get(d)!] : null)),
+      benchmark_ret: dates.map((d) => (idxMap.has(d) ? c.benchmark_ret[idxMap.get(d)!] : null)),
+      drawdown: dates.map((d) => (idxMap.has(d) ? c.drawdown[idxMap.get(d)!] : null)),
+    };
+  }
+  const paramKeys = Array.from(new Set(items.flatMap((i) => Object.keys(i.job.params_override || {})))).sort();
+  const params_diff = paramKeys
+    .map((key) => ({
+      key,
+      values: Object.fromEntries(items.map((i) => [i.job.job_id, i.job.params_override?.[key] ?? null])),
+    }))
+    .filter((d) => new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1);
+  return { items, dates, curves, params_diff, spec_diff: [] };
+}
+
+export async function getStrategies(): Promise<StrategiesResponse> {
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<StrategiesResponse>('/api/strategies');
   }
   return DEFAULT_STRATEGIES;
 }
 
 export async function createJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: string }): Promise<{ job: JobRecord }> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     return await fetchJson<{ job: JobRecord }>('/api/jobs', {
       method: 'POST',
       body: JSON.stringify(spec),
@@ -497,7 +582,7 @@ export async function createJob(spec: Omit<JobSpec, 'job_id'> & { job_id?: strin
 }
 
 export async function cancelJob(jobId: string): Promise<void> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     await fetchJson(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
     return;
   }
@@ -510,7 +595,58 @@ export async function cancelJob(jobId: string): Promise<void> {
 }
 
 export async function triggerSync(): Promise<void> {
-  if (!demoMode) {
+  if (!EXPLICIT_DEMO_MODE) {
     await fetchJson('/api/sync', { method: 'POST' });
   }
+}
+
+const referenceCache = new Map<string, Promise<ReferenceSeriesResponse>>();
+
+export async function getReferenceIndex(code: string): Promise<ReferenceSeriesResponse> {
+  const key = code.trim().toUpperCase();
+  const cached = referenceCache.get(key);
+  if (cached) return cached;
+
+  const task = (async (): Promise<ReferenceSeriesResponse> => {
+    if (!EXPLICIT_DEMO_MODE) {
+      return await fetchJson<ReferenceSeriesResponse>(
+        `/api/market/reference?code=${encodeURIComponent(key)}`,
+      );
+    }
+    // Demo mode (?demo=1) synthetic reference series aligned to FIXTURE.curve.dates
+    const dates = FIXTURE.curve.dates;
+    const driftByCode: Record<string, [number, number]> = {
+      CSI300: [0.00012, 0.85],
+      CSI500: [0.00018, 0.95],
+      CSI1000: [0.00024, 1.0],
+      SSE50: [0.00008, 0.75],
+      SPX: [0.00068, 0.65],
+      NDX: [0.00092, 0.82],
+      HSI: [0.00015, 0.9],
+    };
+    const [drift, beta] = driftByCode[key] || [0.0004, 0.75];
+    let px = 1000;
+    const points: [string, number][] = dates.map((d, i) => {
+      const bmPrev = i > 0 ? 1 + FIXTURE.curve.benchmark_ret[i - 1] / 100 : 1;
+      const bmCur = 1 + FIXTURE.curve.benchmark_ret[i] / 100;
+      const r = (bmCur / bmPrev - 1) * beta * 0.45 + drift + 0.002 * Math.sin(i / 17);
+      px = px * (1 + r);
+      return [d, Number(px.toFixed(2))];
+    });
+    return {
+      code: key,
+      name: key,
+      ticker: key,
+      group: ['CSI300', 'CSI500', 'CSI1000', 'SSE50', 'SSEC', 'CHINEXT', 'STAR50'].includes(key)
+        ? 'CN'
+        : 'GLOBAL',
+      points,
+    };
+  })().catch((err) => {
+    referenceCache.delete(key);
+    throw err;
+  });
+
+  referenceCache.set(key, task);
+  return task;
 }

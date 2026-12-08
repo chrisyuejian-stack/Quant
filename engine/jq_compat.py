@@ -170,7 +170,7 @@ class Order:
         self.price = price
         self.is_buy = is_buy
         self.add_time = add_time
-        self.status = 'filled' if abs(filled) == abs(amount) else 'held'
+        self.status = 'held' if abs(filled) == abs(amount) else 'filled'
 
 
 # ======================================================================
@@ -190,10 +190,12 @@ class SecurityUnitData:
 
 
 class CurrentDataProxy:
-    def __init__(self, ds: DataStore, cur_date_str: str, price_mode: str = 'open'):
+    def __init__(self, ds: DataStore, cur_date_str: str, price_mode: str = 'open', current_dt=None, price_sources=None):
         self.ds = ds
         self.cur_date_str = cur_date_str
         self.price_mode = price_mode
+        self.current_dt = current_dt
+        self.price_sources = price_sources if price_sources is not None else set()
         self._cache: Dict[str, SecurityUnitData] = {}
 
     def __contains__(self, code: object) -> bool:
@@ -204,7 +206,12 @@ class CurrentDataProxy:
             return self._cache[code]
         info = self.ds.sec_info.get(code, {})
         name = info.get('display_name', '')
-        is_st = self.ds.is_st_on(code, self.cur_date_str) or ('ST' in name)
+        is_st = (self.ds.is_st_on(code, self.cur_date_str) if self.ds.has_is_st else ('ST' in name))
+        if self.ds.has_is_st:
+            if not is_st and ('ST' in name or '*' in name):
+                name = code  # No historical name is available; do not propagate today's ST label.
+            elif is_st and 'ST' not in name:
+                name = 'ST ' + name
         paused_raw = self.ds.get_px_scalar(code, self.cur_date_str, 'paused')
         day_open = self.ds.get_px_scalar(code, self.cur_date_str, 'open')
         close_px = self.ds.get_px_scalar(code, self.cur_date_str, 'close')
@@ -212,10 +219,19 @@ class CurrentDataProxy:
         low_limit = self.ds.get_px_scalar(code, self.cur_date_str, 'low_limit')
 
         paused = True if (np.isnan(paused_raw) or paused_raw >= 0.5 or np.isnan(day_open)) else False
+        source = 'open'
         if self.price_mode == 'mid' and np.isfinite(day_open) and np.isfinite(close_px):
             last_price = 0.5 * (day_open + close_px)
+            source = 'mid'
         else:
-            last_price = day_open if np.isfinite(day_open) else close_px
+            last_price = day_open if np.isfinite(day_open) else float('nan')
+
+        if self.price_mode != 'mid' and self.current_dt and self.current_dt.time() >= dt.time(10, 30):
+            if 'px_1030' in self.ds.px_panels:
+                px = self.ds.get_px_scalar(code, self.cur_date_str, 'px_1030')
+                if np.isfinite(px) and px > 0:
+                    last_price, source = px, 'px_1030'
+        self.price_sources.add(source)
 
         unit = SecurityUnitData(
             paused=paused,
@@ -272,7 +288,7 @@ class BinaryExpr(FilterExpr):
         if self.op == '==':
             return s == val
         if self.op == '!=':
-            return s != val
+            return s.notna() & (s != val) if pd.notna(val) else pd.Series(False, index=df.index)
         if self.op == '>=':
             return s >= val
         if self.op == '<=':
@@ -293,6 +309,14 @@ class InExpr(FilterExpr):
         if self.col not in df.columns:
             return pd.Series(False, index=df.index)
         return df[self.col].isin(self.vals)
+
+
+class BoolExpr(FilterExpr):
+    def __init__(self, value):
+        self.value = bool(value)
+
+    def evaluate(self, df):
+        return pd.Series(self.value, index=df.index)
 
 
 class AndExpr(FilterExpr):
@@ -374,6 +398,10 @@ class QueryObject:
         for e in exprs:
             if isinstance(e, FilterExpr):
                 self.filters.append(e)
+            elif isinstance(e, (bool, np.bool_)):
+                self.filters.append(BoolExpr(e))
+            else:
+                raise TypeError(f'Unsupported query filter: {type(e).__name__}')
         return self
 
 
@@ -417,10 +445,14 @@ class JQRuntime:
         }
 
         self.scheduled_daily: List[tuple] = []
+        self.scheduled_periodic: List[tuple] = []
         self.transactions: List[dict] = []
         self.records: List[dict] = []
+        self.records_by_date: Dict[str, Dict[str, Any]] = {}
         self._order_seq = 0
         self._current_data_cache: Optional[CurrentDataProxy] = None
+        self.price_sources = set()
+        self._current_data_time = None
         self.day_buy_amount = 0.0
         self.day_sell_amount = 0.0
 
@@ -478,14 +510,44 @@ class JQRuntime:
 
     def unschedule_all(self):
         self.scheduled_daily.clear()
+        self.scheduled_periodic.clear()
 
     def run_daily(self, func: Callable, time: str = 'open', reference_security: Optional[str] = None):
         self.scheduled_daily.append((func, time))
 
+    def run_weekly(self, func: Callable, weekday: int, time: str = 'open', reference_security: Optional[str] = None):
+        idx = int(weekday)
+        if idx == 0:
+            raise ValueError('run_weekly weekday must be non-zero (1..5 or -5..-1)')
+        self.scheduled_periodic.append(('weekly', func, idx, time))
+
+    def run_monthly(self, func: Callable, monthday: int, time: str = 'open', reference_security: Optional[str] = None):
+        idx = int(monthday)
+        if idx == 0:
+            raise ValueError('run_monthly monthday must be non-zero (1..31 or -31..-1)')
+        self.scheduled_periodic.append(('monthly', func, idx, time))
+
     def record(self, **kwargs):
-        row = {'date': self.context.current_dt.strftime('%Y-%m-%d') if self.context.current_dt else ''}
-        row.update(kwargs)
+        d_str = self.context.current_dt.strftime('%Y-%m-%d') if self.context.current_dt else ''
+        row = {'date': d_str}
+        cleaned: Dict[str, Any] = {}
+        for k, v in kwargs.items():
+            if isinstance(v, (bool, int, float, np.number)):
+                fv = float(v)
+                cleaned[k] = round(fv, 6) if math.isfinite(fv) else None
+            elif v is None or isinstance(v, str):
+                cleaned[k] = v
+            else:
+                try:
+                    fv = float(v)
+                    cleaned[k] = round(fv, 6) if math.isfinite(fv) else None
+                except Exception:
+                    cleaned[k] = str(v)
+        row.update(cleaned)
         self.records.append(row)
+        if d_str:
+            day_map = self.records_by_date.setdefault(d_str, {})
+            day_map.update(cleaned)
 
     # ------------------------------------------------------------------
     # 数据查询 API
@@ -509,13 +571,26 @@ class JQRuntime:
         return SecurityInfoObj(d) if d else None
 
     def get_index_stocks(self, index_symbol: str, date=None) -> List[str]:
-        q_date = date if date is not None else self.context.previous_date
+        q_date = self._safe_date(date)
         return self.ds.get_index_stocks(index_symbol, q_date)
 
+    def _safe_date(self, value=None):
+        """Clamp historical snapshots, independently of the real-price adjustment anchor."""
+        current = self.context.current_dt
+        default = self.context.previous_date
+        if self.options.get('avoid_future_data') and current:
+            ceiling = default if current.time() < dt.time(15) else current.date()
+            return min(_to_date(value), ceiling) if value is not None else ceiling
+        return value if value is not None else default
+
     def get_current_data(self) -> CurrentDataProxy:
-        if self._current_data_cache is None:
+        if self.price_mode == 'mid' and self.options.get('avoid_future_data'):
+            raise ValueError("price_mode='mid' requires avoid_future_data=False (post-hoc research only)")
+        if self._current_data_cache is None or self._current_data_time != self.context.current_dt:
             cur_str = self.context.current_dt.strftime('%Y-%m-%d')
-            self._current_data_cache = CurrentDataProxy(self.ds, cur_str, price_mode=self.price_mode)
+            self._current_data_cache = CurrentDataProxy(self.ds, cur_str, self.price_mode,
+                                                       self.context.current_dt, self.price_sources)
+            self._current_data_time = self.context.current_dt
         return self._current_data_cache
 
     def get_price(
@@ -531,9 +606,9 @@ class JQRuntime:
         panel: bool = False,
         fill_paused: bool = True,
     ) -> pd.DataFrame:
-        # 防止未来函数：若 avoid_future_data 且未指定 end_date，限定到 previous_date
-        if end_date is None and start_date is None:
-            end_date = self.context.previous_date
+        if frequency not in ('daily', '1d'):
+            raise NotImplementedError('Only daily historical panels are available')
+        end_date = self._safe_date(end_date)
         ref_date = self.context.current_dt.date() if (self.options.get('use_real_price', True) and self.context.current_dt) else end_date
         df = self.ds.get_price(
             security=security,
@@ -554,7 +629,7 @@ class JQRuntime:
         return df
 
     def get_fundamentals(self, query_obj: QueryObject, date=None, statDate=None) -> pd.DataFrame:
-        q_date = date if date is not None else self.context.previous_date
+        q_date = self._safe_date(date)
         codes_filter = None
         for f in query_obj.filters:
             if isinstance(f, InExpr) and f.col == 'code':
@@ -573,8 +648,7 @@ class JQRuntime:
         codes = [security_list] if isinstance(security_list, str) else list(security_list)
         if not codes:
             return pd.DataFrame()
-        if end_date is None and start_date is None:
-            end_date = self.context.previous_date
+        end_date = self._safe_date(end_date)
         if start_date is not None and end_date is not None and _to_str(start_date) == _to_str(end_date):
             days = [_to_date(end_date)]
         elif count is not None and end_date is not None:
@@ -623,10 +697,22 @@ class JQRuntime:
 
         if df is None or df.empty:
             return pd.DataFrame()
+        df = df.copy()
+        if self.options.get('avoid_future_data') and self.context.current_dt:
+            for col in ('date', 'day'):
+                if col in df.columns:
+                    df = df[pd.to_datetime(df[col], errors='coerce').dt.date <= self._safe_date(self.context.current_dt)]
+        if 'code' in df.columns and set(df['code']) == {'MEDIAN.CB'}:
+            if not any(isinstance(f, BinaryExpr) and f.col == 'date' and f.op == '==' for f in q.filters):
+                self.log.warn('[conbond] 无个券表，跳过双低清单；合成数据仅支持单日中位数')
+                return pd.DataFrame(columns=df.columns)
         mask = pd.Series(True, index=df.index)
         for f in q.filters:
             mask = mask & f.evaluate(df)
         out = df[mask]
+        if 'code' in out.columns and len(out) and set(out['code']) == {'MEDIAN.CB'}:
+            self.log.warn('[conbond] 无个券表，跳过双低清单；仅提供信号中位数')
+            out = out.drop(columns=['code'])
         if not q.select_all and q.columns:
             cols = [c for c in q.columns if c in out.columns]
             out = out[cols]
@@ -686,6 +772,9 @@ class JQRuntime:
         return round(px, decimals)
 
     def order(self, security: str, amount: int) -> Optional[Order]:
+        if security == 'MEDIAN.CB':
+            self.log.warn('[conbond] 无个券表，跳过双低清单；禁止交易合成券')
+            return None
         req = int(amount)
         if req == 0:
             return None
@@ -759,7 +848,7 @@ class JQRuntime:
             filled = -want_sell
             trade_amt = want_sell * exec_px
             fee = cost_model.calc_fee(trade_amt, False)
-            realized_pnl = (exec_px - pos.avg_cost) * want_sell - fee
+            realized_pnl = (exec_px - pos.avg_cost) * want_sell
             self.context.portfolio.available_cash += (trade_amt - fee)
             pos.total_amount -= want_sell
             pos.closeable_amount -= want_sell
@@ -831,11 +920,8 @@ class JQRuntime:
             return None
         pos = self.context.portfolio.positions.get(security)
         cur_amt = pos.total_amount if pos else 0
-        # 聚宽估算目标股数：按估算成交价向下取整100股
-        est_px = self._exec_price(security, target_val > cur_amt * cd.last_price)
-        if est_px is None or est_px <= 0:
-            return None
-        target_shares = int(target_val / est_px / 100) * 100
+        # Target sizing uses the observable price; order() applies execution costs/cash limits.
+        target_shares = int(target_val / cd.last_price / 100) * 100
         if target_shares == cur_amt:
             return None
         return self.order(security, target_shares - cur_amt)

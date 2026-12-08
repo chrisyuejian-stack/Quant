@@ -1,4 +1,4 @@
-import { Activity, GitCompare, LayoutList, Plus, RefreshCw, Server } from 'lucide-react';
+import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, RefreshCw, Terminal } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
 export type PageView = 'jobs' | 'detail' | 'compare';
@@ -12,6 +12,10 @@ interface TopBarProps {
   onSync: () => void;
   onNewJob: () => void;
   demoMode: boolean;
+  apiError?: string | null;
+  onRetry?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 export function TopBar({
@@ -23,70 +27,127 @@ export function TopBar({
   onSync,
   onNewJob,
   demoMode,
+  apiError,
+  onRetry,
+  canInstallPwa,
+  onInstallPwa,
 }: TopBarProps) {
   const dotClass = !runner || !runner.online ? 'offline' : runner.status === 'running' ? 'running' : 'online';
-  const runnerLabel = !runner || !runner.online
-    ? 'Mac mini 离线'
-    : runner.status === 'running'
-      ? `回测运行中 · ${runner.hostname || 'Mac mini'}`
-      : `Mac mini 空闲在线`;
+  const shaSuffix = runner?.code_sha ? ` · #${runner.code_sha.slice(0, 7)}` : '';
+  const runnerLabelFull =
+    !runner || !runner.online
+      ? 'MAC-MINI // OFFLINE'
+      : runner.status === 'running'
+        ? `MAC-MINI // EXEC${shaSuffix}`
+        : `MAC-MINI // ONLINE${shaSuffix}`;
+  const runnerLabelShort =
+    !runner || !runner.online ? 'OFFLINE' : runner.status === 'running' ? 'EXEC' : 'ONLINE';
 
   return (
     <header className="topbar">
+      {apiError && (
+        <div className="error-banner" role="alert">
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span>后端接口异常：{apiError}</span>
+          {onRetry && (
+            <button type="button" className="btn btn-sm" onClick={onRetry}>
+              重试
+            </button>
+          )}
+        </div>
+      )}
       {demoMode && (
         <div className="demo-banner">
-          演示模式（Cloudflare Worker 尚未部署或本地离线预览）· 当前展示真实 Adaptive Satellite V2.19 回测数据与模拟实时流；Worker 上线后自动无缝切换真实数据。
+          演示夹具模式（<span className="mono">?demo=1</span>）· 静态样例非本地实测结果
         </div>
       )}
       <div className="topbar-inner">
         <div className="brand" onClick={() => onChangeView('jobs')}>
-          <div className="brand-mark">Q</div>
-          <div>
-            <div className="brand-title">Quant Lab</div>
-            <div className="brand-sub mono">quant.chrisyuejian.app · Mac mini 本地算力</div>
+          <div className="brand-mark">Q//</div>
+          <div className="brand-text-wrap">
+            <div className="brand-title">QUANT.CONSOLE</div>
+            <div className="brand-sub mono">quant.chrisyuejian.app · NODE://MAC-MINI</div>
           </div>
         </div>
 
         <nav className="nav-tabs" aria-label="主导航">
           <button
+            id="nav-jobs"
             type="button"
             className={`nav-tab ${view === 'jobs' ? 'active' : ''}`}
             onClick={() => onChangeView('jobs')}
           >
-            <LayoutList size={15} />
+            <LayoutList size={14} />
             任务队列
           </button>
           <button
+            id="nav-detail"
             type="button"
             className={`nav-tab ${view === 'detail' ? 'active' : ''}`}
             onClick={() => onChangeView('detail')}
           >
-            <Activity size={15} />
+            <Activity size={14} />
             实时与详情
           </button>
           <button
+            id="nav-compare"
             type="button"
             className={`nav-tab ${view === 'compare' ? 'active' : ''}`}
             onClick={() => onChangeView('compare')}
           >
-            <GitCompare size={15} />
+            <GitCompare size={14} />
             A/B 对比{compareCount > 0 ? ` (${compareCount})` : ''}
           </button>
         </nav>
 
         <div className="topbar-right">
-          <div className="runner-pill" title={runner?.last_seen_at ? `上次心跳: ${runner.last_seen_at}` : '暂无心跳'}>
+          <div
+            className="runner-pill"
+            title={
+              runner?.last_seen_at
+                ? `主机: ${runner.hostname || 'Mac mini'} · 上次心跳: ${runner.last_seen_at}`
+                : '暂无心跳'
+            }
+          >
             <span className={`dot ${dotClass}`} />
-            <Server size={13} />
-            <span>{runnerLabel}</span>
+            <Terminal size={12} className="hide-mobile" />
+            <span className="runner-label-full">{runnerLabelFull}</span>
+            <span className="runner-label-short">{runnerLabelShort}</span>
           </div>
 
-          <button type="button" className="btn btn-sm" onClick={onSync} disabled={syncing} title="同步 GitHub 任务与结果">
-            <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-            同步
+          {canInstallPwa && onInstallPwa && (
+            <button
+              id="btn-install-pwa"
+              type="button"
+              className="btn btn-sm topbar-icon-btn"
+              onClick={onInstallPwa}
+              title="安装 QuantLab 到桌面 / 主屏幕"
+              aria-label="安装应用"
+            >
+              <Download size={14} />
+              <span className="hide-mobile">安装 App</span>
+            </button>
+          )}
+
+          <button
+            id="btn-sync-github"
+            type="button"
+            className="btn btn-sm topbar-icon-btn"
+            onClick={onSync}
+            disabled={syncing}
+            title="同步 GitHub 任务与结果"
+            aria-label="同步 GitHub"
+          >
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            <span className="hide-mobile">同步</span>
           </button>
 
-          <button type="button" className="btn btn-primary btn-sm" onClick={onNewJob}>
+          <button
+            id="btn-new-backtest"
+            type="button"
+            className="btn btn-primary btn-sm hide-mobile-flex"
+            onClick={onNewJob}
+          >
             <Plus size={14} />
             新建回测
           </button>

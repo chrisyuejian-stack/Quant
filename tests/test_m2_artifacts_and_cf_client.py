@@ -10,7 +10,7 @@ from pathlib import Path
 
 from engine.artifacts import build_artifacts
 from engine.backtester import run_backtest
-from runner.cf_client import CFClient, ProgressReporter, sanitize_runner_id
+from runner.cf_client import CFClient, HeartbeatDaemon, ProgressReporter, sanitize_runner_id
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -54,6 +54,8 @@ def test_build_artifacts_on_v219_export(tmp_path):
     sig = json.loads((run_dir / 'signals.json').read_text(encoding='utf-8'))
     assert len(sig['rebalance_dates']) == 176
     assert len(sig['stuck_spells']) == 7
+    assert len(sig['breaker_events']) == 15
+    assert sig['breaker_events'][0]['code'] == '159992.XSHE'
 
     tx = json.loads((run_dir / 'transactions.json').read_text(encoding='utf-8'))
     assert tx['summary']['total_count'] == 519
@@ -210,3 +212,121 @@ def test_cf_client_and_nonblocking_progress(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_p0_3_heartbeat_daemon_latest_sample_and_upload_deadline(tmp_path):
+    state = {'hb': 0, 'progress': [], 'cancelled': [], 'uploads': []}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def _send(self, code, obj):
+            raw = json.dumps(obj).encode('utf-8')
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            n = int(self.headers.get('Content-Length', '0'))
+            body = json.loads(self.rfile.read(n).decode('utf-8')) if n > 0 else {}
+            if self.path == '/api/runner/heartbeat':
+                state['hb'] += 1
+                cmds = [{'id': 9, 'job_id': 'j2', 'type': 'cancel'}] if state['hb'] >= 2 else []
+                self._send(200, {'ok': True, 'commands': cmds})
+            elif self.path.endswith('/progress'):
+                state['progress'].append(body)
+                self._send(200, {'ok': True, 'cancel_requested': False})
+            else:
+                self._send(200, {'ok': True})
+
+        def do_PUT(self):
+            n = int(self.headers.get('Content-Length', '0'))
+            if n > 0:
+                self.rfile.read(n)
+            fname = self.path.rsplit('/', 1)[-1]
+            # Simulate transactions.json failing with 502 while curve.json succeeds
+            if fname == 'transactions.json':
+                self._send(502, {'error': {'code': 'UPSTREAM', 'message': 'simulated R2 error'}})
+                return
+            state['uploads'].append(fname)
+            self._send(200, {'ok': True})
+
+    server = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    try:
+        cf = CFClient(api_base=f'http://127.0.0.1:{port}', runner_token='tok', runner_id='mac')
+
+        # 1. HeartbeatDaemon fires independently and delivers cancel callback
+        hb = HeartbeatDaemon(cf, job_id='j2', code_sha='sha1', interval_sec=0.08, on_cancel=lambda c: state['cancelled'].append(c['id']))
+        hb.start()
+        time.sleep(0.28)
+        hb.stop()
+        assert state['hb'] >= 2
+        assert 9 in state['cancelled']
+
+        # 2. ProgressReporter retains LATEST sample inside throttle window and flushes on stop()
+        rep = ProgressReporter(cf, job_id='j2', code_sha='sha1', min_interval_sec=5.0, timeout_sec=1.0)
+        rep.start()
+        rep.emit({'current_date': '2023-01-03', 'days_done': 1, 'total_days': 10, 'progress_pct': 10.0})
+        rep.emit({'current_date': '2023-01-05', 'days_done': 5, 'total_days': 10, 'progress_pct': 50.0})
+        rep.emit({'current_date': '2023-01-10', 'days_done': 9, 'total_days': 10, 'progress_pct': 90.0})
+        rep.stop(drain_timeout=2.0)
+        # First sample (10%) sent immediately, intermediate 50% overwritten by 90% and flushed on stop()
+        assert [p['progress_pct'] for p in state['progress']] == [10.0, 90.0]
+
+        # 3. Single artifact upload failure returns False quickly within wall deadline without blocking other files
+        f_curve = tmp_path / 'curve.json'
+        f_tx = tmp_path / 'transactions.json'
+        f_curve.write_text('{}', encoding='utf-8')
+        f_tx.write_text('{}', encoding='utf-8')
+        t0 = time.monotonic()
+        assert cf.upload_artifact('j2', 'curve.json', str(f_curve), timeout=1.0, retries=2, max_wall_sec=2.0) is True
+        assert cf.upload_artifact('j2', 'transactions.json', str(f_tx), timeout=1.0, retries=2, max_wall_sec=1.5) is False
+        assert (time.monotonic() - t0) < 3.0
+        assert state['uploads'] == ['curve.json']
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_p1_3_git_spec_cancel_requested_skips_when_cf_offline(tmp_path, monkeypatch):
+    import runner.mac_runner as mr
+
+    fake_repo = tmp_path / 'repo'
+    fake_repo.mkdir()
+    monkeypatch.setattr(mr, 'REPO_ROOT', str(fake_repo))
+    monkeypatch.setattr(mr, 'run_cmd', lambda cmd, cwd=None, check=True: type('P', (), {'returncode': 0, 'stdout': 'abc1234\n', 'stderr': ''})())
+    pushed = []
+    monkeypatch.setattr(mr, 'safe_push_results', lambda br, paths, msg: (pushed.append((br, list(paths), msg)) or (True, None)))
+
+    noop_cf = CFClient(api_base='', runner_token='', secrets_path=str(tmp_path / 'no.env'))
+    assert not noop_cf.enabled
+
+    cancelled_spec = {
+        'job_id': 'job_git_cancelled',
+        'author': 'User',
+        'strategy': 'track1_live/strategy/adaptive_satellite_v2.19.py',
+        'start_date': '2023-01-03',
+        'end_date': '2023-01-20',
+        'initial_cash': 100000,
+        'cancel_requested': True,
+    }
+    mr.execute_job(
+        job_id='job_git_cancelled',
+        spec=cancelled_spec,
+        data_dir=str(REPO_ROOT / 'data' / 'jq'),
+        results_branch='runner-results',
+        cf=noop_cf,
+        pending_commands=[],
+    )
+    st_file = fake_repo / 'runs' / 'job_git_cancelled' / 'status.json'
+    assert st_file.is_file()
+    st = json.loads(st_file.read_text(encoding='utf-8'))
+    assert st['status'] == 'cancelled'
+    assert not (fake_repo / 'runs' / 'job_git_cancelled' / 'summary.json').exists()
+    assert len(pushed) == 1

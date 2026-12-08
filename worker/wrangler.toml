@@ -26,5 +26,8 @@ crons = ["*/2 * * * *"]
 
 [vars]
 GITHUB_REPO = "chrisyuejian-stack/Quant"
-# Cloudflare Access must protect human /api/* and the static frontend in production.
-# Set ACCESS_EMAIL to additionally require this exact trusted Access identity header.
+# Cloudflare Access must protect quant.chrisyuejian.app/* in Zero Trust
+# (Bypass ONLY /api/runner/* and /api/webhook/github).
+# Once Access is active on Zero Trust, flip ACCESS_ENFORCE = "1" so Worker fails closed on missing Cf-Access-Jwt-Assertion.
+ACCESS_ENFORCE = "0"
+# Optionally set ACCESS_EMAIL to additionally require an exact Cf-Access-Authenticated-User-Email.

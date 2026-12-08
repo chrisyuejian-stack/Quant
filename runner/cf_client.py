@@ -198,25 +198,44 @@ class CFClient:
         resp = self._post_json(f'/api/runner/jobs/{job_id}/progress', payload, timeout=timeout, retries=2)
         return resp if isinstance(resp, dict) else {'ok': True, 'cancel_requested': False}
 
-    def upload_artifact(self, job_id: str, name: str, file_path: str, retries: int = 5) -> bool:
+    def upload_artifact(
+        self,
+        job_id: str,
+        name: str,
+        file_path: str,
+        timeout: float = 15.0,
+        retries: int = 2,
+        max_wall_sec: float = 25.0,
+    ) -> bool:
         if not self.enabled or name not in ARTIFACT_CONTENT_TYPES or not os.path.isfile(file_path):
             return False
         with open(file_path, 'rb') as f:
             raw = f.read()
         ct = ARTIFACT_CONTENT_TYPES[name]
-        try:
-            self._request(
-                'PUT',
-                f'/api/runner/jobs/{job_id}/artifacts/{name}',
-                body_bytes=raw,
-                content_type=ct,
-                timeout=30.0,
-                retries=retries,
-            )
-            return True
-        except Exception as e:
-            print(f'[CF WARN] 上传产物失败 {name}: {e}', flush=True)
-            return False
+        deadline = time.monotonic() + max(1.0, float(max_wall_sec))
+        attempts = max(1, int(retries))
+        for attempt in range(attempts):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.2:
+                print(f'[CF WARN] 上传产物超时截止 {name} (>{max_wall_sec}s)', flush=True)
+                return False
+            per_req_timeout = min(float(timeout), max(0.5, remaining))
+            try:
+                self._request(
+                    'PUT',
+                    f'/api/runner/jobs/{job_id}/artifacts/{name}',
+                    body_bytes=raw,
+                    content_type=ct,
+                    timeout=per_req_timeout,
+                    retries=1,
+                )
+                return True
+            except Exception as e:
+                if attempt + 1 >= attempts or (deadline - time.monotonic()) <= 0.6:
+                    print(f'[CF WARN] 上传产物失败 {name}: {e}', flush=True)
+                    return False
+                time.sleep(min(1.0, 0.4 * (2 ** attempt), max(0.0, deadline - time.monotonic() - 0.2)))
+        return False
 
     def complete_job(
         self,
@@ -257,10 +276,69 @@ class CFClient:
             return False
 
 
+class HeartbeatDaemon:
+    """
+    独立 15 秒定时心跳守护线程，覆盖回测执行、Git 推送与 R2 产物上传全过程，
+    避免上传阶段断心跳导致控制台误判离线或丢失取消指令。
+    """
+
+    def __init__(
+        self,
+        client: CFClient,
+        job_id: Optional[str],
+        code_sha: str,
+        data_summary: Optional[dict] = None,
+        interval_sec: float = 15.0,
+        timeout_sec: float = 4.0,
+        on_cancel=None,
+    ):
+        self.client = client
+        self.job_id = job_id
+        self.code_sha = code_sha
+        self.data_summary = data_summary or {}
+        self.interval_sec = max(0.05, float(interval_sec))
+        self.timeout_sec = float(timeout_sec)
+        self.on_cancel = on_cancel
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self):
+        if not self.client.enabled:
+            return
+        self._thread = threading.Thread(
+            target=self._run,
+            name=f'cf-heartbeat-{self.job_id or "idle"}',
+            daemon=True,
+        )
+        self._thread.start()
+
+    def _run(self):
+        while not self._stop_event.wait(self.interval_sec):
+            try:
+                cmds = self.client.heartbeat(
+                    status='running' if self.job_id else 'idle',
+                    current_job_id=self.job_id,
+                    code_sha=self.code_sha,
+                    data_summary=self.data_summary,
+                    timeout=self.timeout_sec,
+                )
+                if self.job_id and self.on_cancel:
+                    for cmd in cmds:
+                        if cmd.get('type') == 'cancel' and cmd.get('job_id') == self.job_id:
+                            self.on_cancel(cmd)
+            except Exception:
+                pass
+
+    def stop(self, join_timeout: float = 2.0):
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=join_timeout)
+
+
 class ProgressReporter:
     """
-    独立后台线程 + 有界队列，每 >= min_interval_sec 发送一次实时进度，
-    超时 1.5s 丢弃，失败只打警告绝不拖慢或中断回测。
+    独立后台线程 + 有界队列，每 >= min_interval_sec 发送一次实时进度。
+    节流窗口内始终保留最新样本（而非丢弃后到样本），并在 stop() 时确保终态快照必达。
     """
 
     def __init__(
@@ -278,11 +356,14 @@ class ProgressReporter:
         self.timeout_sec = float(timeout_sec)
 
         self._q: 'queue.Queue[Optional[dict]]' = queue.Queue(maxsize=32)
+        self._lock = threading.Lock()
         self._cancel_event = threading.Event()
         self._stop_event = threading.Event()
         self._seq = 0
-        self._last_sent_ts = 0.0
-        self._last_hb_ts = time.monotonic()
+        self._last_sent_seq = 0
+        self._last_enqueued_ts = 0.0
+        self._pending_latest: Optional[dict] = None
+        self._last_body: Optional[dict] = None
         self._thread: Optional[threading.Thread] = None
 
     @property
@@ -298,14 +379,7 @@ class ProgressReporter:
         self._thread = threading.Thread(target=self._run, name=f'cf-progress-{self.job_id}', daemon=True)
         self._thread.start()
 
-    def emit(self, snapshot: dict):
-        if not self.client.enabled:
-            return
-        now_m = time.monotonic()
-        is_final = bool(snapshot.get('is_final'))
-        if not is_final and self._last_sent_ts > 0 and (now_m - self._last_sent_ts) < self.min_interval_sec:
-            return
-        self._last_sent_ts = now_m
+    def _build_body_locked(self, snapshot: dict) -> dict:
         self._seq += 1
         body = {
             'seq': self._seq,
@@ -321,54 +395,83 @@ class ProgressReporter:
             'curve_point': snapshot.get('curve_point'),
             'log_lines': list(snapshot.get('log_lines') or [])[-80:],
         }
+        self._last_body = body
+        return body
+
+    def _enqueue_nowait(self, item: Optional[dict]):
         try:
-            self._q.put_nowait(body)
+            self._q.put_nowait(item)
         except queue.Full:
-            # 丢弃最旧未发进度，保留最新状态
             try:
                 self._q.get_nowait()
             except queue.Empty:
                 pass
             try:
-                self._q.put_nowait(body)
+                self._q.put_nowait(item)
             except queue.Full:
                 pass
 
+    def emit(self, snapshot: dict):
+        if not self.client.enabled:
+            return
+        now_m = time.monotonic()
+        is_final = bool(snapshot.get('is_final'))
+        with self._lock:
+            if not is_final and self._last_enqueued_ts > 0 and (now_m - self._last_enqueued_ts) < self.min_interval_sec:
+                # 窗口内保留最新样本，待窗口到期或 stop() 时发出
+                self._pending_latest = dict(snapshot)
+                return
+            self._pending_latest = None
+            self._last_enqueued_ts = now_m
+            body = self._build_body_locked(snapshot)
+        self._enqueue_nowait(body)
+
+    def _deliver(self, item: dict):
+        try:
+            resp = self.client.send_progress(self.job_id, item, timeout=self.timeout_sec)
+            with self._lock:
+                self._last_sent_seq = max(self._last_sent_seq, int(item.get('seq', 0)))
+            if resp.get('cancel_requested'):
+                self._cancel_event.set()
+        except Exception as e:
+            print(f'[CF WARN] 进度上报跳过 (seq={item.get("seq")}): {e}', flush=True)
+
     def _run(self):
+        poll_sec = min(0.25, max(0.05, self.min_interval_sec / 2.0)) if self.min_interval_sec > 0 else 0.1
         while not self._stop_event.is_set():
             try:
-                item = self._q.get(timeout=0.5)
+                item = self._q.get(timeout=poll_sec)
             except queue.Empty:
-                self._maybe_heartbeat()
+                pending_body = None
+                with self._lock:
+                    if self._pending_latest is not None and (
+                        time.monotonic() - self._last_enqueued_ts
+                    ) >= self.min_interval_sec:
+                        self._last_enqueued_ts = time.monotonic()
+                        pending_body = self._build_body_locked(self._pending_latest)
+                        self._pending_latest = None
+                if pending_body is not None:
+                    self._deliver(pending_body)
                 continue
             if item is None:
                 break
-            try:
-                resp = self.client.send_progress(self.job_id, item, timeout=self.timeout_sec)
-                if resp.get('cancel_requested'):
-                    self._cancel_event.set()
-            except Exception as e:
-                print(f'[CF WARN] 进度上报跳过 (seq={item.get("seq")}): {e}', flush=True)
-            self._maybe_heartbeat()
-
-    def _maybe_heartbeat(self):
-        now_m = time.monotonic()
-        if (now_m - self._last_hb_ts) >= 25.0:
-            self._last_hb_ts = now_m
-            try:
-                cmds = self.client.heartbeat(status='running', current_job_id=self.job_id, code_sha=self.code_sha, timeout=self.timeout_sec)
-                for cmd in cmds:
-                    if cmd.get('type') == 'cancel' and cmd.get('job_id') == self.job_id:
-                        self._cancel_event.set()
-            except Exception:
-                pass
+            self._deliver(item)
 
     def stop(self, drain_timeout: float = 3.0):
         if self._thread is None:
             return
-        try:
-            self._q.put_nowait(None)
-        except queue.Full:
-            self._stop_event.set()
+        with self._lock:
+            if self._pending_latest is not None:
+                body = self._build_body_locked(self._pending_latest)
+                self._pending_latest = None
+                self._enqueue_nowait(body)
+        self._enqueue_nowait(None)
         self._thread.join(timeout=drain_timeout)
         self._stop_event.set()
+        # 兜底：若终态快照因队列排空超时未送达，同步补发最后一条
+        final_to_send = None
+        with self._lock:
+            if self._last_body is not None and self._last_sent_seq < int(self._last_body.get('seq', 0)):
+                final_to_send = self._last_body
+        if final_to_send is not None:
+            self._deliver(final_to_send)

@@ -5,6 +5,7 @@ import { type Env, type Row, artifacts, now, terminal } from "../types";
 import { body, id, specSchema, fail, artifactName } from "../validation";
 import { liveRecord, requireJob, detail, insertJob } from "../services/db";
 import { GitHub, strategies } from "../services/github";
+import { REFERENCE_CATALOG, getReferenceSeries } from "../services/reference";
 import { syncGitHub } from "../services/sync";
 import type { CurveArtifact } from "../../../docs/web_gui/protocol_types";
 export const publicRoutes = new Hono<Env>();
@@ -46,12 +47,31 @@ publicRoutes.get("/overview", async (c) => {
   ]);
   const online =
     !!runner && Date.now() - Date.parse(runner.last_seen_at) <= 90000;
+  let sanitizedSummary: Record<string, unknown> = {};
+  if (runner?.data_summary_json) {
+    try {
+      const parsed = JSON.parse(runner.data_summary_json);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const { data_dir: _omitDir, ...safeRest } = parsed as Record<
+          string,
+          unknown
+        >;
+        sanitizedSummary = safeRest;
+      }
+    } catch {
+      sanitizedSummary = {};
+    }
+  }
   const runnerStatus = runner
     ? {
-        ...runner,
-        online,
+        runner_id: runner.runner_id,
+        hostname: runner.hostname ?? null,
         status: online ? runner.status : "offline",
-        data_summary: JSON.parse(runner.data_summary_json || "{}"),
+        online,
+        current_job_id: runner.current_job_id ?? null,
+        code_sha: runner.code_sha ?? null,
+        data_summary: sanitizedSummary,
+        last_seen_at: runner.last_seen_at ?? null,
       }
     : { runner_id: "", status: "offline", online: false, last_seen_at: null };
   const counts: Row = {
@@ -85,6 +105,12 @@ publicRoutes.get("/jobs", async (c) => {
       where.push(`${key}=?`);
       params.push(v);
     }
+  }
+  const track = c.req.query("track");
+  if (track === "track1") {
+    where.push("strategy LIKE 'track1_live/%'");
+  } else if (track === "track2") {
+    where.push("strategy LIKE 'track2_research/%'");
   }
   if (c.req.query("q")) {
     where.push(
@@ -121,12 +147,27 @@ publicRoutes.post("/jobs", async (c) => {
     z.object({
       ...specSchema.shape,
       job_id: specSchema.shape.job_id.optional(),
+      author: specSchema.shape.author.optional(),
     }),
   );
+  const accessEmail = (
+    c.req.header("Cf-Access-Authenticated-User-Email") ?? ""
+  ).trim();
+  const emailLocal = accessEmail.includes("@")
+    ? accessEmail.split("@")[0].trim()
+    : "";
+  const resolvedAuthor =
+    (!raw.author || raw.author === "User") && emailLocal
+      ? emailLocal.slice(0, 100)
+      : (raw.author ?? "User");
   const jobId =
     raw.job_id ??
     `${now().slice(0, 10)}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}_gui`;
-  const parsed = specSchema.safeParse({ ...raw, job_id: jobId });
+  const parsed = specSchema.safeParse({
+    ...raw,
+    job_id: jobId,
+    author: resolvedAuthor,
+  });
   if (!parsed.success)
     fail(400, "INVALID_SPEC", "Invalid date range or task specification");
   if (await requireJob(c.env.DB, jobId))
@@ -156,6 +197,7 @@ publicRoutes.post("/jobs/:id/cancel", async (c) => {
   if (!j) fail(404, "JOB_NOT_FOUND", "Unknown job");
   if (terminal(j.status))
     return c.json({ ok: true, cancel_requested: !!j.cancel_requested });
+  const wasRequested = !!j.cancel_requested;
   const t = now();
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -165,7 +207,14 @@ publicRoutes.post("/jobs/:id/cancel", async (c) => {
       "UPDATE jobs SET cancel_requested=1,updated_at=? WHERE job_id=? AND status NOT IN ('done','failed','cancelled')",
     ).bind(t, jobId),
   ]);
-  return c.json({ ok: true, cancel_requested: true });
+  const githubUpdated = !wasRequested
+    ? await new GitHub(c.env).markJobCancelled(jobId)
+    : false;
+  return c.json({
+    ok: true,
+    cancel_requested: true,
+    github_updated: githubUpdated,
+  });
 });
 publicRoutes.get("/jobs/:id/live", async (c) => {
   const jobId = id(c.req.param("id"));
@@ -256,7 +305,36 @@ publicRoutes.get("/compare", async (c) => {
       (d) =>
         new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1,
     );
-  return c.json({ items, dates, curves, params_diff });
+  const specFields = [
+    "strategy",
+    "start_date",
+    "end_date",
+    "initial_cash",
+    "benchmark",
+    "price_mode",
+  ] as const;
+  const spec_diff = specFields
+    .map((key) => ({
+      key,
+      values: Object.fromEntries(
+        items.map((i) => [i.job.job_id, i.job[key] ?? null]),
+      ),
+    }))
+    .filter(
+      (d) =>
+        new Set(Object.values(d.values).map((v) => JSON.stringify(v))).size > 1,
+    );
+  return c.json({ items, dates, curves, params_diff, spec_diff });
 });
 publicRoutes.get("/strategies", async (c) => c.json(await strategies(c.env)));
+publicRoutes.get("/market/reference", async (c) => {
+  const code = c.req.query("code");
+  if (!code) {
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.json({ indices: REFERENCE_CATALOG });
+  }
+  const series = await getReferenceSeries(code);
+  c.header("Cache-Control", "public, max-age=3600");
+  return c.json(series);
+});
 publicRoutes.post("/sync", async (c) => c.json(await syncGitHub(c.env)));

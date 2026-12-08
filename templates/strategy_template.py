@@ -10,13 +10,31 @@
 """
 from jqdata import *
 
+# ========== 平台自描述元数据（可选，聚宽云端运行完全兼容，亦可放同名 <stem>.meta.json）==========
+__QUANT_META__ = {
+    'name': '<策略显示名称>',
+    'category': 'asset_allocation',  # asset_allocation | factor_selection | timing_overlay
+    'benchmark': '000300.XSHG',
+    'price_mode': 'open',
+    'params': [
+        {'key': 'stock_num', 'label': '持仓数量', 'type': 'int', 'default': 10},
+        {'key': 'min_list_days', 'label': '次新剔除天数', 'type': 'int', 'default': 250},
+    ],
+    # 可选：自定义子腿归因（也可在 initialize 中设置 g.asset_groups = {...}；不声明则自动按单标的或大类资产归类）
+    # 'asset_groups': {
+    #     '权益腿': ['510300.XSHG', '512100.XSHG'],
+    #     '固收·商品': ['511380.XSHG', '518880.XSHG'],
+    # },
+}
+
 
 # ========== 初始化 ==========
 def initialize(context):
-    # ---- 参数区（所有可调参数都放在这里）----
+    # ---- 参数区（所有可调参数都放在这里，GUI params_override 会自动在 initialize 后覆盖 g.<key>）----
     g.stock_num = 10          # 持仓数量
     g.index = '000852.XSHG'   # 股票池指数
     g.min_list_days = 250     # 剔除上市不满N天的次新股
+    # g.asset_groups = {'核心权益': ['510300.XSHG'], '防守固收': ['511380.XSHG']}  # 可选子腿声明
 
     # ---- 环境设置 ----
     set_benchmark('000300.XSHG')

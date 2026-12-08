@@ -69,6 +69,48 @@ export class GitHub {
     );
     return result.commit.sha as string;
   }
+  async markJobCancelled(jobId: string): Promise<boolean> {
+    if (!this.env.GITHUB_TOKEN) return false;
+    try {
+      const path = `/contents/jobs/${encodeURIComponent(jobId)}/spec.json`;
+      const current = await this.request(`${path}?ref=main`, undefined, true);
+      if (
+        !current ||
+        typeof current.sha !== "string" ||
+        current.encoding !== "base64"
+      )
+        return false;
+      const rawText = new TextDecoder().decode(
+        Uint8Array.from(
+          atob(String(current.content).replace(/\s/g, "")),
+          (ch) => ch.charCodeAt(0),
+        ),
+      );
+      const specObj = JSON.parse(rawText);
+      if (!specObj || typeof specObj !== "object" || Array.isArray(specObj))
+        return false;
+      if (specObj.cancel_requested === true) return true;
+      specObj.cancel_requested = true;
+      const nextText = JSON.stringify(specObj, null, 2) + "\n";
+      const content = btoa(
+        Array.from(new TextEncoder().encode(nextText), (b) =>
+          String.fromCharCode(b),
+        ).join(""),
+      );
+      await this.request(path, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: `[tools] GUI取消任务 ${jobId}`,
+          branch: "main",
+          sha: current.sha,
+          content,
+        }),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async tree(branch: string, optional = false): Promise<TreeEntry[]> {
     const result = await this.request(
       `/git/trees/${encodeURIComponent(branch)}?recursive=1`,
@@ -104,46 +146,264 @@ let strategyCache: { repo: string; expires: number; value: any } | undefined;
 export function clearStrategyCache() {
   strategyCache = undefined;
 }
+function inferTrackMeta(path: string): {
+  track: "track1" | "track2";
+  idea_group: string;
+} {
+  if (path.startsWith("track2_research/")) {
+    const rest = path.slice("track2_research/".length).split("/");
+    if (rest[0] === "ideas" && rest.length >= 3) {
+      return { track: "track2", idea_group: rest[1]! };
+    }
+    return {
+      track: "track2",
+      idea_group: rest.length >= 2 ? rest[0]! : "general",
+    };
+  }
+  return { track: "track1", idea_group: "live" };
+}
+const V219_PARAMS = [
+  {
+    key: "rebalance_days",
+    label: "调仓周期 (rebalance_days)",
+    type: "int",
+    default: 5,
+    placeholder: "默认 5",
+  },
+  {
+    key: "growth_min_score",
+    label: "成长门槛 (growth_min_score)",
+    type: "float",
+    default: 0.0,
+    placeholder: "默认 0.0",
+  },
+  {
+    key: "conbond_fixed_weight",
+    label: "转债固定权重 (conbond_fixed_weight)",
+    type: "float",
+    default: 0.15,
+    placeholder: "默认 0.15 (如 0.10)",
+  },
+  {
+    key: "position_defend_periods",
+    label: "防守确认期数 (position_defend_periods)",
+    type: "int",
+    default: 3,
+    placeholder: "默认 3",
+  },
+];
+function buildGenericPresets(strategyPath: string, benchmark = "000300.XSHG") {
+  return [
+    {
+      id: `${strategyPath}::full`,
+      name: "全样本回测区间",
+      description: "2023-01-03 ~ 2026-08-14 · 完整牛熊跨周期检验",
+      spec: {
+        strategy: strategyPath,
+        start_date: "2023-01-03",
+        end_date: "2026-08-14",
+        initial_cash: 100000,
+        benchmark,
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: null,
+      },
+    },
+    {
+      id: `${strategyPath}::bear`,
+      name: "下跌防守压力测试",
+      description: "2023-01-03 ~ 2024-09-12 · 检验最大回撤与水下恢复期",
+      spec: {
+        strategy: strategyPath,
+        start_date: "2023-01-03",
+        end_date: "2024-09-12",
+        initial_cash: 100000,
+        benchmark,
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: null,
+      },
+    },
+    {
+      id: `${strategyPath}::recent`,
+      name: "2026 近期样本段",
+      description: "2026-01-05 ~ 2026-08-14 · 快速核对近期配置权重与信号",
+      spec: {
+        strategy: strategyPath,
+        start_date: "2026-01-05",
+        end_date: "2026-08-14",
+        initial_cash: 100000,
+        benchmark,
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: null,
+      },
+    },
+  ];
+}
 export async function strategies(env: Bindings) {
   const github = new GitHub(env);
   if (strategyCache?.repo === github.repo && strategyCache.expires > Date.now())
     return strategyCache.value;
   const entries = await github.tree("main");
-  const items = entries
-    .filter(
-      (e) =>
-        e.type === "blob" &&
-        (/^track1_live\/strategy\/[^/]+\.py$/.test(e.path) ||
-          /^track2_research\/(?:[^/]+\/)*strategy[^/]*\.py$/.test(e.path)),
-    )
-    .map((e) => ({
-      path: e.path,
-      label: e.path.split("/").pop()!.replace(/\.py$/, ""),
-      version: e.path.match(/v\d+(?:\.\d+)*/)?.[0],
-    }))
+  const entryByPath = new Map(
+    entries.filter((e) => e.type === "blob").map((e) => [e.path, e]),
+  );
+  const pyEntries = entries
+    .filter((e) => {
+      if (e.type !== "blob" || !e.path.endsWith(".py")) return false;
+      const segs = e.path.split("/");
+      const file = segs[segs.length - 1] ?? "";
+      if (!file || file.startsWith("_") || /^test_/i.test(file)) return false;
+      if (segs.some((s) => s.startsWith("_") || s.startsWith(".")))
+        return false;
+      return (
+        /^track1_live\/strategy\/[^/]+\.py$/.test(e.path) ||
+        /^track2_research\/(?:[^/]+\/)*[^/]+\.py$/.test(e.path)
+      );
+    })
     .sort((a, b) => a.path.localeCompare(b.path));
+
+  const baselinePresetsForPath = (path: string) => [
+    {
+      id: "v219_full",
+      name: "V2.19 全样本对账",
+      description: "2023-01-03 ~ 2026-08-14 · 开启聚宽官方逐笔对账",
+      spec: {
+        strategy: path,
+        start_date: "2023-01-03",
+        end_date: "2026-08-14",
+        initial_cash: 100000,
+        benchmark: "000852.XSHG",
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: "track1_live/backtests/v2.19",
+      },
+    },
+    {
+      id: "bear_stress",
+      name: "熊市下跌压力测试",
+      description: "2023-01-03 ~ 2024-09-12 · 检验防守与最大回撤",
+      spec: {
+        strategy: path,
+        start_date: "2023-01-03",
+        end_date: "2024-09-12",
+        initial_cash: 100000,
+        benchmark: "000852.XSHG",
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: null,
+      },
+    },
+    {
+      id: "sim_period",
+      name: "2026 模拟盘同期区间",
+      description: "2026-01-05 ~ 2026-08-14 · 高频排查近期信号",
+      spec: {
+        strategy: path,
+        start_date: "2026-01-05",
+        end_date: "2026-08-14",
+        initial_cash: 100000,
+        benchmark: "000852.XSHG",
+        price_mode: "open",
+        params_override: {},
+        reconcile_against: null,
+      },
+    },
+  ];
+
+  const items = await Promise.all(
+    pyEntries.map(async (e) => {
+      const { track, idea_group } = inferTrackMeta(e.path);
+      const stem = e.path.replace(/\.py$/, "");
+      const dir = e.path.split("/").slice(0, -1).join("/");
+      const sidecar =
+        entryByPath.get(`${stem}.meta.json`) ??
+        entryByPath.get(`${dir}/quant_meta.json`);
+      let meta: Record<string, any> | null = null;
+      if (sidecar) {
+        try {
+          const parsed = await github.blob(sidecar);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            meta = parsed;
+          }
+        } catch {
+          meta = null;
+        }
+      }
+      const isV219 =
+        e.path === "track1_live/strategy/adaptive_satellite_v2.19.py";
+      const isAdaptiveSat = /adaptive_satellite_v\d/i.test(e.path);
+      const defaultBm =
+        (typeof meta?.benchmark === "string" && meta.benchmark) ||
+        (isAdaptiveSat ? "000852.XSHG" : "000300.XSHG");
+      const rawPresets = Array.isArray(meta?.presets)
+        ? meta!.presets.map((p: any, idx: number) => ({
+            id: String(p.id || `${e.path}::p${idx}`),
+            name: String(p.name || `预设 ${idx + 1}`),
+            description: String(p.description || ""),
+            spec: {
+              strategy: e.path,
+              start_date: String(p.start_date || p.spec?.start_date || "2023-01-03"),
+              end_date: String(p.end_date || p.spec?.end_date || "2026-08-14"),
+              initial_cash: Number(p.initial_cash || p.spec?.initial_cash || 100000),
+              benchmark: String(p.benchmark || p.spec?.benchmark || defaultBm),
+              price_mode: String(p.price_mode || p.spec?.price_mode || "open"),
+              params_override:
+                p.params_override || p.spec?.params_override || {},
+              reconcile_against:
+                p.reconcile_against ?? p.spec?.reconcile_against ?? null,
+            },
+          }))
+        : isV219
+          ? baselinePresetsForPath(e.path)
+          : buildGenericPresets(e.path, defaultBm);
+
+      return {
+        path: e.path,
+        label:
+          (typeof meta?.name === "string" && meta.name) ||
+          e.path.split("/").pop()!.replace(/\.py$/, ""),
+        version: e.path.match(/v\d+(?:\.\d+)*/)?.[0],
+        track:
+          meta?.track === "track1" || meta?.track === "track2"
+            ? meta.track
+            : track,
+        idea_group:
+          (typeof meta?.idea_group === "string" && meta.idea_group) ||
+          idea_group,
+        category:
+          (typeof meta?.category === "string" && meta.category) ||
+          (isAdaptiveSat
+            ? "动态核心卫星配置"
+            : track === "track2"
+              ? "新想法研究"
+              : "实盘主线"),
+        description:
+          typeof meta?.description === "string" ? meta.description : undefined,
+        benchmark: defaultBm,
+        price_mode:
+          typeof meta?.price_mode === "string" ? meta.price_mode : "open",
+        reconcile_against:
+          meta?.reconcile_against !== undefined
+            ? meta.reconcile_against
+            : isV219
+              ? "track1_live/backtests/v2.19"
+              : null,
+        params: Array.isArray(meta?.params)
+          ? meta!.params
+          : isAdaptiveSat
+            ? V219_PARAMS
+            : [],
+        presets: rawPresets,
+      };
+    }),
+  );
+
   const baseline = items.find(
     (e) => e.path === "track1_live/strategy/adaptive_satellite_v2.19.py",
   );
-  const presets = baseline
-    ? [
-        {
-          id: "v219_full",
-          name: "V2.19 全样本对账",
-          description: "历史基线复现；不代表已通过对账",
-          spec: {
-            strategy: baseline.path,
-            start_date: "2023-01-03",
-            end_date: "2026-08-14",
-            initial_cash: 100000,
-            benchmark: "000852.XSHG",
-            price_mode: "open",
-            params_override: {},
-            reconcile_against: "track1_live/backtests/v2.19",
-          },
-        },
-      ]
-    : [];
+  const presets = baseline ? baselinePresetsForPath(baseline.path) : [];
   const value = { strategies: items, presets };
   strategyCache = { repo: github.repo, expires: Date.now() + 60000, value };
   return value;

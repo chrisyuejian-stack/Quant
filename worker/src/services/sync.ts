@@ -19,23 +19,33 @@ export async function syncGitHub(env: Bindings) {
   const main = await gh.tree(head.sha);
   let jobs = 0,
     runs = 0;
+  const errors: string[] = [];
   // Sequential and bounded to repository metadata; never download CSV/log blobs.
   for (const entry of main.filter(
     (e) => e.type === "blob" && /^jobs\/[^/]+\/spec\.json$/.test(e.path),
   )) {
     const existing = await requireJob(env.DB, entry.path.split("/")[1]);
     if (existing?.github_commit_sha === head.sha) continue;
-    const parsed = specSchema.safeParse(await gh.blob(entry));
+    let rawBlob: unknown;
+    try {
+      rawBlob = await gh.blob(entry);
+    } catch (err: any) {
+      errors.push(`${entry.path}: failed to read JSON blob`);
+      continue;
+    }
+    const parsed = specSchema.safeParse(rawBlob);
     if (
       !parsed.success ||
       entry.path !== `jobs/${parsed.data.job_id}/spec.json`
-    )
-      fail(502, "INVALID_GITHUB_SPEC", `Invalid spec at ${entry.path}`);
+    ) {
+      errors.push(`${entry.path}: invalid job spec`);
+      continue;
+    }
     const s = parsed.data;
     await env.DB.batch([
       insertJob(env.DB, s, "github", head.sha),
       env.DB.prepare(
-        `UPDATE jobs SET author=?,strategy=?,start_date=?,end_date=?,initial_cash=?,benchmark=?,price_mode=?,params_override=?,reconcile_against=?,notes=?,github_path=?,github_commit_sha=? WHERE job_id=?`,
+        `UPDATE jobs SET author=?,strategy=?,start_date=?,end_date=?,initial_cash=?,benchmark=?,price_mode=?,params_override=?,reconcile_against=?,notes=?,cancel_requested=CASE WHEN ?=1 THEN 1 ELSE cancel_requested END,github_path=?,github_commit_sha=? WHERE job_id=?`,
       ).bind(
         s.author,
         s.strategy,
@@ -47,6 +57,7 @@ export async function syncGitHub(env: Bindings) {
         JSON.stringify(s.params_override),
         s.reconcile_against ?? null,
         s.notes,
+        s.cancel_requested ? 1 : 0,
         entry.path,
         head.sha,
         s.job_id,
@@ -66,17 +77,32 @@ export async function syncGitHub(env: Bindings) {
     const job = await requireJob(env.DB, id);
     if (!job) continue; // Results without a main spec have no authoritative task definition.
     const payload: Row = {};
-    for (const [name, entry] of Object.entries(files))
-      payload[name] = await gh.blob(entry);
+    let blobFailed = false;
+    for (const [name, entry] of Object.entries(files)) {
+      try {
+        payload[name] = await gh.blob(entry);
+      } catch {
+        errors.push(`${entry.path}: failed to read run JSON blob`);
+        blobFailed = true;
+        break;
+      }
+    }
+    if (blobFailed) continue;
     const merged = { ...payload.summary, ...payload.status } as Row;
-    if (merged.job_id && merged.job_id !== id)
-      fail(502, "INVALID_GITHUB_RUN", `Mismatched job_id for ${id}`);
-    if (!statuses.has(merged.status))
-      fail(502, "INVALID_GITHUB_RUN", `Invalid run status for ${id}`);
+    if (merged.job_id && merged.job_id !== id) {
+      errors.push(`runs/${id}: mismatched job_id`);
+      continue;
+    }
+    if (!statuses.has(merged.status)) {
+      errors.push(`runs/${id}: invalid run status`);
+      continue;
+    }
     // Git timestamps are authoritative. Never date an old snapshot at sync time.
     const stamp = merged.updated_at ?? merged.finished_at ?? merged.started_at;
-    if (typeof stamp !== "string" || !Number.isFinite(Date.parse(stamp)))
-      fail(502, "INVALID_GITHUB_RUN", `Missing run timestamp for ${id}`);
+    if (typeof stamp !== "string" || !Number.isFinite(Date.parse(stamp))) {
+      errors.push(`runs/${id}: missing run timestamp`);
+      continue;
+    }
     const updated = new Date(stamp).toISOString();
     const existing = await env.DB.prepare("SELECT * FROM runs WHERE job_id=?")
       .bind(id)
@@ -98,13 +124,22 @@ export async function syncGitHub(env: Bindings) {
           : updated,
       reconcile: payload.reconcile ?? payload.summary?.reconcile ?? null,
     };
-    // A stale Git running status must never revive a Worker-completed run.
+    // A stale Git running status must never revive a Worker-completed or cancel-requested job.
     if (terminal(job.status) && !terminal(r.status)) continue;
+    if (job.cancel_requested && !terminal(r.status)) continue;
+    // Do not let an old non-terminal Git snapshot predating jobs.created_at overwrite a freshly queued job.
+    if (
+      job.status === "queued" &&
+      !terminal(r.status) &&
+      Number.isFinite(Date.parse(job.created_at)) &&
+      Date.parse(updated) < Date.parse(job.created_at) - 5000
+    )
+      continue;
     await env.DB.batch([
       saveRun(env.DB, r),
       env.DB.prepare(
-        `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued')`,
-      ).bind(r.status, r.updated_at, id, r.updated_at),
+        `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued') AND NOT (cancel_requested=1 AND ? NOT IN ('done','failed','cancelled'))`,
+      ).bind(r.status, r.updated_at, id, r.updated_at, r.status),
       ...(terminal(r.status)
         ? [
             env.DB.prepare(
@@ -116,5 +151,5 @@ export async function syncGitHub(env: Bindings) {
     runs++;
   }
   clearStrategyCache();
-  return { ok: true, jobs, runs };
+  return { ok: true, jobs, runs, errors };
 }

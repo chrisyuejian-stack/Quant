@@ -12,10 +12,11 @@ export interface JobSpec {
   end_date: string;
   initial_cash: number;
   benchmark?: string;
-  price_mode?: 'open' | 'mid';
+  price_mode?: 'open' | 'mid' | '10:30' | 'px_1030';
   params_override?: Record<string, unknown>;
   reconcile_against?: string | null;
   notes?: string;
+  cancel_requested?: boolean;
 }
 
 export interface JobRecord extends JobSpec {
@@ -53,10 +54,23 @@ export interface TradeStats {
   warn_count: number;
 }
 
+export type FactorOverlayStatus = 'full' | 'partial' | 'unity_placeholder';
+
 export interface ReconcileReport {
+  passed?: boolean;
+  verdict?: 'passed' | 'failed';
+  tolerances?: {
+    amount?: number;
+    fee?: number;
+    price_pct?: number;
+    return_pp?: number;
+  };
   run_dir?: string;
   ref_prefix?: string;
-  signals?: Record<string, unknown>;
+  signals?: Record<string, unknown> & {
+    coverage_pct?: number;
+    passed?: boolean;
+  };
   transactions?: {
     ref_tx_count: number;
     local_tx_count: number;
@@ -67,6 +81,12 @@ export interface ReconcileReport {
     precision_pct: number;
     mean_price_diff_pct: number | null;
     median_price_diff_pct: number | null;
+    qty_match_rate?: number;
+    max_qty_diff?: number;
+    max_amount_diff?: number;
+    max_fee_diff?: number;
+    order_sequence_match?: boolean;
+    passed?: boolean;
   };
   curve?: {
     common_days: number;
@@ -75,6 +95,11 @@ export interface ReconcileReport {
     return_diff_pp: number | null;
     daily_return_corr: number | null;
     annualized_tracking_error_pct: number | null;
+    calendar_coverage_pct?: number;
+    calendar_match?: boolean;
+    max_return_diff_pp?: number | null;
+    max_benchmark_diff_pp?: number | null;
+    passed?: boolean;
   };
 }
 
@@ -93,10 +118,18 @@ export interface RunSummary {
   annualized_return_pct?: number | null;
   max_drawdown_pct?: number | null;
   max_drawdown_date?: string | null;
+  calmar_ratio?: number | null;
+  max_underwater_days?: number | null;
   sharpe_rf0?: number | null;
   sharpe_rf04?: number | null;
   final_value?: number | null;
   trading_days?: number | null;
+  factor_overlay?: FactorOverlayStatus;
+  price_sources?: string[];
+  annualization_days?: number;
+  risk_free_rate?: number;
+  asset_groups?: Record<string, string[]>;
+  strategy_meta?: Record<string, unknown>;
   annual?: Record<string, AnnualMetric>;
   segments?: Record<string, SegmentMetric>;
   trades?: TradeStats;
@@ -148,8 +181,11 @@ export interface CurveArtifact {
   monthly_returns: { year: number; month: number; ret_pct: number }[];
 }
 
+export type PositionGroupingMode = 'custom_groups' | 'v219_sleeves' | 'by_asset' | 'by_asset_class';
+
 export interface PositionsArtifact {
   job_id: string;
+  grouping_mode?: PositionGroupingMode;
   dates: string[];
   categories: string[];
   weights: Record<string, number[]>;
@@ -167,9 +203,18 @@ export interface PositionsArtifact {
   }[];
 }
 
+export type SignalArtifactMode = 'record' | 'v219_kernel' | 'empty';
+
+export interface CustomSignalSeries {
+  label: string;
+  values: (number | null)[];
+}
+
 export interface SignalsArtifact {
   job_id: string;
+  mode?: SignalArtifactMode;
   rebalance_dates: string[];
+  custom_series?: Record<string, CustomSignalSeries>;
   series: {
     total_pos: { raw: (number | null)[]; confirmed: (number | null)[] };
     smallcap: { raw: (number | null)[]; confirmed: (number | null)[] };
@@ -220,4 +265,17 @@ export interface TransactionsArtifact {
     realized_pnl: number;
     fee: number;
   }[];
+}
+
+export type ReferenceGroup = 'CN' | 'GLOBAL';
+
+export interface ReferenceIndexMeta {
+  code: string;
+  name: string;
+  ticker: string;
+  group: ReferenceGroup;
+}
+
+export interface ReferenceSeriesResponse extends ReferenceIndexMeta {
+  points: [string, number][];
 }

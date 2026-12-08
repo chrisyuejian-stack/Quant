@@ -138,7 +138,38 @@ describe("authentication and validation", () => {
       ).status,
     ).toBe(401);
   });
-  it("enforces optional Access identity and browser same origin", async () => {
+  it("enforces fail-closed ACCESS_ENFORCE JWT, optional ACCESS_EMAIL, and browser same origin", async () => {
+    for (const [path, method] of [
+      ["/overview", "GET"],
+      ["/jobs", "GET"],
+      ["/jobs", "POST"],
+      ["/jobs/job_001/cancel", "POST"],
+      ["/jobs/job_001/artifacts/log.txt", "GET"],
+    ] as const) {
+      const noJwt = await app.request(
+        "https://quant.test/api" + path,
+        { method },
+        { ...env, ACCESS_ENFORCE: "1" },
+        createExecutionContext(),
+      );
+      expect(noJwt.status).toBe(401);
+      expect((await json(noJwt)).error.code).toBe("ACCESS_REQUIRED");
+    }
+    const badJwt = await app.request(
+      "https://quant.test/api/overview",
+      { headers: { "Cf-Access-Jwt-Assertion": "not-a-jwt" } },
+      { ...env, ACCESS_ENFORCE: "1" },
+      createExecutionContext(),
+    );
+    expect(badJwt.status).toBe(401);
+    const okJwt = await app.request(
+      "https://quant.test/api/overview",
+      { headers: { "Cf-Access-Jwt-Assertion": "hdr.payload.sig" } },
+      { ...env, ACCESS_ENFORCE: "1" },
+      createExecutionContext(),
+    );
+    expect(okJwt.status).toBe(200);
+
     const r = await app.request(
       "https://quant.test/api/jobs",
       {},
@@ -236,7 +267,7 @@ describe("runner lifecycle", () => {
         runner_id: "mac",
         status: "idle",
         hostname: "mac",
-        data_summary: { days: 100 },
+        data_summary: { days: 100, data_dir: "/Users/chen/jqsim/data" },
       },
       true,
     );
@@ -266,7 +297,10 @@ describe("runner lifecycle", () => {
       createExecutionContext(),
     );
     expect(upload.status).toBe(200);
-    expect((await detail(env.DB, "job_001"))?.job.status).toBe("uploading");
+    const uploadingDetail = await detail(env.DB, "job_001");
+    expect(uploadingDetail?.job.status).toBe("uploading");
+    expect(uploadingDetail?.run?.status).toBe("uploading");
+    expect(uploadingDetail?.run?.artifact_files).toEqual(["log.txt"]);
     expect(
       (
         await req(
@@ -313,6 +347,8 @@ describe("runner lifecycle", () => {
     ).toBe(200);
     const overview = await json(await req("/overview"));
     expect(overview.runner.online).toBe(true);
+    expect(overview.runner.data_summary_json).toBeUndefined();
+    expect(overview.runner.data_summary).toEqual({ days: 100 });
     expect(overview.stats.done).toBe(1);
   });
   it("ignores duplicate/old progress; retains only last 80 log lines", async () => {
@@ -354,6 +390,8 @@ describe("runner lifecycle", () => {
     ).toBe(409);
   });
   it("delivers cancellation once, acknowledges idempotently, prevents queued claim", async () => {
+    // Cancellation may mirror to GitHub; this lifecycle test must remain offline.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({message:"Not found"}, {status:404}));
     await seed();
     await req("/jobs/job_001/cancel", "POST");
     await req("/jobs/job_001/cancel", "POST");
@@ -396,6 +434,8 @@ describe("runner lifecycle", () => {
     ).toBe(200);
   });
   it("returns running cancellation through progress", async () => {
+    // Cancellation may mirror to GitHub; this lifecycle test must remain offline.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({message:"Not found"}, {status:404}));
     await claim();
     await req("/jobs/job_001/cancel", "POST");
     expect(
@@ -520,9 +560,106 @@ describe("GitHub synchronization", () => {
     });
     let r = await json(await req("/strategies"));
     expect(r.strategies).toHaveLength(2);
-    expect(r.presets).toHaveLength(1);
+    expect(r.presets).toHaveLength(3);
+    expect(r.presets.map((p: any) => p.id)).toEqual([
+      "v219_full",
+      "bear_stress",
+      "sim_period",
+    ]);
     await req("/strategies");
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it("continues syncing healthy jobs and runs when one spec is invalid, and protects cancel_requested/queued jobs (P1-4)", async () => {
+    await seed("job_cancelled_q");
+    await env.DB.prepare(
+      "UPDATE jobs SET cancel_requested=1 WHERE job_id='job_cancelled_q'",
+    ).run();
+
+    mockGit({
+      main: {
+        "jobs/bad_job/spec.json": { job_id: "wrong_id", invalid: true },
+        "jobs/job_001/spec.json": spec,
+        "jobs/job_cancelled_q/spec.json": {
+          ...spec,
+          job_id: "job_cancelled_q",
+          cancel_requested: true,
+        },
+      },
+      "runner-results": {
+        "runs/job_001/status.json": {
+          job_id: "job_001",
+          status: "done",
+          updated_at: "2026-12-07T10:00:00Z",
+        },
+        "runs/job_001/summary.json": { total_return_pct: 8.07 },
+        "runs/job_cancelled_q/status.json": {
+          job_id: "job_cancelled_q",
+          status: "running",
+          updated_at: "2026-12-07T10:00:00Z",
+        },
+      },
+    });
+    const res = await syncGitHub(env);
+    expect(res.ok).toBe(true);
+    expect(res.errors.length).toBeGreaterThanOrEqual(1);
+    expect(res.errors[0]).toContain("jobs/bad_job/spec.json");
+    expect((await detail(env.DB, "job_001"))?.job.status).toBe("done");
+    // cancel_requested job must NOT be revived to running by a non-terminal Git status
+    expect((await detail(env.DB, "job_cancelled_q"))?.job.status).toBe(
+      "queued",
+    );
+  });
+  it("propagates cancel_requested=true to GitHub main spec.json with blob sha and derives author from Access email (P1-3, P1-7)", async () => {
+    let putBody: any = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (url.includes("/contents/jobs/job_001/spec.json") && !init?.method) {
+        const text = JSON.stringify(spec);
+        return Response.json({
+          sha: "blob-sha-123",
+          encoding: "base64",
+          content: btoa(
+            Array.from(new TextEncoder().encode(text), (b) =>
+              String.fromCharCode(b),
+            ).join(""),
+          ),
+        });
+      }
+      if (
+        url.includes("/contents/jobs/job_001/spec.json") &&
+        init?.method === "PUT"
+      ) {
+        putBody = JSON.parse(init.body as string);
+        return Response.json({ commit: { sha: "cancel-commit" } });
+      }
+      if (url.includes("/contents/jobs/") && init?.method === "PUT") {
+        return Response.json({ commit: { sha: "create-commit" } }, { status: 201 });
+      }
+      return Response.json({}, { status: 404 });
+    });
+
+    const created = await json(
+      await req(
+        "/jobs",
+        "POST",
+        { ...spec, job_id: "job_access_author", author: "User" },
+        false,
+        { "Cf-Access-Authenticated-User-Email": "chenyuejian@example.com" },
+      ),
+    );
+    expect(created.job.author).toBe("chenyuejian");
+
+    await seed("job_001");
+    const cancelRes = await json(await req("/jobs/job_001/cancel", "POST"));
+    expect(cancelRes.cancel_requested).toBe(true);
+    expect(cancelRes.github_updated).toBe(true);
+    expect(putBody.sha).toBe("blob-sha-123");
+    const decoded = JSON.parse(
+      new TextDecoder().decode(
+        Uint8Array.from(atob(putBody.content), (c) => c.charCodeAt(0)),
+      ),
+    );
+    expect(decoded.cancel_requested).toBe(true);
   });
   it("runs the scheduled sync handler", async () => {
     mockGit({ main: { "jobs/job_001/spec.json": spec } });
@@ -540,6 +677,7 @@ describe("comparison, filtering and webhook", () => {
       specSchema.parse({
         ...spec,
         job_id: "job_002",
+        end_date: "2024-09-12",
         params_override: { threshold: 1 },
       }),
       "github",
@@ -561,6 +699,7 @@ describe("comparison, filtering and webhook", () => {
     expect(r.dates).toHaveLength(3);
     expect(r.curves.job_002.strategy_ret).toEqual([null, 3, 4]);
     expect(r.params_diff[0].key).toBe("threshold");
+    expect(r.spec_diff.map((d: any) => d.key)).toEqual(["end_date"]);
     expect((await req("/compare?ids=a,b,c,d,e")).status).toBe(400);
     const list = await json(await req("/jobs?author=GPT&q=job_001&limit=1"));
     expect(list.items).toHaveLength(1);
@@ -609,5 +748,127 @@ describe("comparison, filtering and webhook", () => {
         )
       ).status,
     ).toBe(401);
+  });
+
+  it("serves domestic and global reference index series and rejects unknown codes", async () => {
+    const cat = await json(await req("/market/reference"));
+    expect(cat.indices.length).toBeGreaterThanOrEqual(12);
+    expect(cat.indices.some((x: any) => x.code === "CSI300" && x.group === "CN")).toBe(true);
+    expect(cat.indices.some((x: any) => x.code === "SPX" && x.group === "GLOBAL")).toBe(true);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (url.includes("web.ifzq.gtimg.cn")) {
+        return Response.json({
+          code: 0,
+          data: {
+            sh000300: {
+              day: [
+                ["2022-12-30", "3850", "3871.63", "3880", "3840", "100"],
+                ["2023-01-03", "3870", "3887.90", "3895", "3860", "110"],
+                ["2023-01-04", "3888", "3892.95", "3900", "3880", "120"],
+                ["2023-01-05", "3910", "3968.58", "3975", "3905", "130"],
+                ["2023-01-06", "3969", "3980.89", "3990", "3960", "140"],
+              ],
+            },
+          },
+        });
+      }
+      if (url.includes("finance.yahoo.com")) {
+        return Response.json({
+          chart: {
+            result: [
+              {
+                meta: { gmtoffset: -18000 },
+                timestamp: [1672410600, 1672756200, 1672842600, 1672929000, 1673015400],
+                indicators: { quote: [{ close: [3839.5, 3824.14, 3852.97, 3808.1, 3895.08] }] },
+              },
+            ],
+          },
+        });
+      }
+      return Response.json({}, { status: 404 });
+    });
+
+    const cn = await json(await req("/market/reference?code=CSI300"));
+    expect(cn.code).toBe("CSI300");
+    expect(cn.points).toHaveLength(5);
+    expect(cn.points[0]).toEqual(["2022-12-30", 3871.63]);
+
+    const gl = await json(await req("/market/reference?code=SPX"));
+    expect(gl.code).toBe("SPX");
+    expect(gl.points).toHaveLength(5);
+    expect(gl.points[0][1]).toBe(3839.5);
+
+    expect((await req("/market/reference?code=UNKNOWN_IDX")).status).toBe(400);
+  });
+
+  it("discovers arbitrary Track 2 .py strategies with optional .meta.json sidecar and filters jobs by track", async () => {
+    mockGit({
+      main: {
+        "track1_live/strategy/adaptive_satellite_v2.19.py": {},
+        "track2_research/ideas/001_all_weather/all_weather_v1.py": {},
+        "track2_research/ideas/001_all_weather/all_weather_v1.meta.json": {
+          name: "全天候四象限 ETF 配置 v1",
+          category: "asset_allocation",
+          benchmark: "000300.XSHG",
+          price_mode: "open",
+          params: [
+            { key: "bond_floor", label: "债券底仓", type: "float", default: 0.4 },
+          ],
+        },
+        "track2_research/_template/idea_template.py": {},
+        "track2_research/ideas/001_all_weather/test_helper.py": {},
+      },
+    });
+
+    const stratRes = await json(await req("/strategies"));
+    expect(stratRes.strategies).toHaveLength(2);
+    const t1 = stratRes.strategies.find((s: any) => s.track === "track1");
+    const t2 = stratRes.strategies.find((s: any) => s.track === "track2");
+    expect(t1.path).toBe("track1_live/strategy/adaptive_satellite_v2.19.py");
+    expect(t1.params.length).toBeGreaterThanOrEqual(4);
+    expect(t2.path).toBe("track2_research/ideas/001_all_weather/all_weather_v1.py");
+    expect(t2.idea_group).toBe("001_all_weather");
+    expect(t2.label).toContain("全天候四象限 ETF 配置 v1");
+    expect(t2.benchmark).toBe("000300.XSHG");
+    expect(t2.params).toEqual([
+      { key: "bond_floor", label: "债券底仓", type: "float", default: 0.4, placeholder: undefined, options: undefined },
+    ]);
+
+    // Submit a Track 2 job using non-'strategy*' filename and filter GET /api/jobs?track=track1|track2
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ commit: { sha: "commit_t2" } }),
+    );
+    await seed("job_t1");
+    const createT2 = await req("/jobs", "POST", {
+      strategy: "track2_research/ideas/001_all_weather/all_weather_v1.py",
+      start_date: "2023-01-01",
+      end_date: "2026-03-27",
+      initial_cash: 100000,
+      benchmark: "000300.XSHG",
+      params_override: { bond_floor: 0.45 },
+    });
+    expect(createT2.status).toBe(201);
+
+    // Reject underscore/template paths
+    const rejectTpl = await req("/jobs", "POST", {
+      strategy: "track2_research/_template/idea_template.py",
+      start_date: "2023-01-01",
+      end_date: "2026-03-27",
+      initial_cash: 100000,
+    });
+    expect(rejectTpl.status).toBe(400);
+
+    const onlyT1 = await json(await req("/jobs?track=track1"));
+    expect(onlyT1.total).toBe(1);
+    expect(onlyT1.items[0].job.job_id).toBe("job_t1");
+
+    const onlyT2 = await json(await req("/jobs?track=track2"));
+    expect(onlyT2.total).toBe(1);
+    expect(onlyT2.items[0].job.strategy).toBe(
+      "track2_research/ideas/001_all_weather/all_weather_v1.py",
+    );
   });
 });

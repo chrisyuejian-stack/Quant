@@ -96,3 +96,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t1r4_3_janapr_guard_10y,2026-12-08,Gemini-Laptop,0a939e3,"{""earnings_guard_mode"": ""jan_apr""}",jq_local,2017-01-03~2026-12-07,160.55%,-26.5%,[Track1 Round4 S3 10年] 1月下半+4月双财报雷季空窗扫入511880
 2026-12-08_t1r4_4_quality_10y,2026-12-08,Gemini-Laptop,788169c,"{""weight_quality"": 0.25}",jq_local,2017-01-03~2026-12-07,97.39%,-24.16%,"[Track1 Round4 S4 10年] 质量现金流复合因子(ROE+OCF/Rev+毛利率, w=0.25)"
 2026-12-08_t1r4_5_reversal_10y,2026-12-08,Gemini-Laptop,3d3a25d,"{""weight_reversal"": 0.2}",jq_local,2017-01-03~2026-12-07,160.04%,-23.25%,"[Track1 Round4 S5 10年] A股小盘20日超跌反转因子(-z(ret_20), w=0.20)"
+2026-12-08_t1r4_6_growth_10y,2026-12-08,Gemini-Laptop,8b77af5,"{""weight_growth"": 0.2}",jq_local,2017-01-03~2026-12-07,98.99%,-24.6%,[Track1 Round4 S6 10年] 营收+净利润真实同比成长因子(w=0.20)

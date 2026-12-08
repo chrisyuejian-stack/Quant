@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w03_c1_c4_plateau_lo",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "sharpe_mom",
+    "lookback_win": 48,
+    "abs_ma_window": 48,
+    "top_k": 2,
+    "vol_scale_target": 0.11,
+    "mkt_ma_window": 96,
+    "mkt_bear_cap": 0.4
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track C] w02_c4 -20%高原复核(48d动量/96d大盘/11%控波/40%熊市上限) [2026封存]"
+}

@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w03_b2_div_fcf_lowvol",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "div_fcf_lowvol",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.1
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track B] 首测PIT股息率+市现率倒数+现金流+低波低换手(申万限2只+10%控波) [2026封存]"
+}

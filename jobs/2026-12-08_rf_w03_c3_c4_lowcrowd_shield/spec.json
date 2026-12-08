@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w03_c3_c4_lowcrowd_shield",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "lowcrowd_mom",
+    "lookback_win": 60,
+    "abs_ma_window": 60,
+    "top_k": 2,
+    "vol_scale_target": 0.14,
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track C] w01_c3低拥挤动量+c4风控(14%控波+沪深300 MA120盾牌)双政体压回撤验证 [2026封存]"
+}

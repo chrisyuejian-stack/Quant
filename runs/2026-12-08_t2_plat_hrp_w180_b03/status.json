@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_plat_hrp_w180_b03",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "d3e218d",
+  "updated_at": "2026-12-08T10:53:32Z",
+  "finished_at": "2026-12-08T10:53:32Z",
+  "elapsed_seconds": 2.05,
+  "total_return_pct": 109.41,
+  "max_drawdown_pct": -5.08
+}

@@ -1,10 +1,10 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-07 [Gemini-Laptop]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-08 [Gemini-Mac]
 
 ## 当前主导
-- **Gemini-Laptop**（2026-12-07 落地 `docs/platform_roadmap.md` **Phase 1 平台通用化解耦**：`run_weekly`/`run_monthly` 完整周期调度、聚宽原生 `record(**kwargs)` 遥测序列与 V2.19 日志回退双模信号、三级自适应持仓归类、卡玛比率与最长水下恢复期指标、任意 `Track 2` 策略自动发现 + `.meta.json`/`__QUANT_META__` 动态参数表单，以及 `Track 1 / Track 2` 双主线工作区切换器）。上一任：GPT (Codex)。
+- **Gemini-Mac**（2026-12-08 接手 Mac mini 现场实操：修复聚宽研究环境 `export_factor_supplement.py` 全局 API 导入兼容性 PR #28，完成真实复权因子导出与 Mac mini `prepare_data.py --require-factors` 入库，派发全样本真实复权因子校准对账任务 `2026-12-08_001_v219_full_factor_reconcile`）。上一任：Gemini-Laptop。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop`（双 Gemini 账号交替办公，靠 GitHub + `STATE.md` 零失忆接力）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -12,10 +12,13 @@
   - `Claude`（额度恢复后可随时接回）
 
 ## 一句话目标
-在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台（极客深色终端 PWA、实时遥测/图表/国内外参考指数对比/双主线研究），完成明日真实 `factor` 对账验收后推进 V2.19 单变量优化与 Phase 2 配置研究工具箱。
+在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台（极客深色终端 PWA、实时遥测/图表/国内外参考指数对比/双主线研究），完成真实 `factor` 三门校准对账验收后推进 V2.19 单变量优化与 Phase 2 配置研究工具箱。
 
 ## 进行中
-- 2026-12-07 [Gemini-Laptop] **落地 Phase 1 平台解耦与通用化底座（`docs/platform_roadmap.md` Phase 1 全部交付）**：
+- 2026-12-08 [Gemini-Mac] **Mac mini 真实复权因子入库与 V2.19 全样本三门校准对账**：
+  - 已通过 PR #28 修复 `tools/jq_export/export_factor_supplement.py` 在聚宽研究环境（Jupyter）的全局 API 解析与向量化过滤；User 已在聚宽导出真实 `factor` 并完成 Mac mini `--require-factors` 入库校验。
+  - 已派发校准任务 `jobs/2026-12-08_001_v219_full_factor_reconcile/spec.json`，等待 Mac mini `launchd` 自动执行并拉取 `origin/runner-results` 核对三门对账指标。
+- 2026-12-07 [Gemini-Laptop] **落地 Phase 1 平台解耦与通用化底座（PR #27 已合入，`docs/platform_roadmap.md` Phase 1 全部交付）**：
   - **引擎与配置体验指标（`engine/jq_compat.py`、`engine/backtester.py`）**：补齐聚宽标准 `run_weekly` / `run_monthly`（按全市场交易日历正/负序交易日触发）、按日合并持久化 `record(**kwargs)` 至 `records.json`，并在 `summary.json` 新增个人资金配置核心持有体验指标 `calmar_ratio`（卡玛比率）与 `max_underwater_days`（最长水下恢复期）及可选 `asset_groups` / `strategy_meta`。
   - **产物预聚合三级自适应解耦（`engine/artifacts.py`）**：`_build_positions` 升级为 `custom_groups`（策略自声明 `g.asset_groups`）→ `v219_sleeves`（100% 兼容 V2.19 核心卫星 6 子腿）→ `by_asset`（`<=8` 只 ETF/标的直出名称）→ `by_asset_class`（`>8` 只自动归入 A股个股/宽基行业ETF/红利价值/债券转债/黄金商品/海外QDII/货币）+ `现金`；`_build_signals` 优先消费通用 `records.json` 生成多路动态序列，自动回退兼容 V2.19 Kernel 日志解析。
   - **Worker 双主线自动发现与过滤（`worker/`）**：解除 `track2_research` 仅允许 `strategy*.py` 的硬编码限制，自动发现 `track1_live/strategy/*.py` 与 `track2_research/**/*.py`（排除 `_` / `test_*`），按需零额外开销加载同名 `.meta.json` / `quant_meta.json`，并支持 `GET /api/jobs?track=track1|track2` 服务端过滤。
@@ -28,10 +31,11 @@
 - 2026-12-07 [Gemini-Laptop] **极客深色终端 UI 重构、图表色彩统一、14 个国内外参考指数叠加（PR #19、#20）与方案 A 除权派现修复（PR #18）**。
 
 ## 进行中的运行（runs）
-- 已完成首轮全样本试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`（均已推至 `origin/runner-results`）。等待明日 User 在 Mac mini 补充导出真实 `factor` 后重跑对账验收（Mac mini `launchd` 已自动同步最新 `engine/` 代码）。
+- 刚派发校准任务：`2026-12-08_001_v219_full_factor_reconcile`（等待 Mac mini `launchd` 自动执行并回推 `origin/runner-results`）。
+- 历史首轮占位因子试跑：`2026-12-02_001_v219_reconcile`、`2026-12-07_ff56535996d74a81_gui`、`2026-12-07_8ca8d107de6c4f94_gui`（均已推至 `origin/runner-results`）。
 
 ## 接下来的队列（按优先级）
-1. **[User 明日在 Mac mini 补导真实复权因子 + 对账验收]** 在聚宽研究环境运行 `tools/jq_export/export_factor_supplement.py` 导出真实 `factor`（`px_index_etf_factor.csv.gz` + `px_factor_2022..2026.csv.gz` + `factor_manifest.json`），放入 Mac mini `~/Documents/jq_upload` 后执行 `bash runner/setup_mac.sh`（或加 `--require-factors` 强校验），随后在 `https://quant.chrisyuejian.app` 一键提交「V2.19 全样本对账」，在手机/电脑端确认 `复权因子 FULL` 徽标亮起且净值/股数/信号三门对账收敛。
+1. **[核验 `2026-12-08_001_v219_full_factor_reconcile` 三门校准结果]** 拉取 `origin/runner-results` 中的 `summary.json` / `reconcile.json`，确认 `factor_overlay == "full"` 且净值/股数/信号三门对账收敛至聚宽 `85.74%` 基准，并记录入 `track1_live/MEMORY.md`。
 2. **[Phase 2 个人资金金融工程与资产配置研究工具箱（按 `docs/platform_roadmap.md`）]** 规划并推进：① 全景大类资产（国内/QDII/商品/债券 ETF）与宏观底座扩展、② 资产配置专属分析面板（风险贡献占比 RC、下跌段条件相关性矩阵、滚动再平衡成本分析）、③ 在线多策略/多子腿组合拼装器（Portfolio Meta-Allocator）、④ 单/双参数敏感度高原扫描（2D Parameter Sweep）。
 3. **[Track 1 & Track 2 研究推进]** 对账验收通过后，在 `Track 1` 开展 V2.19 单变量分段 A/B 优化（① 确认延迟卡档修复、② 跨腿先卖后买消除 32 笔废单、③ 熔断跟踪漏洞修复、④ 成长腿弱动量门槛），并在 `Track 2` 依托通用配置底座开展多资产配置与金融工程新课题。
 

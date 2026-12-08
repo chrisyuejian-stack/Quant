@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_v4_erc_23_26",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c3c4f9e",
+  "updated_at": "2026-12-08T10:31:31Z",
+  "finished_at": "2026-12-08T10:31:31Z",
+  "elapsed_seconds": 1.05,
+  "total_return_pct": 62.33,
+  "max_drawdown_pct": -3.68
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_b2_bab_cashcow_ivol",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "70f5454",
+  "updated_at": "2026-12-08T21:21:18Z",
+  "finished_at": "2026-12-08T21:21:18Z",
+  "elapsed_seconds": 3.93,
+  "total_return_pct": 67.79,
+  "max_drawdown_pct": -12.07
+}

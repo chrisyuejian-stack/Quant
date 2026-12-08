@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w04_a2_dual_top5_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v4.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "72,144,288",
+    "select_top_k": 6,
+    "concentrate_alpha": 0.6,
+    "target_vol_ann": 0.08,
+    "max_single_weight": 0.36,
+    "rebal_band": 0.036,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track A] w03_a4 Dual-Top5 +20%高原+2x摩擦压力测试 [2026封存]"
+}

@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_rf_w04_b2_lowvol_div_mom_plat",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v4.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "lowvol_div_mom",
+    "hold_num": 12,
+    "vol_window": 48,
+    "mom_window": 96,
+    "rebalance_weeks": 3,
+    "buffer_rank_mult": 1.8,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.08
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track B] w03_b4低波股息120d动量±20%参数高原复核(hold12/48d/96d/tri-weekly) [2026封存]"
+}

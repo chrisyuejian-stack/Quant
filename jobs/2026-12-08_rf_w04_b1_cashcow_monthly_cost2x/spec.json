@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w04_b1_cashcow_monthly_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v4.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "cashcow_pure",
+    "hold_num": 10,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "max_per_industry": 0,
+    "equity_vol_target": 0.08,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track B] w03_b1月频降噪+8%控波+2x摩擦压力复核(削减biweekly ¥14.5k换手) [2026封存]"
+}

@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w04_e2_trileg_upgraded_50_30_20_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.5,
+    "w_tsmom": 0.3,
+    "w_sector": 0.2,
+    "w_stock": 0.0,
+    "core_cov_window": 90,
+    "sector_lookback": 60,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track E] 进取50/30/20全ETF冠军腿+高原窗口(cov90/sec60)+2x成本压力测试 [2026封存]"
+}

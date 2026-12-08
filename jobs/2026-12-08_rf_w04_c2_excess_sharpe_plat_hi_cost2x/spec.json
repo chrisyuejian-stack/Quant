@@ -1,0 +1,23 @@
+{
+  "job_id": "2026-12-08_rf_w04_c2_excess_sharpe_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v4.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "excess_sharpe",
+    "lookback_win": 84,
+    "abs_ma_window": 84,
+    "top_k": 4,
+    "vol_scale_target": 0.19,
+    "port_vol_cap": 0.12,
+    "mkt_ma_window": 144,
+    "mkt_bear_cap": 0.6,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track C] w03_c4+20%宽松高原+2x成本压力复核(84d/top4/12%组合封顶) [2026封存]"
+}

@@ -1,0 +1,23 @@
+{
+  "job_id": "2026-12-08_rf_w04_c3_decorr_sector_top3",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v4.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "lookback_win": 72,
+    "abs_ma_window": 72,
+    "top_k": 3,
+    "decorr_penalty": 0.5,
+    "vol_scale_target": 0.16,
+    "port_vol_cap": 0.1,
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track C] 序列贪心去相关Top3(惩罚半导体+芯片同集群高相关抱团) [2026封存]"
+}

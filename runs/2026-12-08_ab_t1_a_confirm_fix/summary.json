@@ -1,0 +1,90 @@
+{
+  "total_return_pct": 73.97,
+  "benchmark_return_pct": 23.69,
+  "excess_return_pct": 40.65,
+  "annualized_return_pct": 16.68,
+  "max_drawdown_pct": -19.07,
+  "max_drawdown_date": "2024-09-13",
+  "calmar_ratio": 0.874,
+  "max_underwater_days": 351,
+  "sharpe_rf0": 0.963,
+  "sharpe_rf04": 0.736,
+  "final_value": 173972.5,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 1.41,
+      "benchmark_pct": -6.28,
+      "excess_pct": 7.69,
+      "max_dd_pct": -10.82
+    },
+    "2024": {
+      "strategy_pct": 9.7,
+      "benchmark_pct": 1.2,
+      "excess_pct": 8.5,
+      "max_dd_pct": -14.12
+    },
+    "2025": {
+      "strategy_pct": 36.44,
+      "benchmark_pct": 27.49,
+      "excess_pct": 8.95,
+      "max_dd_pct": -13.29
+    },
+    "2026": {
+      "strategy_pct": 14.62,
+      "benchmark_pct": 2.3,
+      "excess_pct": 12.32,
+      "max_dd_pct": -11.09
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -8.38,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -18.58
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 89.88,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -13.29
+    }
+  },
+  "trades": {
+    "count": 500,
+    "total_fee": 1787.2,
+    "realized_pnl": 72743.71,
+    "buy_count": 266,
+    "sell_count": 234,
+    "error_count": 29,
+    "warn_count": 1354
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "fix_defend_confirm_stuck": true
+  },
+  "elapsed_seconds": 17.37,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.20 (A/B 实验平台版)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_ab_t1_a_confirm_fix",
+  "code_sha": "5c1fd3a",
+  "author": "Gemini-Mac"
+}

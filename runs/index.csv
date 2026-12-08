@@ -6,3 +6,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_9c239520642d4914_gui,2026-12-08,User,3304131,{},jq_local,2023-01-03~2026-08-14,86.11%,-18.36%,V2.19 全样本对账
 2026-12-08_14a99949bd0b487f_gui,2026-12-08,User,389fd0a,{},jq_local,2026-07-21~2026-08-14,0.91%,-1.43%,
 2026-12-08_ab_t1_0_v220_ctrl,2026-12-08,Gemini-Mac,5fbc35a,{},jq_local,2023-01-03~2026-08-14,86.11%,-18.36%,[T1-AB-0] V2.20 全默认对照基线（验证 100% 等同 V2.19，生成 Phase 2 子腿 RC% 与危机相关性）
+2026-12-08_ab_t1_a_confirm_fix,2026-12-08,Gemini-Mac,5c1fd3a,"{""fix_defend_confirm_stuck"": true}",jq_local,2023-01-03~2026-08-14,73.97%,-19.07%,[T1-AB-A] 单变量A：修复防守方向确认延迟卡档（连续N期raw<confirmed即降档至N期最大值）

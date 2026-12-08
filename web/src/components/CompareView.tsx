@@ -23,6 +23,7 @@ import {
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
+import { PortfolioBlenderPanel } from './PortfolioBlenderPanel';
 
 interface CompareViewProps {
   allDoneJobs: JobWithRun[];
@@ -70,6 +71,7 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [trackFilter, setTrackFilter] = useState<'all' | 'track1' | 'track2'>('all');
+  const [viewMode, setViewMode] = useState<'compare' | 'blender'>('compare');
 
   const [refCode, setRefCode] = useState<string>(() => {
     try {
@@ -551,6 +553,31 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
 
           {!loading && items.length >= 2 && (
             <>
+              <div className="blender-mode-bar" role="tablist" aria-label="对比与组合拼装模式切换">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'compare'}
+                  className={`track-pill ${viewMode === 'compare' ? 'active' : ''}`}
+                  onClick={() => setViewMode('compare')}
+                >
+                  A/B 对齐对比
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'blender'}
+                  className={`track-pill ${viewMode === 'blender' ? 'active' : ''}`}
+                  onClick={() => setViewMode('blender')}
+                >
+                  ★ 组合拼装器 // PORTFOLIO BLENDER
+                </button>
+              </div>
+
+              {viewMode === 'blender' ? (
+                <PortfolioBlenderPanel items={items} dates={dates} curves={curves} />
+              ) : (
+                <>
               {(anyReconcileFail || anyFactorWarn) && (
                 <div className={`alert-box ${anyReconcileFail ? 'alert-danger' : 'alert-warn'}`}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -788,6 +815,8 @@ export function CompareView({ allDoneJobs, selectedIds, onChangeSelected }: Comp
                   <EChartBox option={relativeOption} height={isMobile ? 310 : 400} />
                 </div>
               </div>
+                </>
+              )}
             </>
           )}
         </div>

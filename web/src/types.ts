@@ -165,6 +165,59 @@ export interface RunnerStatus {
   last_seen_at: string | null;
 }
 
+export interface RollingWindowHistogramBin {
+  label: string;
+  count: number;
+  negative: boolean;
+}
+
+export interface RollingWindowExperience {
+  window_days: number;
+  count: number;
+  win_rate_pct: number | null;
+  median_pct: number | null;
+  mean_pct: number | null;
+  p05_pct: number | null;
+  p25_pct: number | null;
+  p75_pct: number | null;
+  p95_pct: number | null;
+  min_pct: number | null;
+  min_start: string | null;
+  min_end: string | null;
+  max_pct: number | null;
+  max_start: string | null;
+  max_end: string | null;
+  histogram?: RollingWindowHistogramBin[];
+}
+
+export interface DrawdownEpisode {
+  peak_date: string;
+  trough_date: string;
+  recovery_date: string | null;
+  depth_pct: number;
+  peak_to_trough_days: number;
+  underwater_days: number;
+  recovered: boolean;
+}
+
+export interface MarketRegime {
+  kind: 'bull' | 'bear';
+  start_date: string;
+  end_date: string;
+  trading_days: number;
+  strategy_pct: number;
+  benchmark_pct: number;
+  excess_pct: number;
+  strategy_max_dd_pct: number;
+}
+
+export interface HoldingExperience {
+  rolling_1y: RollingWindowExperience;
+  rolling_6m: RollingWindowExperience;
+  top_drawdowns: DrawdownEpisode[];
+  regimes: MarketRegime[];
+}
+
 export interface CurveArtifact {
   job_id: string;
   dates: string[];
@@ -177,9 +230,40 @@ export interface CurveArtifact {
   daily_sell: number[];
   ref_strategy_ret?: (number | null)[];
   monthly_returns: { year: number; month: number; ret_pct: number }[];
+  experience?: HoldingExperience;
 }
 
 export type PositionGroupingMode = 'custom_groups' | 'v219_sleeves' | 'by_asset' | 'by_asset_class';
+
+export interface SleeveRiskEntry {
+  name: string;
+  avg_weight_pct: number;
+  max_weight_pct: number;
+  active_days: number;
+  return_contrib_pct: number;
+  risk_contrib_pct: number;
+  dd_contrib_pct: number;
+  standalone_ann_vol_pct: number;
+}
+
+export interface ConditionalCorrelationMatrix {
+  labels: string[];
+  normal: (number | null)[][];
+  crisis: (number | null)[][];
+  delta: (number | null)[][];
+  crisis_days: number;
+  crisis_threshold_pct: number | null;
+}
+
+export interface SleeveRiskAnalytics {
+  max_dd_window: {
+    peak_date: string;
+    trough_date: string;
+    depth_pct: number;
+  };
+  sleeves: SleeveRiskEntry[];
+  correlation: ConditionalCorrelationMatrix;
+}
 
 export interface PositionsArtifact {
   job_id: string;
@@ -199,6 +283,7 @@ export interface PositionsArtifact {
     float_pnl: number;
     weight_pct: number;
   }[];
+  risk_analytics?: SleeveRiskAnalytics;
 }
 
 export type SignalArtifactMode = 'record' | 'v219_kernel' | 'empty';

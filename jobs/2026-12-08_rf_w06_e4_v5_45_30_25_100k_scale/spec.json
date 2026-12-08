@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w06_e4_v5_45_30_25_100k_scale",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v5.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.45,
+    "w_tsmom": 0.3,
+    "w_sector": 0.25,
+    "core_equity_only_corr_guard": false,
+    "tsmom_trend_windows": "48,96,192",
+    "tsmom_select_top_k": 4,
+    "tsmom_concentrate_alpha": 0.4,
+    "tsmom_target_vol": 0.055,
+    "tsmom_ortho_cn_tilt": 0.35,
+    "tsmom_risk_mode": "inv_vol",
+    "sector_alloc_mode": "hrp",
+    "sector_decorr_penalty": 0.2
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track E] 10万实盘小资金整手颗粒度压力测试(45/30/25全Wave5冠军组合) [2026封存]"
+}

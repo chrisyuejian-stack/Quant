@@ -1,0 +1,23 @@
+{
+  "job_id": "2026-12-08_rf_w06_d1_ewma_eq_corr_guard_var",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "risk_measure": "variance",
+    "equity_only_corr_guard": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "include_commodity_quad": false
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track D] w04_d2纯单变量叠加仅缩权益/QDII相关性防线(variance+cap30%) [2026封存]"
+}

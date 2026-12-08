@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w03_d3_hrp_ew_shrink_vol55",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v3.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "max_long_bond_weight": 0.3,
+    "commodity_mode": "gold_soy_metal",
+    "risk_measure": "variance",
+    "ew_blend_alpha": 0.5,
+    "target_vol_ann": 0.055
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track D] DeMiguel 50%真HRP+50%等权收缩 + B4 + B6 + 5.5%事前控波(锁住11/11全正压低MaxDD) [2026封存]"
+}

@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_t2r2_1_erc_full",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 5343,
   "code_sha": "dd1e685",
-  "updated_at": "2026-12-08T08:29:22Z",
-  "started_at": "2026-12-08T08:29:22Z"
+  "updated_at": "2026-12-08T08:29:35Z",
+  "finished_at": "2026-12-08T08:29:35Z",
+  "elapsed_seconds": 2.84,
+  "total_return_pct": 102.72,
+  "max_drawdown_pct": -6.43
 }

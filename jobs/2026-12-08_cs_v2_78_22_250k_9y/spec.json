@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_cs_v2_78_22_250k_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[一体化v2 9年对标v1 25万] 2018-01-02~2026-12-07 直接对标 cs_v1_78_22_250k_9y (+109.56%/-6.17%)"
+}

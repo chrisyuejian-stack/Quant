@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_t1r4_8_s5s7_1515_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "weight_reversal": 0.15,
+    "weight_turnover": 0.15
+  },
+  "reconcile_against": null,
+  "notes": "[Track1 Round4 S5+S7联合 10年] V2.25 20日超跌反转(0.15)+低换手拥挤度(0.15) 双因子联合验证(25万)"
+}

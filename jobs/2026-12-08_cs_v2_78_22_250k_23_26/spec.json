@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_cs_v2_78_22_250k_23_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[一体化v2 聚宽对账主窗 25万] 2023-01-03~2026-08-14 直接对标 cs_v1 (+62.18%/-4.30%) 及未来聚宽云端对账"
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Core+Satellite 一体化实盘单文件 v2 (78% HRP v4+长债顶30%转短融 + 22% V2.25 反转低换手)",
+  "category": "core_satellite",
+  "description": "零外部依赖聚宽直贴单文件 v2：78%五象限HRP v4+30%长债硬顶转短融511360(债熊左尾砍半) + 22%纯A股V2.25反转低换手卫星 + 511880合池现金管理",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    {
+      "key": "core_weight",
+      "label": "Core 压舱石资金占比",
+      "type": "number",
+      "default": 0.78,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.02
+    },
+    {
+      "key": "core_max_long_bond_weight",
+      "label": "Core 内部中长债权重硬顶（超额转短融511360）",
+      "type": "number",
+      "default": 0.30,
+      "min": 0.15,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "key": "weight_reversal",
+      "label": "卫星小盘20日超跌反转因子权重",
+      "type": "number",
+      "default": 0.15,
+      "min": 0.0,
+      "max": 0.4,
+      "step": 0.05
+    },
+    {
+      "key": "weight_turnover",
+      "label": "卫星小盘低换手拥挤度因子权重",
+      "type": "number",
+      "default": 0.15,
+      "min": 0.0,
+      "max": 0.4,
+      "step": 0.05
+    }
+  ]
+}

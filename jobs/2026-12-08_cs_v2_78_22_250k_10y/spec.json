@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_cs_v2_78_22_250k_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[一体化v2 10年全周期 25万] 78%(HRP v4+B4长债硬顶30%→短融511360) + 22%(V2.25 S5反转0.15+S7低换手0.15)"
+}

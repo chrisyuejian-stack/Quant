@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_t2d3_8_base_20_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py",
+  "start_date": "2020-04-01",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[Topic005 M0 现代窗20~26] 基线HRP v4（全品种齐备公平窗）"
+}

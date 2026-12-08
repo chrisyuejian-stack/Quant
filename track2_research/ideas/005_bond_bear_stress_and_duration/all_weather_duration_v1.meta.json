@@ -1,0 +1,48 @@
+{
+  "name": "全天候低利率债熊防御与久期/抗通胀结构研究 v1 (Topic 005)",
+  "category": "asset_allocation",
+  "description": "基于 HRP v4 (w60/b05) 基线的单变量结构研究：久期阶梯 / 债波下限 / 长债硬顶转短融 / 抗通胀商品扩容 / 非港发达QDII",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    {
+      "key": "bond_mode",
+      "label": "利率债久期模式",
+      "type": "select",
+      "default": "single_10y",
+      "options": ["single_10y", "ladder_5y10y", "ladder_5y10y30y"]
+    },
+    {
+      "key": "bond_vol_floor_ann",
+      "label": "利率债年化波动率下限",
+      "type": "number",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 0.12,
+      "step": 0.005
+    },
+    {
+      "key": "max_long_bond_weight",
+      "label": "中长久期国债权重上限",
+      "type": "number",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "key": "commodity_mode",
+      "label": "商品抗通胀模式",
+      "type": "select",
+      "default": "gold_only",
+      "options": ["gold_only", "gold_soy_metal"]
+    },
+    {
+      "key": "qdii_mode",
+      "label": "海外QDII模式",
+      "type": "select",
+      "default": "us_only",
+      "options": ["us_only", "us_eu_jp"]
+    }
+  ]
+}

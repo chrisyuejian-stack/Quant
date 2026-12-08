@@ -1,0 +1,89 @@
+"""CI Iron Gates for Quant Research Factory strategies & wave job specs.
+
+Enforces:
+1. Static AST lookahead & hygiene checks on every strategy in `track2_research/factory/*.py`.
+2. Dynamic Prefix-Truncation Invariance (bit-for-bit Q1 vs Q1+Q2) on all factory strategies.
+3. Sealed 2026 Vault guard: no `_rf_w` job spec may have `end_date > '2025-12-31'` unless job_id contains `vault`.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from tools.factory_audit import prefix_truncation_audit, static_audit_file
+
+ROOT = Path(__file__).resolve().parents[1]
+FACTORY_DIR = ROOT / 'track2_research' / 'factory'
+JOBS_DIR = ROOT / 'jobs'
+DATA_DIR = ROOT / 'data' / 'jq'
+
+
+def _factory_strategies() -> list[Path]:
+    if not FACTORY_DIR.exists():
+        return []
+    return sorted(p for p in FACTORY_DIR.glob('*.py') if not p.name.startswith('_'))
+
+
+@pytest.mark.parametrize('strategy_path', _factory_strategies(), ids=lambda p: p.name)
+def test_factory_static_lookahead_gate(strategy_path: Path):
+    errors = static_audit_file(strategy_path)
+    assert not errors, f'Static audit failed for {strategy_path.name}: {errors}'
+
+
+@pytest.mark.parametrize('strategy_path', _factory_strategies(), ids=lambda p: p.name)
+def test_factory_prefix_truncation_invariance(strategy_path: Path):
+    if not (DATA_DIR / 'trade_days.csv').exists() and not (DATA_DIR / 'trade_days.csv.gz').exists():
+        pytest.skip('repo sample data/jq not present')
+    errors = prefix_truncation_audit(strategy_path)
+    assert not errors, f'Prefix-truncation lookahead audit failed for {strategy_path.name}: {errors}'
+
+
+def test_factory_sealed_2026_vault_guard():
+    violations = []
+    for spec_path in sorted(JOBS_DIR.glob('*_rf_w*/spec.json')):
+        spec = json.loads(spec_path.read_text(encoding='utf-8'))
+        jid = str(spec.get('job_id', ''))
+        end_d = str(spec.get('end_date', ''))
+        if end_d > '2025-12-31' and 'vault' not in jid.lower():
+            violations.append(f'{jid}: end_date={end_d} violates Sealed 2026 Vault!')
+    assert not violations, f'Sealed 2026 Vault violations: {violations}'
+
+
+def test_track_b_all_four_alpha_families_scoring():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    p = FACTORY_DIR / 'track_b_ortho_alpha_v1.py'
+    spec = importlib.util.spec_from_file_location('track_b_mod', str(p))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    rng = np.random.default_rng(42)
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=65)
+    rets = rng.normal(0.0005, 0.02, size=(65, len(codes) + 1))
+    px = 10.0 * np.exp(np.cumsum(rets, axis=0))
+    piv = pd.DataFrame(px, index=dates, columns=codes + ['000300.XSHG'])
+
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 300, len(codes)),
+        'pe_ratio': rng.uniform(8, 35, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(6.0, 25.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'inc_revenue_year_on_year': rng.uniform(8.0, 45.0, len(codes)),
+        'inc_net_profit_year_on_year': rng.uniform(12.0, 60.0, len(codes)),
+        'debt_to_assets': rng.uniform(0.2, 0.7, len(codes)),
+    })
+
+    for fam in ('midcap_quality', 'pead_accel', 'low_ivol_bab', 'cashcow_lowvol'):
+        scores = mod._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+

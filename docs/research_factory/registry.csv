@@ -1,0 +1,1 @@
+run_id,wave,track,verdict,start_date,end_date,total_ret_pct,cagr_pct,max_dd_pct,calmar,sharpe_rf0,uw_days,disc_ret_pct,disc_dd_pct,val_ret_pct,val_dd_pct,pos_years,corr_v2,blend_d_sharpe,trades,fee,rejected,error,strategy,params

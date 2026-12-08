@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_c1_excess_sharpe_plat_lo",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "28ee463",
+  "updated_at": "2026-12-08T19:20:23Z",
+  "finished_at": "2026-12-08T19:20:23Z",
+  "elapsed_seconds": 3.43,
+  "total_return_pct": 129.5,
+  "max_drawdown_pct": -9.41
+}

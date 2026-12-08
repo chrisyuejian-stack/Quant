@@ -1,0 +1,176 @@
+{
+  "total_return_pct": 109.14,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 59.62,
+  "annualized_return_pct": 6.96,
+  "max_drawdown_pct": -7.8,
+  "max_drawdown_date": "2016-01-28",
+  "calmar_ratio": 0.892,
+  "max_underwater_days": 404,
+  "sharpe_rf0": 1.479,
+  "sharpe_rf04": 0.614,
+  "final_value": 522860.75,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 9.32,
+      "benchmark_pct": 5.58,
+      "excess_pct": 3.74,
+      "max_dd_pct": -7.01
+    },
+    "2016": {
+      "strategy_pct": 2.36,
+      "benchmark_pct": -11.28,
+      "excess_pct": 13.64,
+      "max_dd_pct": -3.91
+    },
+    "2017": {
+      "strategy_pct": 8.38,
+      "benchmark_pct": 21.77,
+      "excess_pct": -13.4,
+      "max_dd_pct": -1.44
+    },
+    "2018": {
+      "strategy_pct": 0.91,
+      "benchmark_pct": -25.31,
+      "excess_pct": 26.22,
+      "max_dd_pct": -6.18
+    },
+    "2019": {
+      "strategy_pct": 8.67,
+      "benchmark_pct": 36.07,
+      "excess_pct": -27.4,
+      "max_dd_pct": -2.31
+    },
+    "2020": {
+      "strategy_pct": 8.98,
+      "benchmark_pct": 27.21,
+      "excess_pct": -18.23,
+      "max_dd_pct": -6.64
+    },
+    "2021": {
+      "strategy_pct": 10.67,
+      "benchmark_pct": -5.2,
+      "excess_pct": 15.87,
+      "max_dd_pct": -2.54
+    },
+    "2022": {
+      "strategy_pct": 0.43,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.06,
+      "max_dd_pct": -2.79
+    },
+    "2023": {
+      "strategy_pct": 6.12,
+      "benchmark_pct": -11.38,
+      "excess_pct": 17.49,
+      "max_dd_pct": -2.39
+    },
+    "2024": {
+      "strategy_pct": 8.65,
+      "benchmark_pct": 14.68,
+      "excess_pct": -6.04,
+      "max_dd_pct": -2.91
+    },
+    "2025": {
+      "strategy_pct": 12.61,
+      "benchmark_pct": 17.66,
+      "excess_pct": -5.06,
+      "max_dd_pct": -2.47
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 11.69,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.91
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 16.23,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.47
+    }
+  },
+  "trades": {
+    "count": 528,
+    "total_fee": 1968.33,
+    "realized_pnl": 245820.67,
+    "buy_count": 273,
+    "sell_count": 255,
+    "error_count": 0,
+    "warn_count": 2
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "60,120,240",
+    "rebalance_freq": "monthly",
+    "rebal_band": 0.02,
+    "cost_stress_mult": 2.0
+  },
+  "elapsed_seconds": 2.49,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债趋势": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v2",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w02_a3_tsmom_cost2x",
+  "code_sha": "e4e7680",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

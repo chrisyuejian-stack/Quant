@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_a3_tsmom_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "e4e7680",
+  "updated_at": "2026-12-08T17:16:39Z",
+  "finished_at": "2026-12-08T17:16:39Z",
+  "elapsed_seconds": 2.49,
+  "total_return_pct": 109.14,
+  "max_drawdown_pct": -7.8
+}

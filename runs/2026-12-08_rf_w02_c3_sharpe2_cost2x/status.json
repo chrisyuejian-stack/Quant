@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_c3_sharpe2_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "09c961c",
+  "updated_at": "2026-12-08T17:18:36Z",
+  "finished_at": "2026-12-08T17:18:36Z",
+  "elapsed_seconds": 3.47,
+  "total_return_pct": 238.17,
+  "max_drawdown_pct": -28.5
+}

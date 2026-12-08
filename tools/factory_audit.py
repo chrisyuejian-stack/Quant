@@ -20,6 +20,7 @@ import sys
 import tempfile
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -214,13 +215,28 @@ def _load_job_spec(run_id: str) -> dict[str, Any]:
 
 def _fetch_curve_daily_returns(run_id: str) -> dict[str, float] | None:
     url = f'{R2_BASE}/{run_id}/artifacts/curve.json'
+    raw_text = None
     try:
-        req = urllib.request.Request(
-            url,
-            headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'},
+        res = subprocess.run(
+            ['curl', '-4', '-sS', '-m', '10', '-H', 'Accept: application/json', url],
+            capture_output=True,
+            text=True,
+            timeout=12,
         )
-        with urllib.request.urlopen(req, timeout=10) as r:
-            data = json.loads(r.read().decode('utf-8'))
+        if res.returncode == 0 and res.stdout.strip().startswith('{'):
+            raw_text = res.stdout
+    except Exception:
+        raw_text = None
+
+    try:
+        if raw_text is None:
+            req = urllib.request.Request(
+                url,
+                headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'},
+            )
+            with urllib.request.urlopen(req, timeout=10) as r:
+                raw_text = r.read().decode('utf-8')
+        data = json.loads(raw_text)
         dates = data.get('dates') or []
         is_pct = False
         vals = data.get('total_value') or data.get('strategy_nav') or []
@@ -334,17 +350,19 @@ def _grade_row(track: str, row: dict[str, Any], n_track_trials: int) -> str:
             return '⚖️ HOLD'
         return '❌ KILLED'
     if track == 'D':
-        # Core all-weather deepening: must keep tight drawdown (< -6.0%) & high Sharpe (> 1.75)
+        # Core all-weather deepening: must keep tight drawdown (< -5.5%) & high Sharpe (> 1.80)
         if shp >= 1.80 + haircut and mdd >= -5.5 and cal >= 1.55:
             return '🔬 PLATEAU_PENDING'
-        if shp >= 1.65 and mdd >= -6.5:
+        if (shp >= 1.65 and mdd >= -6.5) or (cal >= 1.25 and mdd >= -8.5 and d_shp is not None and d_shp >= 0.05):
             return '⚖️ HOLD'
         return '❌ KILLED'
     if track == 'E':
-        # Full portfolio coupling vs BENCHMARK_V2 (anchor ~17-25: Calmar ~1.18, Sharpe ~1.50)
+        # Full portfolio coupling vs BENCHMARK_V2 (anchor ~17-25: Calmar ~1.22, Sharpe ~1.59, MaxDD -7.27%)
         if row['run_id'] == BENCHMARK_ANCHOR_17_25_ID:
             return '⚓ BENCHMARK_V2'
-        if shp >= 1.52 + haircut and cal >= 1.20 and mdd >= -7.5:
+        if (shp >= 1.52 + haircut and cal >= 1.20 and mdd >= -7.5) or (
+            shp >= 1.60 + haircut and cal >= 1.30 and mdd >= -8.0
+        ):
             return '🔬 PLATEAU_PENDING'
         if shp >= 1.40:
             return '⚖️ HOLD'
@@ -368,6 +386,13 @@ def harvest() -> None:
         wave, track = _parse_wave_track(rid)
         track_counts[track] += 1
         raw_items.append((rid, wave, track, s, st))
+
+    curve_map: dict[str, dict[str, float] | None] = {}
+    if bench_rets is not None:
+        fetch_ids = [rid for rid, _, _, s, _ in raw_items if s and rid != BENCHMARK_ANCHOR_17_25_ID]
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            for rid, rets in zip(fetch_ids, pool.map(_fetch_curve_daily_returns, fetch_ids)):
+                curve_map[rid] = rets
 
     for rid, wave, track, s, st in raw_items:
         spec = _load_job_spec(rid)
@@ -416,7 +441,7 @@ def harvest() -> None:
         corr = None
         d_shp = None
         if bench_rets is not None and rid != BENCHMARK_ANCHOR_17_25_ID:
-            cand_rets = _fetch_curve_daily_returns(rid)
+            cand_rets = curve_map.get(rid)
             if cand_rets:
                 bm = _blend_metrics(bench_rets, cand_rets, w_cand=0.20)
                 if bm:

@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w03_a3_tsmom_halfconc_ewma",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v3.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "60,120,240",
+    "concentrate_alpha": 0.5,
+    "vol_mode": "ewma30",
+    "max_single_weight": 0.3,
+    "target_vol_ann": 0.065
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track A] 半集中混合预算(alpha=0.5)+EWMA30快速定波(兼顾8%复利与11/11全正危机防御) [2026封存]"
+}

@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_rf_w03_c2_c4_win72_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "sharpe_mom",
+    "lookback_win": 72,
+    "abs_ma_window": 72,
+    "top_k": 2,
+    "vol_scale_target": 0.17,
+    "mkt_ma_window": 144,
+    "mkt_bear_cap": 0.6,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track C] w02_c4 +20%高原(72d强窗/144d大盘/17%控波)+2x滑点佣金压力测试 [2026封存]"
+}

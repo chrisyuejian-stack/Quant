@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w03_e2_true_hrp_core_tsmom_70_30",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.7,
+    "w_tsmom": 0.3,
+    "w_sector": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track E] 修复is_cov=True真HRP双腿对照 70%Core+30%TSMOM(对比w02_e4与V2回撤极限) [2026封存]"
+}

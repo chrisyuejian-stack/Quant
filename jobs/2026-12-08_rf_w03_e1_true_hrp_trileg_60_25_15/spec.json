@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w03_e1_true_hrp_trileg_60_25_15",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.6,
+    "w_tsmom": 0.25,
+    "w_sector": 0.15,
+    "sector_lookback": 60,
+    "sector_vol_cap": 0.14,
+    "sector_mkt_ma_window": 120
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track E] 修复is_cov=True真HRP三腿 60%Core+25%TSMOM+15%c4风控行业(正面挑战V2) [2026封存]"
+}

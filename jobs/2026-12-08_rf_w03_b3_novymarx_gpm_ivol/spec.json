@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w03_b3_novymarx_gpm_ivol",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "novymarx_gpm_ivol",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.1
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave03 Track B] Novy-Marx毛利率+ROA+低IVOL+低换手+温和60d趋势(剔除低PE周期陷阱) [2026封存]"
+}

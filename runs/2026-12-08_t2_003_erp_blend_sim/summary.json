@@ -1,0 +1,105 @@
+{
+  "total_return_pct": -3.7,
+  "benchmark_return_pct": -13.74,
+  "excess_return_pct": 11.64,
+  "annualized_return_pct": -13.0,
+  "max_drawdown_pct": -5.26,
+  "max_drawdown_date": "2026-11-25",
+  "calmar_ratio": -2.472,
+  "max_underwater_days": 64,
+  "sharpe_rf0": -2.633,
+  "sharpe_rf04": -3.397,
+  "final_value": 96303.5,
+  "trading_days": 66,
+  "annual": {
+    "2026": {
+      "strategy_pct": -3.7,
+      "benchmark_pct": -13.74,
+      "excess_pct": 10.04,
+      "max_dd_pct": -5.26
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 22,
+    "total_fee": 11.21,
+    "realized_pnl": -1009.77,
+    "buy_count": 15,
+    "sell_count": 7,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp_erc_blend",
+    "erp_tilt_strength": 0.25,
+    "global_broad_qdii": true,
+    "bond_trend_window": 0
+  },
+  "elapsed_seconds": 0.63,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG",
+      "513520.XSHG"
+    ],
+    "现金管理": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "宏观 ERP 逆周期全天候配置 v1 (课题 003 / 严格 T-2)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2_003_erp_blend_sim",
+  "code_sha": "8945985",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

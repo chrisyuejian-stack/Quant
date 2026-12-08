@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_d3_hrp_b4_shrink25_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "062b240",
+  "updated_at": "2026-12-08T19:21:20Z",
+  "finished_at": "2026-12-08T19:21:20Z",
+  "elapsed_seconds": 2.23,
+  "total_return_pct": 142.22,
+  "max_drawdown_pct": -8.34
+}

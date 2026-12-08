@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r3_5_puresat_cash_9y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "9805d9f",
+  "updated_at": "2026-12-08T11:42:56Z",
+  "finished_at": "2026-12-08T11:42:56Z",
+  "elapsed_seconds": 77.87,
+  "total_return_pct": 112.51,
+  "max_drawdown_pct": -17.71
+}

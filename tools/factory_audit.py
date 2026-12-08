@@ -217,30 +217,40 @@ def _fetch_curve_daily_returns(run_id: str) -> dict[str, float] | None:
     import time
     url = f'{R2_BASE}/{run_id}/artifacts/curve.json'
     raw_text = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
-            res = subprocess.run(
-                ['curl', '-4', '-sS', '-m', '12', '-H', 'Accept: application/json', url],
-                capture_output=True,
-                text=True,
-                timeout=14,
-            )
-            if res.returncode == 0 and res.stdout.strip().startswith('{'):
-                raw_text = res.stdout
-                break
-        except Exception:
-            pass
-        if attempt < 2:
-            time.sleep(0.3 * (attempt + 1))
-
-    try:
-        if raw_text is None:
             req = urllib.request.Request(
                 url,
                 headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'},
             )
-            with urllib.request.urlopen(req, timeout=10) as r:
-                raw_text = r.read().decode('utf-8')
+            with urllib.request.urlopen(req, timeout=8) as r:
+                txt = r.read().decode('utf-8')
+                if txt.strip().startswith('{'):
+                    raw_text = txt
+                    break
+        except Exception:
+            pass
+        if attempt < 1:
+            time.sleep(0.25)
+
+    if raw_text is None:
+        for extra in ([], ['-4']):
+            try:
+                res = subprocess.run(
+                    ['curl', *extra, '-sS', '--connect-timeout', '4', '-m', '10', '-H', 'Accept: application/json', url],
+                    capture_output=True,
+                    text=True,
+                    timeout=12,
+                )
+                if res.returncode == 0 and res.stdout.strip().startswith('{'):
+                    raw_text = res.stdout
+                    break
+            except Exception:
+                pass
+
+    try:
+        if raw_text is None:
+            return None
         data = json.loads(raw_text)
         dates = data.get('dates') or []
         is_pct = False

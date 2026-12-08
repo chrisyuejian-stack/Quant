@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_a1_ortho_cn_plat_lo",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "ac8ea70",
+  "updated_at": "2026-12-08T20:16:52Z",
+  "finished_at": "2026-12-08T20:16:52Z",
+  "elapsed_seconds": 5.66,
+  "total_return_pct": 113.64,
+  "max_drawdown_pct": -5.32
+}

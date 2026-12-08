@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_t1r2_8_sim_global_shield",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.21.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "global_shield"
+  },
+  "reconcile_against": null,
+  "notes": "[T1R2-8] 样本外模拟盘同期(2026-08-28~12-07)：全球护盾 vs V2.19模拟盘实跑(-7.98% / -10.48%)"
+}

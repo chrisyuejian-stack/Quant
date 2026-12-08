@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_t1r2_4_global_shield",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.21.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "global_shield"
+  },
+  "reconcile_against": null,
+  "notes": "[T1R2-4] V2.21 全球护盾：先卖后买 + 长债黄金替代转债 + 红利40%/长债20%/黄金20%/美股QDII20%(含6%溢价熔断)"
+}

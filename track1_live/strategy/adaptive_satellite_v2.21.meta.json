@@ -1,0 +1,77 @@
+{
+  "name": "Adaptive Satellite V2.21 (跨腿先卖后买 + 跨资产防御升级)",
+  "category": "adaptive_satellite",
+  "description": "默认参数 100% 等同 V2.19 冻结基线；新增跨腿先卖后买（消除32笔资金不足拒单）、10Y国债/黄金/美股QDII（含6%溢价熔断）跨资产防御升级与 2018~2026 九年全周期兼容开关",
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "params": [
+    { "key": "cross_leg_sell_first", "label": "跨腿两阶段先卖后买 (cross_leg_sell_first)", "type": "boolean", "default": false },
+    {
+      "key": "defensive_mode",
+      "label": "跨资产防御模式 (defensive_mode)",
+      "type": "select",
+      "default": "default",
+      "options": [
+        { "value": "default", "label": "default（V2.19原版：转债511380 + 红利515080）" },
+        { "value": "bond_cb", "label": "bond_cb（10Y国债511260替代转债腿）" },
+        { "value": "bond_gold_cb", "label": "bond_gold_cb（50%10Y国债+50%黄金替代转债腿）" },
+        { "value": "trinity_buffer", "label": "trinity_buffer（缓冲池升级为红利/长债/黄金各1/3）" },
+        { "value": "global_shield", "label": "global_shield（长债+黄金替代转债 + 红利/长债/黄金/美股QDII缓冲）" }
+      ]
+    },
+    { "key": "enable_2018_compat", "label": "2018九年兼容（逆回购历史利率+510880衔接）", "type": "boolean", "default": false },
+    { "key": "qdii_premium_hard_halt_pct", "label": "QDII溢价熔断阈值% (qdii_premium_hard_halt_pct)", "type": "float", "default": 6.0, "placeholder": "6.0" },
+    { "key": "fix_defend_confirm_stuck", "label": "修复防守确认卡档 (fix_defend_confirm_stuck)", "type": "boolean", "default": false },
+    { "key": "growth_min_score", "label": "成长最低动量门槛 (growth_min_score)", "type": "float", "default": 0.0, "placeholder": "0.0" },
+    { "key": "growth_single_max_share", "label": "单成长标的上限占比 (growth_single_max_share)", "type": "float", "default": 1.0, "placeholder": "1.0" },
+    { "key": "growth_breaker_cooldown_days", "label": "熔断单标的冷却天数 (growth_breaker_cooldown_days)", "type": "int", "default": 0, "placeholder": "0" },
+    { "key": "disable_active_stocks", "label": "去主动小盘股·纯ETF化 (disable_active_stocks)", "type": "boolean", "default": false },
+    { "key": "conbond_fixed_weight", "label": "转债/防御腿固定权重 (conbond_fixed_weight)", "type": "float", "default": 0.15, "placeholder": "0.15" }
+  ],
+  "presets": [
+    {
+      "id": "v221_sell_first_2023",
+      "name": "V2.21 仅跨腿先卖后买 (2023~2026)",
+      "description": "单变量验证消除32笔资金不足拒单对收益与回撤的净影响",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": { "cross_leg_sell_first": true }
+      }
+    },
+    {
+      "id": "v221_global_shield_2023",
+      "name": "V2.21 全球护盾跨资产防御 (2023~2026)",
+      "description": "先卖后买 + 长债黄金替代转债 + 红利/长债/黄金/美股QDII四元缓冲池（含6%溢价熔断）",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {
+          "cross_leg_sell_first": true,
+          "defensive_mode": "global_shield"
+        }
+      }
+    },
+    {
+      "id": "v221_global_shield_9y",
+      "name": "V2.21 全球护盾九年全政体压力测试 (2018~2026)",
+      "description": "跨越2018熊市/2019-20牛市/2021-23结构熊/2024微盘震荡/2025-26科技牛及2026H2模拟盘回撤",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-12-07",
+        "benchmark": "000852.XSHG",
+        "reconcile_against": null,
+        "params_override": {
+          "enable_2018_compat": true,
+          "cross_leg_sell_first": true,
+          "defensive_mode": "global_shield"
+        }
+      }
+    }
+  ]
+}

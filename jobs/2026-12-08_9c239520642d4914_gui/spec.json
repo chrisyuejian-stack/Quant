@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-08_9c239520642d4914_gui",
+  "author": "User",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.19.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "10:30",
+  "params_override": {},
+  "reconcile_against": "track1_live/backtests/v2.19",
+  "notes": "V2.19 全样本对账"
+}

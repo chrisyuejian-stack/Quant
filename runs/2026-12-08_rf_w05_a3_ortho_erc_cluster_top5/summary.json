@@ -1,0 +1,176 @@
+{
+  "total_return_pct": 143.48,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 85.83,
+  "annualized_return_pct": 8.46,
+  "max_drawdown_pct": -7.64,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.107,
+  "max_underwater_days": 387,
+  "sharpe_rf0": 1.599,
+  "sharpe_rf04": 0.824,
+  "final_value": 608687.5,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 6.92,
+      "benchmark_pct": 5.58,
+      "excess_pct": 1.34,
+      "max_dd_pct": -6.46
+    },
+    "2016": {
+      "strategy_pct": 2.68,
+      "benchmark_pct": -11.28,
+      "excess_pct": 13.96,
+      "max_dd_pct": -3.54
+    },
+    "2017": {
+      "strategy_pct": 11.72,
+      "benchmark_pct": 21.77,
+      "excess_pct": -10.06,
+      "max_dd_pct": -1.92
+    },
+    "2018": {
+      "strategy_pct": -0.25,
+      "benchmark_pct": -25.31,
+      "excess_pct": 25.06,
+      "max_dd_pct": -7.64
+    },
+    "2019": {
+      "strategy_pct": 7.2,
+      "benchmark_pct": 36.07,
+      "excess_pct": -28.87,
+      "max_dd_pct": -1.96
+    },
+    "2020": {
+      "strategy_pct": 13.95,
+      "benchmark_pct": 27.21,
+      "excess_pct": -13.26,
+      "max_dd_pct": -6.42
+    },
+    "2021": {
+      "strategy_pct": 12.51,
+      "benchmark_pct": -5.2,
+      "excess_pct": 17.71,
+      "max_dd_pct": -3.89
+    },
+    "2022": {
+      "strategy_pct": 1.66,
+      "benchmark_pct": -21.63,
+      "excess_pct": 23.29,
+      "max_dd_pct": -4.75
+    },
+    "2023": {
+      "strategy_pct": 6.79,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.17,
+      "max_dd_pct": -2.78
+    },
+    "2024": {
+      "strategy_pct": 13.19,
+      "benchmark_pct": 14.68,
+      "excess_pct": -1.5,
+      "max_dd_pct": -2.83
+    },
+    "2025": {
+      "strategy_pct": 17.85,
+      "benchmark_pct": 17.66,
+      "excess_pct": 0.19,
+      "max_dd_pct": -2.03
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 15.26,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.83
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 23.59,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.03
+    }
+  },
+  "trades": {
+    "count": 422,
+    "total_fee": 1131.08,
+    "realized_pnl": 316526.44,
+    "buy_count": 216,
+    "sell_count": 206,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v5.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "60,120,240",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.45,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.065
+  },
+  "elapsed_seconds": 2.45,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债趋势": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v5",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w05_a3_ortho_erc_cluster_top5",
+  "code_sha": "52c66ed",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_c4_hrp_sector_residual_ir",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8b92a66",
+  "updated_at": "2026-12-08T21:22:26Z",
+  "finished_at": "2026-12-08T21:22:26Z",
+  "elapsed_seconds": 5.08,
+  "total_return_pct": 141.3,
+  "max_drawdown_pct": -11.98
+}

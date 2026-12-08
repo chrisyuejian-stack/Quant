@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_e4_trileg_core_tsmom_70_30",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8372df8",
+  "updated_at": "2026-12-08T17:21:15Z",
+  "finished_at": "2026-12-08T17:21:15Z",
+  "elapsed_seconds": 3.89,
+  "total_return_pct": 138.5,
+  "max_drawdown_pct": -7.57
+}

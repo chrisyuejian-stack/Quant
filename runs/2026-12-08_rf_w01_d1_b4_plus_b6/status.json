@@ -1,0 +1,11 @@
+{
+  "job_id": "2026-12-08_rf_w01_d1_b4_plus_b6",
+  "status": "failed",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5208adc",
+  "updated_at": "2026-12-08T16:16:08Z",
+  "finished_at": "2026-12-08T16:16:08Z",
+  "error": "apply_qdii_premium_guard() got an unexpected keyword argument 'soft_cap'",
+  "traceback": "Traceback (most recent call last):\n  File \"/Users/chrisyuejianchen/jqsim/Quant/runner/mac_runner.py\", line 566, in execute_job\n    summary = run_backtest(\n        strategy_path=strategy_abs,\n    ...<10 lines>...\n        should_cancel=lambda: reporter.cancel_requested or _is_locally_cancelled(local_queue_dir, job_id),\n    )\n  File \"/Users/chrisyuejianchen/jqsim/Quant/engine/backtester.py\", line 348, in run_backtest\n    func(rt.context)\n    ~~~~^^^^^^^^^^^^\n  File \"/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_d_core_next_v1.py\", line 203, in rebalance_core_next\n    target_w, _ = apply_qdii_premium_guard(\n                  ~~~~~~~~~~~~~~~~~~~~~~~~^\n        target_w,\n        ^^^^^^^^^\n    ...<3 lines>...\n        safe_asset=safe_dest or '511260.XSHG',\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nTypeError: apply_qdii_premium_guard() got an unexpected keyword argument 'soft_cap'\n"
+}

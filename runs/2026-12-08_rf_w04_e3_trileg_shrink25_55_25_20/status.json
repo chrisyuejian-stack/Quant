@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_e3_trileg_shrink25_55_25_20",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f02c980",
+  "updated_at": "2026-12-08T19:22:03Z",
+  "finished_at": "2026-12-08T19:22:03Z",
+  "elapsed_seconds": 6.52,
+  "total_return_pct": 116.67,
+  "max_drawdown_pct": -6.89
+}

@@ -1,0 +1,82 @@
+{
+  "total_return_pct": -6.23,
+  "benchmark_return_pct": -22.67,
+  "excess_return_pct": 21.26,
+  "annualized_return_pct": -21.15,
+  "max_drawdown_pct": -7.72,
+  "max_drawdown_date": "2026-11-26",
+  "calmar_ratio": -2.74,
+  "max_underwater_days": 63,
+  "sharpe_rf0": -2.971,
+  "sharpe_rf04": -3.478,
+  "final_value": 93774.8,
+  "trading_days": 66,
+  "annual": {
+    "2026": {
+      "strategy_pct": -6.23,
+      "benchmark_pct": -22.67,
+      "excess_pct": 16.44,
+      "max_dd_pct": -7.72
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 33,
+    "total_fee": 206.93,
+    "realized_pnl": -5883.49,
+    "buy_count": 18,
+    "sell_count": 15,
+    "error_count": 0,
+    "warn_count": 358
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.24_ultrasat_jq.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 3.38,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.24 UltraSat MMF (聚宽直贴定稿卫星版)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_t1r3_12_ultrasat_sim",
+  "code_sha": "45ab5c6",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

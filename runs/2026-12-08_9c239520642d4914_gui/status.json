@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_9c239520642d4914_gui",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 72629,
   "code_sha": "3304131",
-  "updated_at": "2026-12-08T04:36:45Z",
-  "started_at": "2026-12-08T04:36:45Z"
+  "updated_at": "2026-12-08T04:37:05Z",
+  "finished_at": "2026-12-08T04:37:05Z",
+  "elapsed_seconds": 14.58,
+  "total_return_pct": 86.11,
+  "max_drawdown_pct": -18.36
 }

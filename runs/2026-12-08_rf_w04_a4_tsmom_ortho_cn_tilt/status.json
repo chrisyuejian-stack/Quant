@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_a4_tsmom_ortho_cn_tilt",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "791fbf7",
+  "updated_at": "2026-12-08T19:19:24Z",
+  "finished_at": "2026-12-08T19:19:24Z",
+  "elapsed_seconds": 2.43,
+  "total_return_pct": 127.61,
+  "max_drawdown_pct": -7.6
+}

@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w05_c3_dual_ewma20_hrp_alloc",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v5.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "alloc_mode": "hrp",
+    "decorr_penalty": 0.2,
+    "lookback_win": 60,
+    "lookback_win2": 120,
+    "abs_ma_window": 72,
+    "top_k": 3,
+    "vol_scale_target": 0.16,
+    "port_vol_cap": 0.08,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track C] dual_ewma20 叠加真HRP行业配权+轻度0.20去相关惩罚 [2026封存]"
+}

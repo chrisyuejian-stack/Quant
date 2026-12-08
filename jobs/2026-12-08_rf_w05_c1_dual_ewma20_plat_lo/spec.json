@@ -1,0 +1,24 @@
+{
+  "job_id": "2026-12-08_rf_w05_c1_dual_ewma20_plat_lo",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v5.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "excess_sharpe",
+    "lookback_win": 48,
+    "lookback_win2": 96,
+    "abs_ma_window": 58,
+    "top_k": 2,
+    "vol_scale_target": 0.13,
+    "port_vol_cap": 0.065,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 100,
+    "mkt_bear_cap": 0.4
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave05 Track C] w04_c4 dual_ewma20 -20%高原复核(48+96d, Top2, 6.5%封顶) [2026封存]"
+}

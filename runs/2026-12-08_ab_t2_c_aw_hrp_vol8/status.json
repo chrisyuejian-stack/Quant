@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t2_c_aw_hrp_vol8",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "12983cd",
-  "updated_at": "2026-12-08T06:24:57Z",
-  "started_at": "2026-12-08T06:24:57Z"
+  "updated_at": "2026-12-08T06:25:05Z",
+  "finished_at": "2026-12-08T06:25:05Z",
+  "elapsed_seconds": 0.54,
+  "total_return_pct": 26.33,
+  "max_drawdown_pct": -13.43
 }

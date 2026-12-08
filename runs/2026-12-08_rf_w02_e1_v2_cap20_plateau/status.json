@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_e1_v2_cap20_plateau",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "48db918",
+  "updated_at": "2026-12-08T17:20:39Z",
+  "finished_at": "2026-12-08T17:20:39Z",
+  "elapsed_seconds": 78.02,
+  "total_return_pct": 111.7,
+  "max_drawdown_pct": -7.52
+}

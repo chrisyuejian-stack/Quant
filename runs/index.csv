@@ -83,3 +83,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t2d3_11_eujp_20_26,2026-12-08,Gemini-Laptop,0b43533,"{""qdii_mode"": ""us_eu_jp""}",jq_local,2020-04-01~2026-12-07,79.96%,-3.91%,[Topic005 M3 现代窗20~26] 发达市场非港QDII(美+德+日)
 2026-12-08_t2d3_1_ladder5y10y_12y,2026-12-08,Gemini-Laptop,a7b792b,"{""bond_mode"": ""ladder_5y10y""}",jq_local,2015-01-05~2026-12-07,108.8%,-3.81%,[Topic005 B1 12年] 5Y(511010)+10Y(511260)双久期阶梯
 2026-12-08_t2d3_2_volfloor045_12y,2026-12-08,Gemini-Laptop,b787a80,"{""bond_vol_floor_ann"": 0.045}",jq_local,2015-01-05~2026-12-07,149.03%,-4.47%,[Topic005 B2 12年] 利率债波动率下限 4.5%（防低波吸筹）
+2026-12-08_t2d3_3_volfloor055_12y,2026-12-08,Gemini-Laptop,769096e,"{""bond_vol_floor_ann"": 0.055}",jq_local,2015-01-05~2026-12-07,158.32%,-4.45%,[Topic005 B3 12年] 利率债波动率下限 5.5%（单调性核验）

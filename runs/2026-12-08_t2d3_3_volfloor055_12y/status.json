@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2d3_3_volfloor055_12y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "769096e",
+  "updated_at": "2026-12-08T15:02:11Z",
+  "finished_at": "2026-12-08T15:02:11Z",
+  "elapsed_seconds": 2.01,
+  "total_return_pct": 158.32,
+  "max_drawdown_pct": -4.45
+}

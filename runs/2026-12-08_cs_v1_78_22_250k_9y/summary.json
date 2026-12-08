@@ -1,0 +1,170 @@
+{
+  "total_return_pct": 109.56,
+  "benchmark_return_pct": -0.91,
+  "excess_return_pct": 111.48,
+  "annualized_return_pct": 8.69,
+  "max_drawdown_pct": -6.17,
+  "max_drawdown_date": "2018-06-28",
+  "calmar_ratio": 1.409,
+  "max_underwater_days": 263,
+  "sharpe_rf0": 1.519,
+  "sharpe_rf04": 0.804,
+  "final_value": 523889.25,
+  "trading_days": 2166,
+  "annual": {
+    "2018": {
+      "strategy_pct": -1.59,
+      "benchmark_pct": -25.31,
+      "excess_pct": 23.72,
+      "max_dd_pct": -6.17
+    },
+    "2019": {
+      "strategy_pct": 11.23,
+      "benchmark_pct": 36.07,
+      "excess_pct": -24.84,
+      "max_dd_pct": -3.65
+    },
+    "2020": {
+      "strategy_pct": 7.7,
+      "benchmark_pct": 27.21,
+      "excess_pct": -19.51,
+      "max_dd_pct": -4.69
+    },
+    "2021": {
+      "strategy_pct": 10.12,
+      "benchmark_pct": -5.2,
+      "excess_pct": 15.32,
+      "max_dd_pct": -2.67
+    },
+    "2022": {
+      "strategy_pct": 0.73,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.36,
+      "max_dd_pct": -3.84
+    },
+    "2023": {
+      "strategy_pct": 11.13,
+      "benchmark_pct": -11.38,
+      "excess_pct": 22.51,
+      "max_dd_pct": -1.68
+    },
+    "2024": {
+      "strategy_pct": 19.21,
+      "benchmark_pct": 14.68,
+      "excess_pct": 4.52,
+      "max_dd_pct": -2.96
+    },
+    "2025": {
+      "strategy_pct": 18.98,
+      "benchmark_pct": 17.66,
+      "excess_pct": 1.31,
+      "max_dd_pct": -2.46
+    },
+    "2026": {
+      "strategy_pct": 1.67,
+      "benchmark_pct": -13.73,
+      "excess_pct": 15.4,
+      "max_dd_pct": -5.23
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 15.29,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.96
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 42.11,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -4.54
+    }
+  },
+  "trades": {
+    "count": 1518,
+    "total_fee": 7151.36,
+    "realized_pnl": 261906.06,
+    "buy_count": 762,
+    "sell_count": 756,
+    "error_count": 0,
+    "warn_count": 2040
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 79.64,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core-A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG"
+    ],
+    "Core-红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "Core-利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "Core-黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "Core-海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG"
+    ],
+    "Sat-成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Core+Satellite 一体化实盘单文件 v1 (78% HRP v4 + 22% V2.24 UltraSat)",
+    "category": "core_satellite"
+  },
+  "job_id": "2026-12-08_cs_v1_78_22_250k_9y",
+  "code_sha": "a41db91",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

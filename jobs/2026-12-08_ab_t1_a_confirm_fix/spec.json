@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_ab_t1_a_confirm_fix",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "fix_defend_confirm_stuck": true
+  },
+  "reconcile_against": null,
+  "notes": "[T1-AB-A] 单变量A：修复防守方向确认延迟卡档（连续N期raw<confirmed即降档至N期最大值）"
+}

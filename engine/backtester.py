@@ -43,6 +43,7 @@ def _build_jqdata_module(rt: JQRuntime) -> types.ModuleType:
     mod.or_ = or_
     mod.valuation = rt.valuation
     mod.indicator = rt.indicator
+    mod.balance = rt.balance
     mod.macro = rt.macro
     mod.finance = rt.finance
     mod.bond = rt.bond
@@ -61,8 +62,11 @@ def _build_jqdata_module(rt: JQRuntime) -> types.ModuleType:
     mod.get_all_securities = rt.get_all_securities
     mod.get_security_info = rt.get_security_info
     mod.get_index_stocks = rt.get_index_stocks
+    mod.get_industry = rt.get_industry
+    mod.get_extras = rt.get_extras
     mod.get_current_data = rt.get_current_data
     mod.get_price = rt.get_price
+    mod.attribute_history = rt.attribute_history
     mod.get_fundamentals = rt.get_fundamentals
     mod.get_valuation = rt.get_valuation
     mod.run_query = rt.run_query

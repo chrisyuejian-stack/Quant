@@ -35,6 +35,7 @@ import {
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
+import { RiskEngineeringPanel } from './RiskEngineeringPanel';
 
 interface JobDetailViewProps {
   item: JobWithRun | null;
@@ -44,7 +45,7 @@ interface JobDetailViewProps {
   onCancel: (jobId: string) => void;
 }
 
-type DetailTab = 'overview' | 'positions' | 'transactions' | 'reconcile' | 'logs';
+type DetailTab = 'overview' | 'risk' | 'positions' | 'transactions' | 'reconcile' | 'logs';
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
 interface ResourceBox<T> {
@@ -1058,6 +1059,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
   const SUB_TABS: { key: DetailTab; full: string; short: string }[] = [
     { key: 'overview', full: '收益与分段总览', short: '总览' },
+    { key: 'risk', full: '风险工程与持有体感', short: '风险·体感' },
     { key: 'positions', full: '仓位结构与策略信号', short: '仓位·信号' },
     { key: 'transactions', full: '成交明细与盈亏归因', short: '成交·归因' },
     { key: 'reconcile', full: '聚宽官方对账', short: '对账' },
@@ -1517,6 +1519,10 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                     </div>
                   </div>
                 </div>
+              )}
+
+              {tab === 'risk' && (
+                <RiskEngineeringPanel curve={curve} positions={positions} />
               )}
 
               {tab === 'positions' && (

@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_ab_t1_e_no_conbond",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "conbond_fixed_weight": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[T1-AB-E] 单变量E：移除固定 15% 转债仓位（检验假防御转债对净值/回撤的真实影响）"
+}

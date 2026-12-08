@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_ab_t1_d_pure_etf",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.20.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "disable_active_stocks": true
+  },
+  "reconcile_against": null,
+  "notes": "[T1-AB-D] 单变量D：10万资金纯ETF化（去主动小盘股，预算全转 1000ETF）"
+}

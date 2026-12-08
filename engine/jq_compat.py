@@ -429,6 +429,7 @@ class JQRuntime:
         self.log = JQLogger()
         self.context = Context(starting_cash)
         self.price_mode = price_mode
+        self._explicit_t0 = t0_funds is not None
         self.t0_funds = set(t0_funds) if t0_funds is not None else set(DEFAULT_T0_FUNDS)
 
         self.benchmark = '000300.XSHG'
@@ -459,6 +460,7 @@ class JQRuntime:
         # 命名空间代理
         self.valuation = TableProxy('valuation')
         self.indicator = TableProxy('indicator')
+        self.balance = TableProxy('balance')
         self.macro = self._MacroNS(self)
         self.finance = self._FinanceNS(self)
         self.bond = self._BondNS(self)
@@ -574,6 +576,36 @@ class JQRuntime:
         q_date = self._safe_date(date)
         return self.ds.get_index_stocks(index_symbol, q_date)
 
+    def get_industry(self, security, date=None) -> Dict[str, Dict[str, Dict[str, str]]]:
+        q_date = self._safe_date(date)
+        codes = [security] if isinstance(security, str) else list(security)
+        return self.ds.get_industry(codes, q_date)
+
+    def get_extras(
+        self,
+        info: str,
+        security_list,
+        start_date=None,
+        end_date=None,
+        df: bool = True,
+        count: Optional[int] = None,
+    ):
+        codes = [security_list] if isinstance(security_list, str) else list(security_list)
+        end_dt = self._safe_date(end_date)
+        if info == 'is_st':
+            days = [d.strftime('%Y-%m-%d') for d in self.ds.get_trade_days(start_date=start_date, end_date=end_dt, count=count)]
+            rows = [[self.ds.is_st_on(c, d) for c in codes] for d in days]
+            frame = pd.DataFrame(rows, index=pd.to_datetime(days), columns=codes, dtype=bool)
+        elif info in ('unit_net_value', 'acc_net_value', 'premium_rate'):
+            frame = self.ds.get_etf_nav_matrix(
+                info, codes, start_date=start_date, end_date=end_dt, count=count
+            )
+        else:
+            raise NotImplementedError(f'Unsupported get_extras info={info!r}')
+        if df:
+            return frame
+        return {c: frame[c].to_numpy() for c in codes}
+
     def _safe_date(self, value=None):
         """Clamp historical snapshots, independently of the real-price adjustment anchor."""
         current = self.context.current_dt
@@ -627,6 +659,43 @@ class JQRuntime:
             out.index.name = None
             return out
         return df
+
+    def attribute_history(
+        self,
+        security: str,
+        count: int,
+        unit: str = '1d',
+        fields=None,
+        skip_paused: bool = True,
+        df: bool = True,
+        fq: Optional[str] = 'pre',
+    ):
+        """JoinQuant attribute_history: daily historical bars for one security, strictly excluding today."""
+        end_dt = self.context.previous_date
+        if end_dt is None:
+            return pd.DataFrame() if df else {}
+        req_fields = list(fields) if fields is not None else ['open', 'close', 'volume', 'money']
+        if skip_paused and 'paused' not in req_fields:
+            fetch_fields = req_fields + ['paused']
+        else:
+            fetch_fields = req_fields
+        out = self.get_price(
+            security,
+            end_date=end_dt,
+            count=count,
+            frequency='daily',
+            fields=fetch_fields,
+            skip_paused=skip_paused,
+            fq=fq,
+            panel=False,
+        )
+        if not out.empty and skip_paused and 'paused' in out.columns:
+            out = out[out['paused'].fillna(0) == 0]
+            if 'paused' not in req_fields:
+                out = out.drop(columns=['paused'])
+        if df:
+            return out
+        return {col: out[col].to_numpy() for col in out.columns}
 
     def get_fundamentals(self, query_obj: QueryObject, date=None, statDate=None) -> pd.DataFrame:
         q_date = self._safe_date(date)
@@ -754,7 +823,31 @@ class JQRuntime:
         return 'stock'
 
     def _is_t0(self, security: str) -> bool:
-        return security in self.t0_funds
+        if security in self.t0_funds:
+            return True
+        if self._explicit_t0:
+            return False
+        # SSE exchange rules: 511* (Bond/Conbond/Money), 513* (Cross-border/HK QDII), 518* (Gold/Commodity)
+        if security.startswith(('511', '513', '518')):
+            return True
+        # Known SZSE T+0 ETFs (Gold, Commodity Futures, Money, Bond, HK/US QDII)
+        sz_t0_prefixes = (
+            '159001', '159003', '159005', '159920', '159934', '159937', '159941',
+            '159972', '159980', '159981', '159985', '159605', '159632', '159650', '159509',
+        )
+        if security.startswith(sz_t0_prefixes):
+            return True
+        info = self.ds.sec_info.get(security)
+        if info and info.get('type') in ('etf', 'fund', 'bond'):
+            dn = str(info.get('display_name', '')).upper()
+            t0_keywords = (
+                '黄金', '国债', '政金债', '转债', '短融', '城投', '信用债', '货币', '日利', '添益',
+                '纳指', '纳斯达克', '标普', '道琼斯', '日经', '恒生', '恒科', '德国', '法国', '美国', '中概', 'QDII',
+                '豆粕', '有色期货', '能源化工',
+            )
+            if any(k in dn for k in t0_keywords):
+                return True
+        return False
 
     def _exec_price(self, security: str, is_buy: bool) -> Optional[float]:
         cd = self.get_current_data()[security]

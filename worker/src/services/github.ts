@@ -69,6 +69,40 @@ export class GitHub {
     );
     return result.commit.sha as string;
   }
+  async createJobsBatch(specs: JobSpec[], commitMessage: string): Promise<string> {
+    if (!specs.length) fail(400, "EMPTY_BATCH", "No jobs to create");
+    const ref = await this.request("/git/ref/heads/main");
+    const baseCommitSha = ref?.object?.sha;
+    if (typeof baseCommitSha !== "string")
+      fail(502, "GITHUB_ERROR", "Unable to resolve main branch HEAD");
+    const baseCommit = await this.request(`/git/commits/${baseCommitSha}`);
+    const baseTreeSha = baseCommit?.tree?.sha;
+    if (typeof baseTreeSha !== "string")
+      fail(502, "GITHUB_ERROR", "Unable to resolve main tree SHA");
+    const treeEntries = specs.map((spec) => ({
+      path: `jobs/${spec.job_id}/spec.json`,
+      mode: "100644",
+      type: "blob",
+      content: JSON.stringify(spec, null, 2) + "\n",
+    }));
+    const newTree = await this.request("/git/trees", {
+      method: "POST",
+      body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries }),
+    });
+    const newCommit = await this.request("/git/commits", {
+      method: "POST",
+      body: JSON.stringify({
+        message: commitMessage,
+        tree: newTree.sha,
+        parents: [baseCommitSha],
+      }),
+    });
+    await this.request("/git/refs/heads/main", {
+      method: "PATCH",
+      body: JSON.stringify({ sha: newCommit.sha, force: false }),
+    });
+    return newCommit.sha as string;
+  }
   async markJobCancelled(jobId: string): Promise<boolean> {
     if (!this.env.GITHUB_TOKEN) return false;
     try {

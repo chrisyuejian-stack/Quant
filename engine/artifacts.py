@@ -14,6 +14,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import pandas as pd
 
 GROWTH_CODES = {
@@ -58,6 +59,236 @@ def _write_json(path: str, data: dict):
         json.dump(data, f, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
+def _compute_rolling_window_stats(
+    dates: List[str],
+    eq: np.ndarray,
+    window: int,
+    include_histogram: bool = False,
+) -> dict:
+    n = len(eq)
+    if n <= window:
+        out: Dict[str, Any] = {
+            'window_days': window,
+            'count': 0,
+            'win_rate_pct': None,
+            'median_pct': None,
+            'mean_pct': None,
+            'p05_pct': None,
+            'p25_pct': None,
+            'p75_pct': None,
+            'p95_pct': None,
+            'min_pct': None,
+            'min_start': None,
+            'min_end': None,
+            'max_pct': None,
+            'max_start': None,
+            'max_end': None,
+        }
+        if include_histogram:
+            out['histogram'] = []
+        return out
+
+    denom = np.where(eq[:-window] > 1e-12, eq[:-window], np.nan)
+    rets = (eq[window:] / denom - 1.0) * 100.0
+    valid_mask = np.isfinite(rets)
+    valid = rets[valid_mask]
+    if len(valid) == 0:
+        return _compute_rolling_window_stats(dates[:0], np.array([], dtype=float), window, include_histogram)
+
+    valid_indices = np.nonzero(valid_mask)[0]
+    min_pos = int(valid_indices[int(np.argmin(valid))])
+    max_pos = int(valid_indices[int(np.argmax(valid))])
+
+    out = {
+        'window_days': window,
+        'count': int(len(valid)),
+        'win_rate_pct': _safe_float(float(np.mean(valid > 0.0) * 100.0), 0.0, 2),
+        'median_pct': _safe_float(float(np.median(valid)), 0.0, 2),
+        'mean_pct': _safe_float(float(np.mean(valid)), 0.0, 2),
+        'p05_pct': _safe_float(float(np.percentile(valid, 5)), 0.0, 2),
+        'p25_pct': _safe_float(float(np.percentile(valid, 25)), 0.0, 2),
+        'p75_pct': _safe_float(float(np.percentile(valid, 75)), 0.0, 2),
+        'p95_pct': _safe_float(float(np.percentile(valid, 95)), 0.0, 2),
+        'min_pct': _safe_float(float(rets[min_pos]), 0.0, 2),
+        'min_start': dates[min_pos],
+        'min_end': dates[min_pos + window],
+        'max_pct': _safe_float(float(rets[max_pos]), 0.0, 2),
+        'max_start': dates[max_pos],
+        'max_end': dates[max_pos + window],
+    }
+    if include_histogram:
+        bins = [
+            ('<-20%', -1e9, -20.0, True),
+            ('-20~-10%', -20.0, -10.0, True),
+            ('-10~0%', -10.0, 0.0, True),
+            ('0~10%', 0.0, 10.0, False),
+            ('10~20%', 10.0, 20.0, False),
+            ('20~40%', 20.0, 40.0, False),
+            ('>=40%', 40.0, 1e9, False),
+        ]
+        hist = []
+        for label, lo, hi, neg in bins:
+            if hi >= 1e8:
+                cnt = int(np.sum(valid >= lo))
+            else:
+                cnt = int(np.sum((valid >= lo) & (valid < hi)))
+            hist.append({'label': label, 'count': cnt, 'negative': neg})
+        out['histogram'] = hist
+    return out
+
+
+def _compute_top_drawdowns(dates: List[str], eq: np.ndarray, top_n: int = 5) -> List[dict]:
+    n = len(eq)
+    if n < 2:
+        return []
+    episodes: List[dict] = []
+    peak_idx = 0
+    peak_val = float(eq[0])
+    in_dd = False
+    trough_idx = 0
+    trough_dd = 0.0
+
+    for i in range(1, n):
+        v = float(eq[i])
+        if v >= peak_val * (1.0 - 1e-9):
+            if in_dd and trough_dd <= -1.0:
+                episodes.append({
+                    'peak_date': dates[peak_idx],
+                    'trough_date': dates[trough_idx],
+                    'recovery_date': dates[i],
+                    'depth_pct': _safe_float(trough_dd, 0.0, 2),
+                    'peak_to_trough_days': int(trough_idx - peak_idx),
+                    'underwater_days': int(i - peak_idx),
+                    'recovered': True,
+                })
+            peak_idx = i
+            peak_val = v
+            in_dd = False
+            trough_idx = i
+            trough_dd = 0.0
+        else:
+            dd = (v / peak_val - 1.0) * 100.0 if peak_val > 0 else 0.0
+            if not in_dd:
+                in_dd = True
+                trough_idx = i
+                trough_dd = dd
+            elif dd < trough_dd:
+                trough_idx = i
+                trough_dd = dd
+
+    if in_dd and trough_dd <= -1.0:
+        episodes.append({
+            'peak_date': dates[peak_idx],
+            'trough_date': dates[trough_idx],
+            'recovery_date': None,
+            'depth_pct': _safe_float(trough_dd, 0.0, 2),
+            'peak_to_trough_days': int(trough_idx - peak_idx),
+            'underwater_days': int((n - 1) - peak_idx),
+            'recovered': False,
+        })
+
+    episodes.sort(key=lambda x: x['depth_pct'])
+    return episodes[:top_n]
+
+
+def _compute_dynamic_regimes(
+    dates: List[str],
+    eq: np.ndarray,
+    bench_eq: np.ndarray,
+    threshold: float = 0.15,
+) -> List[dict]:
+    n = len(dates)
+    if n < 2:
+        return []
+
+    # Zigzag pivot detection on benchmark equity using ±threshold reversal
+    pivots: List[tuple] = []  # (idx, 'high'|'low')
+    state = 0  # 0=unknown, 1=bull(looking for high), -1=bear(looking for low)
+    hi_idx = 0
+    lo_idx = 0
+    hi_val = float(bench_eq[0])
+    lo_val = float(bench_eq[0])
+
+    for i in range(1, n):
+        v = float(bench_eq[i])
+        if not math.isfinite(v) or v <= 0:
+            continue
+        if state == 0:
+            if v > hi_val:
+                hi_val, hi_idx = v, i
+            if v < lo_val:
+                lo_val, lo_idx = v, i
+            if lo_val > 0 and v / lo_val - 1.0 >= threshold:
+                state = 1
+                pivots.append((lo_idx, 'low'))
+                hi_val, hi_idx = v, i
+            elif hi_val > 0 and v / hi_val - 1.0 <= -threshold:
+                state = -1
+                pivots.append((hi_idx, 'high'))
+                lo_val, lo_idx = v, i
+        elif state == 1:
+            if v >= hi_val:
+                hi_val, hi_idx = v, i
+            elif hi_val > 0 and v / hi_val - 1.0 <= -threshold:
+                pivots.append((hi_idx, 'high'))
+                state = -1
+                lo_val, lo_idx = v, i
+        else:
+            if v <= lo_val:
+                lo_val, lo_idx = v, i
+            elif lo_val > 0 and v / lo_val - 1.0 >= threshold:
+                pivots.append((lo_idx, 'low'))
+                state = 1
+                hi_val, hi_idx = v, i
+
+    # Build contiguous segments spanning [0, n-1]
+    cuts = [0]
+    for p_idx, _ in pivots:
+        if p_idx > cuts[-1] and p_idx < n - 1:
+            cuts.append(p_idx)
+    if cuts[-1] != n - 1:
+        cuts.append(n - 1)
+
+    raw_segs = []
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        if b <= a:
+            continue
+        b_ret = (float(bench_eq[b]) / float(bench_eq[a]) - 1.0) * 100.0 if bench_eq[a] > 0 else 0.0
+        kind = 'bull' if b_ret >= 0 else 'bear'
+        if raw_segs and raw_segs[-1][2] == kind:
+            raw_segs[-1] = (raw_segs[-1][0], b, kind)
+        else:
+            raw_segs.append((a, b, kind))
+
+    regimes = []
+    for a, b, kind in raw_segs:
+        s_ret = (float(eq[b]) / float(eq[a]) - 1.0) * 100.0 if eq[a] > 0 else 0.0
+        b_ret = (float(bench_eq[b]) / float(bench_eq[a]) - 1.0) * 100.0 if bench_eq[a] > 0 else 0.0
+        sub_eq = eq[a:b + 1]
+        sub_peak = np.maximum.accumulate(sub_eq)
+        sub_dd = float(np.min(sub_eq / np.where(sub_peak > 0, sub_peak, 1.0) - 1.0) * 100.0)
+        regimes.append({
+            'kind': kind,
+            'start_date': dates[a],
+            'end_date': dates[b],
+            'trading_days': int(b - a + 1),
+            'strategy_pct': _safe_float(s_ret, 0.0, 2),
+            'benchmark_pct': _safe_float(b_ret, 0.0, 2),
+            'excess_pct': _safe_float(s_ret - b_ret, 0.0, 2),
+            'strategy_max_dd_pct': _safe_float(sub_dd, 0.0, 2),
+        })
+    return regimes
+
+
+def _build_holding_experience(dates: List[str], eq: np.ndarray, bench_eq: np.ndarray) -> dict:
+    return {
+        'rolling_1y': _compute_rolling_window_stats(dates, eq, window=244, include_histogram=True),
+        'rolling_6m': _compute_rolling_window_stats(dates, eq, window=122, include_histogram=False),
+        'top_drawdowns': _compute_top_drawdowns(dates, eq, top_n=5),
+        'regimes': _compute_dynamic_regimes(dates, eq, bench_eq, threshold=0.15),
+    }
+
+
 def _build_curve(run_dir: str, job_id: str, ref_prefix: Optional[str], initial_cash: float) -> dict:
     res_path = os.path.join(run_dir, 'result.csv')
     if not os.path.isfile(res_path) or os.path.getsize(res_path) == 0:
@@ -94,6 +325,7 @@ def _build_curve(run_dir: str, job_id: str, ref_prefix: Optional[str], initial_c
     bench = r['基准收益'].astype(float)
     excess = r['超额收益(%)'].astype(float)
     eq = 1.0 + strat / 100.0
+    bench_eq = 1.0 + bench / 100.0
     dd = (eq / eq.cummax().clip(lower=1.0) - 1.0) * 100.0
 
     dt_idx = pd.to_datetime(r['date'])
@@ -118,6 +350,7 @@ def _build_curve(run_dir: str, job_id: str, ref_prefix: Optional[str], initial_c
         'daily_buy': [_safe_float(x, 0.0, 2) for x in r['当日买入']] if '当日买入' in r.columns else [0.0] * len(dates),
         'daily_sell': [_safe_float(x, 0.0, 2) for x in r['当日卖出']] if '当日卖出' in r.columns else [0.0] * len(dates),
         'monthly_returns': monthly,
+        'experience': _build_holding_experience(dates, eq.to_numpy(dtype=float), bench_eq.to_numpy(dtype=float)),
     }
 
     if ref_prefix:
@@ -199,7 +432,191 @@ def _classify_generic_asset(code: str, name: str, kind: str) -> str:
     return 'A股个股'
 
 
-def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
+def _pairwise_corr_matrix(series_list: List[np.ndarray], mask: Optional[np.ndarray] = None, min_obs: int = 12) -> List[List[Optional[float]]]:
+    k = len(series_list)
+    mat: List[List[Optional[float]]] = [[None] * k for _ in range(k)]
+    for i in range(k):
+        mat[i][i] = 1.0
+        for j in range(i + 1, k):
+            a = series_list[i]
+            b = series_list[j]
+            valid = np.isfinite(a) & np.isfinite(b)
+            if mask is not None:
+                valid = valid & mask
+            if int(np.sum(valid)) < min_obs:
+                continue
+            xa = a[valid]
+            xb = b[valid]
+            sa = float(np.std(xa, ddof=1))
+            sb = float(np.std(xb, ddof=1))
+            if sa <= 1e-10 or sb <= 1e-10:
+                continue
+            c = float(np.corrcoef(xa, xb)[0, 1])
+            if math.isfinite(c):
+                val = _safe_float(max(-1.0, min(1.0, c)), 0.0, 3)
+                mat[i][j] = val
+                mat[j][i] = val
+    return mat
+
+
+def _build_sleeve_risk_analytics(
+    p: pd.DataFrame,
+    run_dir: str,
+    all_dates: List[str],
+    non_cash_cats: List[str],
+    w_piv: pd.DataFrame,
+    curve_total_value: Optional[List[float]],
+) -> Optional[dict]:
+    n = len(all_dates)
+    if n < 5 or not non_cash_cats or not curve_total_value or len(curve_total_value) != n:
+        return None
+    if '市值/价值' not in p.columns:
+        return None
+
+    tv = np.asarray(curve_total_value, dtype=float)
+    if not np.all(np.isfinite(tv)) or np.any(tv <= 0):
+        return None
+
+    p_mv = p[['日期', 'cat', '市值/价值']].copy()
+    p_mv['mv'] = p_mv['市值/价值'].map(lambda x: _safe_float(x, 0.0))
+    mv_piv = p_mv.pivot_table(index='日期', columns='cat', values='mv', aggfunc='sum').fillna(0.0)
+    mv_piv = mv_piv.reindex(all_dates, fill_value=0.0)
+    for c in non_cash_cats:
+        if c not in mv_piv.columns:
+            mv_piv[c] = 0.0
+
+    # Map security codes to sleeve categories to aggregate daily net cash flows from transaction.csv
+    code_to_cat = p.groupby('code')['cat'].last().to_dict()
+    flow_piv = pd.DataFrame(0.0, index=all_dates, columns=non_cash_cats)
+    tx_path = os.path.join(run_dir, 'transaction.csv')
+    if os.path.isfile(tx_path) and os.path.getsize(tx_path) > 0:
+        try:
+            tx = pd.read_csv(tx_path)
+            if not tx.empty:
+                tx_dates = tx['日期'].astype(str).str.slice(0, 10)
+                tx_codes = tx['code'] if 'code' in tx.columns else tx['标的'].astype(str).str.extract(r'\(([^)]+)\)')[0].fillna('')
+                tx_side = tx['交易类型'].astype(str)
+                tx_amt = tx['成交额'].map(lambda x: abs(_safe_float(x, 0.0)))
+                tx_fee = tx['手续费'].map(lambda x: abs(_safe_float(x, 0.0))) if '手续费' in tx.columns else 0.0
+                signed_flow = np.where(tx_side == '买', tx_amt + tx_fee, -tx_amt + tx_fee)
+                tx_cat = tx_codes.map(lambda c: code_to_cat.get(str(c)))
+                tx_df = pd.DataFrame({'日期': tx_dates, 'cat': tx_cat, 'flow': signed_flow})
+                tx_df = tx_df[tx_df['cat'].isin(non_cash_cats)]
+                if not tx_df.empty:
+                    fp = tx_df.pivot_table(index='日期', columns='cat', values='flow', aggfunc='sum').fillna(0.0)
+                    fp = fp.reindex(index=all_dates, columns=non_cash_cats, fill_value=0.0)
+                    flow_piv = fp
+        except Exception:
+            pass
+
+    port_r = tv[1:] / tv[:-1] - 1.0
+    total_ret = float(tv[-1] / tv[0] - 1.0)
+    var_p = float(np.var(port_r, ddof=1)) if len(port_r) > 1 else 0.0
+
+    # Cariño logarithmic linking factors for exact multi-period return attribution
+    def _carino(r: float) -> float:
+        if abs(r) < 1e-8 or r <= -0.999999:
+            return 1.0
+        return math.log1p(r) / r
+
+    k_total = _carino(total_ret)
+    k_daily = np.array([_carino(float(r)) for r in port_r], dtype=float)
+
+    # Locate main peak-to-trough max drawdown window on total_value
+    peaks = np.maximum.accumulate(tv)
+    dd_arr = tv / peaks - 1.0
+    trough_idx = int(np.argmin(dd_arr))
+    peak_idx = int(np.argmax(tv[:trough_idx + 1])) if trough_idx > 0 else 0
+    peak_tv = float(tv[peak_idx]) if tv[peak_idx] > 0 else 1.0
+
+    sleeves_out: List[dict] = []
+    standalone_map: Dict[str, np.ndarray] = {}
+
+    for c in non_cash_cats:
+        mv_arr = mv_piv[c].to_numpy(dtype=float)
+        fl_arr = flow_piv[c].to_numpy(dtype=float)
+        w_arr = w_piv[c].to_numpy(dtype=float)
+
+        pnl = mv_arr[1:] - mv_arr[:-1] - fl_arr[1:]
+        contrib = pnl / tv[:-1]
+        cap_base = mv_arr[:-1] + np.maximum(fl_arr[1:], 0.0)
+        standalone = np.where(cap_base > 1.0, pnl / np.where(cap_base > 1.0, cap_base, 1.0), np.nan)
+        standalone_map[c] = standalone
+
+        active_days = int(np.sum(np.isfinite(standalone)))
+        ret_contrib = float(np.sum(k_daily * contrib) / k_total * 100.0) if abs(k_total) > 1e-12 else float(np.sum(contrib) * 100.0)
+
+        if var_p > 1e-12 and len(port_r) > 2:
+            cov_cp = float(np.cov(contrib, port_r, ddof=1)[0, 1])
+            rc_pct = (cov_cp / var_p) * 100.0
+        else:
+            rc_pct = 0.0
+
+        dd_contrib = float(np.sum(pnl[peak_idx:trough_idx]) / peak_tv * 100.0) if trough_idx > peak_idx else 0.0
+        valid_sa = standalone[np.isfinite(standalone)]
+        ann_vol = float(np.std(valid_sa, ddof=1) * math.sqrt(244.0) * 100.0) if len(valid_sa) > 2 else 0.0
+
+        sleeves_out.append({
+            'name': c,
+            'avg_weight_pct': _safe_float(float(np.mean(w_arr)), 0.0, 2),
+            'max_weight_pct': _safe_float(float(np.max(w_arr)), 0.0, 2),
+            'active_days': active_days,
+            'return_contrib_pct': _safe_float(ret_contrib, 0.0, 2),
+            'risk_contrib_pct': _safe_float(rc_pct, 0.0, 2),
+            'dd_contrib_pct': _safe_float(dd_contrib, 0.0, 2),
+            'standalone_ann_vol_pct': _safe_float(ann_vol, 0.0, 2),
+        })
+
+    # Conditional correlation matrix: normal vs downside crisis days (worst 20% portfolio days with r < 0)
+    corr_labels = [s['name'] for s in sleeves_out if s['active_days'] >= 20]
+    corr_block: Dict[str, Any] = {
+        'labels': corr_labels,
+        'normal': [],
+        'crisis': [],
+        'delta': [],
+        'crisis_days': 0,
+        'crisis_threshold_pct': None,
+    }
+    if len(corr_labels) >= 2:
+        q20 = float(np.quantile(port_r, 0.20))
+        thresh = min(q20, -1e-6)
+        crisis_mask = port_r <= thresh
+        series_list = [standalone_map[lbl] for lbl in corr_labels]
+        normal_m = _pairwise_corr_matrix(series_list, mask=None, min_obs=15)
+        crisis_m = _pairwise_corr_matrix(series_list, mask=crisis_mask, min_obs=12)
+        k = len(corr_labels)
+        delta_m: List[List[Optional[float]]] = [[None] * k for _ in range(k)]
+        for i in range(k):
+            delta_m[i][i] = 0.0
+            for j in range(k):
+                if i != j and normal_m[i][j] is not None and crisis_m[i][j] is not None:
+                    delta_m[i][j] = _safe_float(crisis_m[i][j] - normal_m[i][j], 0.0, 3)
+        corr_block = {
+            'labels': corr_labels,
+            'normal': normal_m,
+            'crisis': crisis_m,
+            'delta': delta_m,
+            'crisis_days': int(np.sum(crisis_mask)),
+            'crisis_threshold_pct': _safe_float(thresh * 100.0, 0.0, 2),
+        }
+
+    return {
+        'max_dd_window': {
+            'peak_date': all_dates[peak_idx],
+            'trough_date': all_dates[trough_idx],
+            'depth_pct': _safe_float(float(dd_arr[trough_idx] * 100.0), 0.0, 2),
+        },
+        'sleeves': sleeves_out,
+        'correlation': corr_block,
+    }
+
+
+def _build_positions(
+    run_dir: str,
+    job_id: str,
+    curve_dates: List[str],
+    curve_total_value: Optional[List[float]] = None,
+) -> dict:
     pos_path = os.path.join(run_dir, 'position.csv')
     p = _read_position_df(pos_path)
     summary = _load_run_summary(run_dir)
@@ -307,7 +724,16 @@ def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
         })
     latest_snapshot.sort(key=lambda x: x['weight_pct'], reverse=True)
 
-    return {
+    risk_analytics = _build_sleeve_risk_analytics(
+        p=p,
+        run_dir=run_dir,
+        all_dates=all_dates,
+        non_cash_cats=non_cash_cats,
+        w_piv=piv,
+        curve_total_value=curve_total_value,
+    )
+
+    out_pos: Dict[str, Any] = {
         'job_id': job_id,
         'grouping_mode': grouping_mode,
         'dates': all_dates,
@@ -315,6 +741,9 @@ def _build_positions(run_dir: str, job_id: str, curve_dates: List[str]) -> dict:
         'weights': {c: [_safe_float(x, 0.0, 2) for x in piv[c]] for c in categories},
         'latest_snapshot': latest_snapshot,
     }
+    if risk_analytics is not None:
+        out_pos['risk_analytics'] = risk_analytics
+    return out_pos
 
 
 def _find_stuck_spells(series_name: str, dates: List[str], raws: List[Optional[float]], confs: List[Optional[float]], min_len: int = 4) -> List[dict]:
@@ -538,7 +967,12 @@ def build_artifacts(
 ) -> List[str]:
     os.makedirs(run_dir, exist_ok=True)
     curve = _build_curve(run_dir, job_id, ref_prefix=ref_prefix, initial_cash=initial_cash)
-    positions = _build_positions(run_dir, job_id, curve_dates=curve['dates'])
+    positions = _build_positions(
+        run_dir,
+        job_id,
+        curve_dates=curve['dates'],
+        curve_total_value=curve.get('total_value'),
+    )
     signals = _build_signals(run_dir, job_id)
     transactions = _build_transactions(run_dir, job_id)
 

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_b4_defensive_bab_cf_yield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "6f9a89b",
+  "updated_at": "2026-12-08T23:17:37Z",
+  "finished_at": "2026-12-08T23:17:37Z",
+  "elapsed_seconds": 4.02,
+  "total_return_pct": 54.3,
+  "max_drawdown_pct": -16.51
+}

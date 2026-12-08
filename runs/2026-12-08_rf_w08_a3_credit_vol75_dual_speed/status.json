@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_a3_credit_vol75_dual_speed",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "3139e05",
+  "updated_at": "2026-12-08T23:16:44Z",
+  "finished_at": "2026-12-08T23:16:44Z",
+  "elapsed_seconds": 2.55,
+  "total_return_pct": 114.74,
+  "max_drawdown_pct": -5.62
+}

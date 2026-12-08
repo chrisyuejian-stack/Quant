@@ -1,0 +1,184 @@
+{
+  "total_return_pct": 114.74,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 63.9,
+  "annualized_return_pct": 7.22,
+  "max_drawdown_pct": -5.62,
+  "max_drawdown_date": "2015-07-03",
+  "calmar_ratio": 1.286,
+  "max_underwater_days": 262,
+  "sharpe_rf0": 1.732,
+  "sharpe_rf04": 0.75,
+  "final_value": 536856.25,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 5.64,
+      "benchmark_pct": 5.58,
+      "excess_pct": 0.06,
+      "max_dd_pct": -5.62
+    },
+    "2016": {
+      "strategy_pct": 3.39,
+      "benchmark_pct": -11.28,
+      "excess_pct": 14.68,
+      "max_dd_pct": -2.05
+    },
+    "2017": {
+      "strategy_pct": 9.45,
+      "benchmark_pct": 21.77,
+      "excess_pct": -12.33,
+      "max_dd_pct": -1.74
+    },
+    "2018": {
+      "strategy_pct": 2.76,
+      "benchmark_pct": -25.31,
+      "excess_pct": 28.07,
+      "max_dd_pct": -4.75
+    },
+    "2019": {
+      "strategy_pct": 4.31,
+      "benchmark_pct": 36.07,
+      "excess_pct": -31.76,
+      "max_dd_pct": -1.56
+    },
+    "2020": {
+      "strategy_pct": 11.96,
+      "benchmark_pct": 27.21,
+      "excess_pct": -15.25,
+      "max_dd_pct": -4.01
+    },
+    "2021": {
+      "strategy_pct": 9.06,
+      "benchmark_pct": -5.2,
+      "excess_pct": 14.26,
+      "max_dd_pct": -3.18
+    },
+    "2022": {
+      "strategy_pct": 2.92,
+      "benchmark_pct": -21.63,
+      "excess_pct": 24.56,
+      "max_dd_pct": -2.59
+    },
+    "2023": {
+      "strategy_pct": 5.05,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.43,
+      "max_dd_pct": -2.55
+    },
+    "2024": {
+      "strategy_pct": 7.92,
+      "benchmark_pct": 14.68,
+      "excess_pct": -6.76,
+      "max_dd_pct": -2.3
+    },
+    "2025": {
+      "strategy_pct": 17.63,
+      "benchmark_pct": 17.66,
+      "excess_pct": -0.03,
+      "max_dd_pct": -1.66
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 10.89,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.55
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 20.26,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.3
+    }
+  },
+  "trades": {
+    "count": 557,
+    "total_fee": 1572.08,
+    "realized_pnl": 266243.81,
+    "buy_count": 289,
+    "sell_count": 268,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v8.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "multi_bucket",
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.26,
+    "rebal_band": 0.025
+  },
+  "elapsed_seconds": 2.55,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债信用": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511220.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v8",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w08_a3_credit_vol75_dual_speed",
+  "code_sha": "3139e05",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

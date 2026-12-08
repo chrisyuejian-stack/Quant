@@ -163,6 +163,7 @@ style: MarketOrderStyle() | LimitOrderStyle(limit_price)
 - 沙盒限制：不能写或执行文件、不能开进程或线程；网络带宽有限制；`handle_data` 运行超过 30 分钟会被终止。
 - 风险指标每天收盘后计算一次（盘中回撤可能体现不到最大回撤里）。
 - 分红：回测和模拟统一按 20% 扣红利税。
+- ⚠️ **内置函数被 `jqdata` / `numpy` 覆盖（2026-12-08 聚宽云端实测确认）**：策略顶部执行 `from jqdata import *` 后，聚宽云端会将内置 `sum` 覆盖为 `numpy.sum`（调用 `sum(d.values())` 会直接返回 `dict_values` 对象导致 `TypeError: unsupported operand type(s) for -: 'float' and 'dict_values'`）。凡需上传聚宽运行的策略，务必在 `from jqdata import *` 之后显式恢复 `import builtins as _builtins; sum = _builtins.sum; min = _builtins.min; max = _builtins.max; abs = _builtins.abs; round = _builtins.round`。
 
 ## 9. 研究环境 / jqdatasdk
 - 研究环境（Jupyter）可以用 `jqdata` 的全部函数，但**不能用带 ♠ 的函数**（`history`、`attribute_history`、`get_current_data`、`order*`、`run_*`、`record` 等）。

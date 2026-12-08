@@ -16,6 +16,7 @@ def test_core_satellite_v1_has_zero_repo_imports():
     src = CS_PATH.read_text(encoding='utf-8')
     assert 'from models.' not in src
     assert 'import models' not in src
+    assert 'sum = _builtins.sum' in src
     assert 'def rebalance_core_hrp(' in src
     assert 'def rebalance_satellite_daily(' in src
     assert 'unit_net_value' in src

@@ -22,6 +22,14 @@ try:
 except ImportError:
     pass
 
+# 聚宽云端环境会用 numpy.sum 等覆盖内置 sum，导致 sum(dict.values()) 报错，显式恢复 Python 内置函数
+import builtins as _builtins
+sum = _builtins.sum
+min = _builtins.min
+max = _builtins.max
+abs = _builtins.abs
+round = _builtins.round
+
 import numpy as np
 import pandas as pd
 
@@ -351,8 +359,10 @@ def _query_premium_pct_at(codes, end_date):
             latest_nav = nav_df.ffill().iloc[-1]
             if 'code' in px_df.columns:
                 latest_px = px_df.dropna(subset=['close']).groupby('code')['close'].last()
+            elif 'close' in px_df.columns and len(codes) == 1:
+                latest_px = {codes[0]: px_df['close'].ffill().iloc[-1]}
             else:
-                latest_px = px_df['close'].ffill().iloc[-1] if 'close' in px_df.columns else pd.Series(dtype=float)
+                latest_px = {}
             for c in codes:
                 nav_v = latest_nav.get(c, np.nan)
                 px_v = latest_px.get(c, np.nan) if hasattr(latest_px, 'get') else np.nan

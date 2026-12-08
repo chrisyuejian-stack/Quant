@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w01_b2_pead_accel",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "61fd8b7",
+  "updated_at": "2026-12-08T16:14:23Z",
+  "finished_at": "2026-12-08T16:14:23Z",
+  "elapsed_seconds": 5.72,
+  "total_return_pct": -50.69,
+  "max_drawdown_pct": -65.49
+}

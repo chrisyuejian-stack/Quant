@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_a4_cta_best_bond_single_slot",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "9c8e5f6",
+  "updated_at": "2026-12-08T23:16:54Z",
+  "finished_at": "2026-12-08T23:16:54Z",
+  "elapsed_seconds": 2.74,
+  "total_return_pct": 129.59,
+  "max_drawdown_pct": -6.02
+}

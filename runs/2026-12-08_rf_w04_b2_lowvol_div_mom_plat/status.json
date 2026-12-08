@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_b2_lowvol_div_mom_plat",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5908226",
+  "updated_at": "2026-12-08T19:19:47Z",
+  "finished_at": "2026-12-08T19:19:47Z",
+  "elapsed_seconds": 5.37,
+  "total_return_pct": 89.72,
+  "max_drawdown_pct": -17.28
+}

@@ -10,6 +10,7 @@ Mac mini -> Cloudflare Worker HTTP 客户端与非阻塞实时进度上报器（
 - R2 产物上传支持 3 次指数退避重试
 """
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import gzip
 import json
 import os
 import queue
@@ -101,6 +102,7 @@ class CFClient:
         content_type: str = 'application/json; charset=utf-8',
         timeout: float = 10.0,
         retries: int = 1,
+        extra_headers: Optional[Dict[str, str]] = None,
     ) -> Tuple[int, Optional[dict]]:
         if not self.enabled:
             return 0, None
@@ -112,6 +114,8 @@ class CFClient:
         }
         if body_bytes is not None:
             headers['Content-Type'] = content_type
+        if extra_headers:
+            headers.update(extra_headers)
 
         last_err: Optional[Exception] = None
         for attempt in range(max(1, int(retries))):
@@ -150,6 +154,12 @@ class CFClient:
     def _post_json(self, path: str, payload: dict, timeout: float = 10.0, retries: int = 3) -> Optional[dict]:
         data = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8')
         _, resp = self._request('POST', path, body_bytes=data, timeout=timeout, retries=retries)
+        return resp
+
+    def get_json(self, path: str, timeout: float = 15.0, retries: int = 3) -> Optional[dict]:
+        if not self.enabled:
+            return None
+        _, resp = self._request('GET', path, body_bytes=None, timeout=timeout, retries=retries)
         return resp
 
     def heartbeat_ex(
@@ -230,15 +240,24 @@ class CFClient:
         job_id: str,
         name: str,
         file_path: str,
-        timeout: float = 15.0,
-        retries: int = 2,
-        max_wall_sec: float = 25.0,
+        timeout: float = 30.0,
+        retries: int = 4,
+        max_wall_sec: float = 90.0,
+        compress: bool = True,
     ) -> bool:
         if not self.enabled or name not in ARTIFACT_CONTENT_TYPES or not os.path.isfile(file_path):
             return False
         with open(file_path, 'rb') as f:
             raw = f.read()
         ct = ARTIFACT_CONTENT_TYPES[name]
+        payload = raw
+        extra_headers: Optional[Dict[str, str]] = None
+        if compress and len(raw) >= 1024:
+            gz = gzip.compress(raw, compresslevel=6)
+            if len(gz) < len(raw):
+                payload = gz
+                extra_headers = {'X-Upload-Encoding': 'gzip'}
+
         deadline = time.monotonic() + max(1.0, float(max_wall_sec))
         attempts = max(1, int(retries))
         for attempt in range(attempts):
@@ -251,29 +270,38 @@ class CFClient:
                 self._request(
                     'PUT',
                     f'/api/runner/jobs/{job_id}/artifacts/{name}',
-                    body_bytes=raw,
+                    body_bytes=payload,
                     content_type=ct,
                     timeout=per_req_timeout,
                     retries=1,
+                    extra_headers=extra_headers,
                 )
                 return True
             except Exception as e:
+                err_str = str(e)
+                # Graceful downgrade if an older Worker rejects X-Upload-Encoding
+                if extra_headers is not None and (
+                    'HTTP 415' in err_str or 'UNSUPPORTED_ENCODING' in err_str or 'INVALID_GZIP' in err_str
+                ):
+                    payload = raw
+                    extra_headers = None
+                    continue
                 if attempt + 1 >= attempts or (deadline - time.monotonic()) <= 0.6:
-                    print(f'[CF WARN] 上传产物失败 {name}: {e}', flush=True)
+                    print(f'[CF WARN] 上传产物失败 {name} (raw={len(raw)}B wire={len(payload)}B): {e}', flush=True)
                     return False
-                time.sleep(min(1.0, 0.4 * (2 ** attempt), max(0.0, deadline - time.monotonic() - 0.2)))
+                time.sleep(min(2.5, 0.6 * (2 ** attempt), max(0.0, deadline - time.monotonic() - 0.2)))
         return False
 
     def upload_artifacts_parallel(
         self,
         job_id: str,
         items: List[Tuple[str, str]],
-        max_workers: int = 4,
-        timeout: float = 12.0,
-        retries: int = 2,
-        max_wall_sec: float = 18.0,
+        max_workers: int = 2,
+        timeout: float = 30.0,
+        retries: int = 4,
+        max_wall_sec: float = 90.0,
     ) -> Tuple[List[str], List[str]]:
-        """Upload multiple artifacts concurrently; preserves caller order for returned lists."""
+        """Upload multiple artifacts concurrently (2 workers + gzip by default); preserves caller order."""
         if not self.enabled or not items:
             return [], [name for name, _ in items]
         workers = max(1, min(int(max_workers), len(items)))

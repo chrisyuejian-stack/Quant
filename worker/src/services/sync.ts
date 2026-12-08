@@ -116,11 +116,14 @@ export async function syncGitHub(env: Bindings) {
       !healsStuckNonTerminal
     )
       continue;
+    const existingRec = runRecord(existing);
     const r: RunSummary = {
-      ...(runRecord(existing) ?? {}),
+      ...(existingRec ?? {}),
       ...payload.summary,
       ...payload.status,
       job_id: id,
+      // GitHub runner-results does not host R2 blobs; preserve D1's authoritative uploaded list.
+      artifact_files: existingRec?.artifact_files ?? [],
       updated_at:
         existing && existing.updated_at > updated
           ? existing.updated_at

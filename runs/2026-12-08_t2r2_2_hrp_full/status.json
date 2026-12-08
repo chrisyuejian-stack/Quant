@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_t2r2_2_hrp_full",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 5343,
   "code_sha": "f3edca8",
-  "updated_at": "2026-12-08T08:30:10Z",
-  "started_at": "2026-12-08T08:30:10Z"
+  "updated_at": "2026-12-08T08:30:35Z",
+  "finished_at": "2026-12-08T08:30:35Z",
+  "elapsed_seconds": 2.68,
+  "total_return_pct": 92.25,
+  "max_drawdown_pct": -4.79
 }

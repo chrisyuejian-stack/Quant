@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_t1r3_9_puresat_mmf_sim",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": false,
+    "cross_leg_sell_first": true,
+    "defensive_mode": "mmf_only",
+    "conbond_fixed_weight": 0.0,
+    "growth_vol_target_ann": 0.2,
+    "active_min_allocation": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[T1R3-9 模拟盘样本外窗] V2.23 纯Alpha卫星(银华日利版) 2026-08-28~12-07 直面V2.19(-7.98%)"
+}

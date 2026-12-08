@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_t1r3_0_sell_first_9y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.23.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_2018_compat": true,
+    "cross_leg_sell_first": true
+  },
+  "reconcile_against": null,
+  "notes": "[T1R3-0 9年对照] V2.23 仅开启跨腿先卖后买(消除67笔拒单)，作为纯Alpha卫星消融基线"
+}

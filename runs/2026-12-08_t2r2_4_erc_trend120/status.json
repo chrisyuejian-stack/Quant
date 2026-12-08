@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_t2r2_4_erc_trend120",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 5343,
   "code_sha": "b078744",
-  "updated_at": "2026-12-08T08:32:13Z",
-  "started_at": "2026-12-08T08:32:13Z"
+  "updated_at": "2026-12-08T08:32:29Z",
+  "finished_at": "2026-12-08T08:32:29Z",
+  "elapsed_seconds": 2.82,
+  "total_return_pct": 86.27,
+  "max_drawdown_pct": -5.13
 }

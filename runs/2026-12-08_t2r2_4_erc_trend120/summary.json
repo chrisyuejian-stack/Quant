@@ -1,0 +1,161 @@
+{
+  "total_return_pct": 86.27,
+  "benchmark_return_pct": 2.07,
+  "excess_return_pct": 82.49,
+  "annualized_return_pct": 7.28,
+  "max_drawdown_pct": -5.13,
+  "max_drawdown_date": "2020-03-19",
+  "calmar_ratio": 1.419,
+  "max_underwater_days": 374,
+  "sharpe_rf0": 1.558,
+  "sharpe_rf04": 0.684,
+  "final_value": 186268.5,
+  "trading_days": 2161,
+  "annual": {
+    "2018": {
+      "strategy_pct": 1.55,
+      "benchmark_pct": -25.31,
+      "excess_pct": 26.86,
+      "max_dd_pct": -4.59
+    },
+    "2019": {
+      "strategy_pct": 10.96,
+      "benchmark_pct": 36.07,
+      "excess_pct": -25.11,
+      "max_dd_pct": -2.28
+    },
+    "2020": {
+      "strategy_pct": 5.75,
+      "benchmark_pct": 27.21,
+      "excess_pct": -21.46,
+      "max_dd_pct": -5.13
+    },
+    "2021": {
+      "strategy_pct": 7.03,
+      "benchmark_pct": -5.2,
+      "excess_pct": 12.23,
+      "max_dd_pct": -3.03
+    },
+    "2022": {
+      "strategy_pct": -1.84,
+      "benchmark_pct": -21.63,
+      "excess_pct": 19.79,
+      "max_dd_pct": -2.82
+    },
+    "2023": {
+      "strategy_pct": 7.08,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.45,
+      "max_dd_pct": -1.82
+    },
+    "2024": {
+      "strategy_pct": 15.85,
+      "benchmark_pct": 14.68,
+      "excess_pct": 1.17,
+      "max_dd_pct": -1.85
+    },
+    "2025": {
+      "strategy_pct": 14.92,
+      "benchmark_pct": 17.66,
+      "excess_pct": -2.74,
+      "max_dd_pct": -2.18
+    },
+    "2026": {
+      "strategy_pct": 4.39,
+      "benchmark_pct": -11.14,
+      "excess_pct": 15.52,
+      "max_dd_pct": -3.32
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 16.28,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.82
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 28.41,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -3.32
+    }
+  },
+  "trades": {
+    "count": 372,
+    "total_fee": 215.12,
+    "realized_pnl": 78626.25,
+    "buy_count": 202,
+    "sell_count": 170,
+    "error_count": 0,
+    "warn_count": 3
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v3.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-11-30",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "erc",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 120,
+    "trend_cut_ratio": 0.5,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "elapsed_seconds": 2.82,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG"
+    ],
+    "现金管理": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全景五象限全天候风险平价 v3 (2018+)",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_t2r2_4_erc_trend120",
+  "code_sha": "b078744",
+  "author": "Gemini-Mac"
+}

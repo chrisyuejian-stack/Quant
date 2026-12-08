@@ -1,0 +1,25 @@
+{
+  "job_id": "2026-12-08_rf_w07_a2_erc_ortho_downside_semivol",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v7.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "48,96,192",
+    "vol_mode": "downside_ewma30",
+    "trend_mode": "continuous_z",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 4,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.4,
+    "target_vol_ann": 0.06,
+    "max_single_weight": 0.28,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave07 Track A] w06_a2(erc_ortho)+w06_a4(downside_ewma30)非对称下行半波耦合 [2026封存]"
+}

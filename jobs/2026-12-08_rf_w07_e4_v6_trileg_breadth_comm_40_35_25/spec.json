@@ -1,0 +1,33 @@
+{
+  "job_id": "2026-12-08_rf_w07_e4_v6_trileg_breadth_comm_40_35_25",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v6.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.4,
+    "w_tsmom": 0.35,
+    "w_sector": 0.25,
+    "core_equity_only_corr_guard": true,
+    "core_corr_guard_mode": "downside_days",
+    "core_corr_thresh": 0.32,
+    "core_corr_trim": 0.3,
+    "core_include_commodity_quad": true,
+    "tsmom_trend_windows": "48,96,192",
+    "tsmom_select_top_k": 4,
+    "tsmom_concentrate_alpha": 0.45,
+    "tsmom_target_vol": 0.062,
+    "tsmom_ortho_cn_tilt": 0.38,
+    "tsmom_vol_mode": "downside_ewma30",
+    "tsmom_risk_mode": "erc_ortho",
+    "sector_alloc_mode": "hrp",
+    "sector_hrp_cov_mode": "lw_ewma20",
+    "sector_slot_breadth_scale": true,
+    "sector_decorr_penalty": 0.2
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave07 Track E] 40/35/25全Wave6精进升级(抗通胀Core+下行半波ERC+广度LW_EWMA20行业)冲击9/9全正年 [2026封存]"
+}

@@ -1,0 +1,25 @@
+{
+  "job_id": "2026-12-08_rf_w07_a4_tsmom_dual_speed_blend",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v7.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "inv_vol",
+    "select_top_k": 4,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.4,
+    "target_vol_ann": 0.055,
+    "max_single_weight": 0.25,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave07 Track A] 四周期24/60/120/240d双速一致性共振乘数假设 [2026封存]"
+}

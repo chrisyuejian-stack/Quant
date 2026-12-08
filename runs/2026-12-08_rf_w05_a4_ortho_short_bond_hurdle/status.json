@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_a4_ortho_short_bond_hurdle",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "47e6815",
+  "updated_at": "2026-12-08T20:17:18Z",
+  "finished_at": "2026-12-08T20:17:18Z",
+  "elapsed_seconds": 2.46,
+  "total_return_pct": 126.95,
+  "max_drawdown_pct": -7.27
+}

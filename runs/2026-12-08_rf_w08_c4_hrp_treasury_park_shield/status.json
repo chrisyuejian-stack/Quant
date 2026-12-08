@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_c4_hrp_treasury_park_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "08f7d53",
+  "updated_at": "2026-12-08T23:18:26Z",
+  "finished_at": "2026-12-08T23:18:26Z",
+  "elapsed_seconds": 3.83,
+  "total_return_pct": 168.69,
+  "max_drawdown_pct": -11.92
+}

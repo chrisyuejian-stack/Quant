@@ -81,3 +81,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t2d3_0_base_12y,2026-12-08,Gemini-Laptop,ed386d1,{},jq_local,2015-01-05~2026-12-07,150.13%,-4.48%,[Topic005 B0基线 12年] HRP v4 w60/b05 25万标准对照锚
 2026-12-08_t2d3_10_comm_20_26,2026-12-08,Gemini-Laptop,2280a13,"{""commodity_mode"": ""gold_soy_metal""}",jq_local,2020-04-01~2026-12-07,85.86%,-4.09%,[Topic005 M2 现代窗20~26] 抗通胀商品象限扩容(跨2021-22高通胀)
 2026-12-08_t2d3_11_eujp_20_26,2026-12-08,Gemini-Laptop,0b43533,"{""qdii_mode"": ""us_eu_jp""}",jq_local,2020-04-01~2026-12-07,79.96%,-3.91%,[Topic005 M3 现代窗20~26] 发达市场非港QDII(美+德+日)
+2026-12-08_t2d3_1_ladder5y10y_12y,2026-12-08,Gemini-Laptop,a7b792b,"{""bond_mode"": ""ladder_5y10y""}",jq_local,2015-01-05~2026-12-07,108.8%,-3.81%,[Topic005 B1 12年] 5Y(511010)+10Y(511260)双久期阶梯

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w01_c3_sector_lowcrowd2",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8f4b6b4",
+  "updated_at": "2026-12-08T16:15:51Z",
+  "finished_at": "2026-12-08T16:15:51Z",
+  "elapsed_seconds": 4.42,
+  "total_return_pct": 304.89,
+  "max_drawdown_pct": -30.01
+}

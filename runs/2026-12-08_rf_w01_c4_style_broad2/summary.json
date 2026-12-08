@@ -1,0 +1,165 @@
+{
+  "total_return_pct": 24.18,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": -11.22,
+  "annualized_return_pct": 2.45,
+  "max_drawdown_pct": -30.65,
+  "max_drawdown_date": "2025-01-06",
+  "calmar_ratio": 0.08,
+  "max_underwater_days": 958,
+  "sharpe_rf0": 0.238,
+  "sharpe_rf04": -0.033,
+  "final_value": 310439.0,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 3.52,
+      "benchmark_pct": 21.78,
+      "excess_pct": -18.25,
+      "max_dd_pct": -8.59
+    },
+    "2018": {
+      "strategy_pct": -14.4,
+      "benchmark_pct": -25.31,
+      "excess_pct": 10.91,
+      "max_dd_pct": -26.4
+    },
+    "2019": {
+      "strategy_pct": 6.19,
+      "benchmark_pct": 36.07,
+      "excess_pct": -29.88,
+      "max_dd_pct": -11.89
+    },
+    "2020": {
+      "strategy_pct": 16.62,
+      "benchmark_pct": 27.21,
+      "excess_pct": -10.59,
+      "max_dd_pct": -16.58
+    },
+    "2021": {
+      "strategy_pct": -1.04,
+      "benchmark_pct": -5.2,
+      "excess_pct": 4.16,
+      "max_dd_pct": -14.51
+    },
+    "2022": {
+      "strategy_pct": -10.14,
+      "benchmark_pct": -21.63,
+      "excess_pct": 11.49,
+      "max_dd_pct": -14.99
+    },
+    "2023": {
+      "strategy_pct": -5.04,
+      "benchmark_pct": -11.38,
+      "excess_pct": 6.34,
+      "max_dd_pct": -13.64
+    },
+    "2024": {
+      "strategy_pct": -1.81,
+      "benchmark_pct": 14.68,
+      "excess_pct": -16.5,
+      "max_dd_pct": -11.8
+    },
+    "2025": {
+      "strategy_pct": 36.49,
+      "benchmark_pct": 17.66,
+      "excess_pct": 18.82,
+      "max_dd_pct": -11.61
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -6.94,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -14.22
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 36.74,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -14.89
+    }
+  },
+  "trades": {
+    "count": 868,
+    "total_fee": 7781.14,
+    "realized_pnl": 63033.78,
+    "buy_count": 435,
+    "sell_count": 433,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_c_sector_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "style_broad",
+    "top_k": 2,
+    "rebalance_weeks": 1
+  },
+  "elapsed_seconds": 3.59,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "行业风格轮动": [
+      "510500.XSHG",
+      "512980.XSHG",
+      "512480.XSHG",
+      "512660.XSHG",
+      "515030.XSHG",
+      "159995.XSHE",
+      "159992.XSHE",
+      "512170.XSHG",
+      "512400.XSHG",
+      "159928.XSHE",
+      "515220.XSHG",
+      "588000.XSHG",
+      "515790.XSHG",
+      "510300.XSHG",
+      "512200.XSHG",
+      "512100.XSHG",
+      "159915.XSHE",
+      "159611.XSHE",
+      "515880.XSHG",
+      "512690.XSHG",
+      "512800.XSHG",
+      "510880.XSHG",
+      "512010.XSHG",
+      "518880.XSHG",
+      "512880.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track C: 行业与风格 ETF 系统轮动重构 v1",
+    "category": "factory_track_c"
+  },
+  "job_id": "2026-12-08_rf_w01_c4_style_broad2",
+  "code_sha": "4fc2430",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

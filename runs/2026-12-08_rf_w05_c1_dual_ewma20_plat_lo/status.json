@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_c1_dual_ewma20_plat_lo",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f9de2ff",
+  "updated_at": "2026-12-08T20:18:11Z",
+  "finished_at": "2026-12-08T20:18:11Z",
+  "elapsed_seconds": 3.46,
+  "total_return_pct": 99.89,
+  "max_drawdown_pct": -12.03
+}

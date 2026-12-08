@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r2_6_bond_gold_9y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 8665,
+  "code_sha": "8eac141",
+  "updated_at": "2026-12-08T08:54:33Z",
+  "finished_at": "2026-12-08T08:54:33Z",
+  "elapsed_seconds": 48.35,
+  "total_return_pct": 100.05,
+  "max_drawdown_pct": -20.86
+}

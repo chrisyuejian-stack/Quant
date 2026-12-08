@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t1_b_growth_guard",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "c198eb9",
-  "updated_at": "2026-12-08T06:19:56Z",
-  "started_at": "2026-12-08T06:19:56Z"
+  "updated_at": "2026-12-08T06:20:18Z",
+  "finished_at": "2026-12-08T06:20:18Z",
+  "elapsed_seconds": 17.26,
+  "total_return_pct": 73.06,
+  "max_drawdown_pct": -17.68
 }

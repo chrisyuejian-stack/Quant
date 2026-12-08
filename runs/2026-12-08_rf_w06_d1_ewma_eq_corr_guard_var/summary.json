@@ -1,0 +1,183 @@
+{
+  "total_return_pct": 104.31,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 55.94,
+  "annualized_return_pct": 6.74,
+  "max_drawdown_pct": -4.2,
+  "max_drawdown_date": "2020-03-23",
+  "calmar_ratio": 1.602,
+  "max_underwater_days": 211,
+  "sharpe_rf0": 2.031,
+  "sharpe_rf04": 0.795,
+  "final_value": 510782.25,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 5.01,
+      "benchmark_pct": 5.58,
+      "excess_pct": -0.57,
+      "max_dd_pct": -2.8
+    },
+    "2016": {
+      "strategy_pct": 6.16,
+      "benchmark_pct": -11.28,
+      "excess_pct": 17.44,
+      "max_dd_pct": -2.13
+    },
+    "2017": {
+      "strategy_pct": 6.53,
+      "benchmark_pct": 21.77,
+      "excess_pct": -15.25,
+      "max_dd_pct": -2.11
+    },
+    "2018": {
+      "strategy_pct": 3.32,
+      "benchmark_pct": -25.31,
+      "excess_pct": 28.63,
+      "max_dd_pct": -3.96
+    },
+    "2019": {
+      "strategy_pct": 7.87,
+      "benchmark_pct": 36.07,
+      "excess_pct": -28.2,
+      "max_dd_pct": -1.04
+    },
+    "2020": {
+      "strategy_pct": 5.98,
+      "benchmark_pct": 27.21,
+      "excess_pct": -21.23,
+      "max_dd_pct": -4.2
+    },
+    "2021": {
+      "strategy_pct": 5.36,
+      "benchmark_pct": -5.2,
+      "excess_pct": 10.55,
+      "max_dd_pct": -1.6
+    },
+    "2022": {
+      "strategy_pct": 0.98,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.62,
+      "max_dd_pct": -1.64
+    },
+    "2023": {
+      "strategy_pct": 4.61,
+      "benchmark_pct": -11.38,
+      "excess_pct": 15.99,
+      "max_dd_pct": -1.07
+    },
+    "2024": {
+      "strategy_pct": 20.02,
+      "benchmark_pct": 14.68,
+      "excess_pct": 5.34,
+      "max_dd_pct": -1.64
+    },
+    "2025": {
+      "strategy_pct": 9.03,
+      "benchmark_pct": 17.66,
+      "excess_pct": -8.64,
+      "max_dd_pct": -1.65
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 10.45,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.64
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 23.94,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -1.65
+    }
+  },
+  "trades": {
+    "count": 426,
+    "total_fee": 667.75,
+    "realized_pnl": 217509.42,
+    "buy_count": 226,
+    "sell_count": 200,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_d_core_next_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "risk_measure": "variance",
+    "equity_only_corr_guard": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "include_commodity_quad": false
+  },
+  "elapsed_seconds": 2.48,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "短债盾牌": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track D: Core 压舱石深化 v6 (Variance+EqCorrGuard / Commodity Quad)",
+    "category": "factory_track_d"
+  },
+  "job_id": "2026-12-08_rf_w06_d1_ewma_eq_corr_guard_var",
+  "code_sha": "3b3b998",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

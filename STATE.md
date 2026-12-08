@@ -17,6 +17,10 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与金融工程研究工作站。
 
 ## 进行中
+- 2026-12-08 [Gemini-Laptop] **修复大量回测 R2 产物上传失败（`curve.json`/`positions.json`/`log.txt` 等）**：
+  - `runner/cf_client.py` + `worker/src/routes/runner.ts` 新增 `X-Upload-Encoding: gzip` 透明压缩上传与 Worker 端 `DecompressionStream('gzip')` 解压入库（JSON/CSV/日志压缩 8–15 倍，从数 MB 降至百 KB 级），并将并发数从 4 降至 2、放宽跨境超时与重试（UI `30s/4次/90s`，原始文件 `45s/4次/150s`）；
+  - `worker/src/routes/runner.ts` 用单条 SQLite `json_insert` 彻底消除并发上传 D1 `artifact_files_json` 覆盖竞态，支持同主机重启无锁 reclaim、自动在 4 个图表 JSON 补齐后清空历史告警，并新增 `GET /api/runner/jobs/:id/artifacts` 查询 R2 真实对象列表；`worker/src/services/sync.ts` 禁止 GitHub `summary.json` 覆盖 D1 真实 R2 产物清单；
+  - 新增 [`runner/backfill_r2.py`](file:///home/antigravity/chrisyuejian-stack/Quant/runner/backfill_r2.py) 一键从 Mac mini 本地 `runs/` 补传所有历史缺失 R2 产物（无需重跑回测）。
 - 2026-12-08 [Gemini-Mac] **完成 Track 1 V2.21 交叉审阅与全栈未来函数审计 + 修复跨时区 QDII 溢价率 T-2 时滞并派发 6 项核验重跑**：
   - 引擎层 [`engine/jq_compat.py`](file:///home/antigravity/chrisyuejian-stack/Quant/engine/jq_compat.py) 在 `get_extras('unit_net_value'|'acc_net_value'|'premium_rate')` 中增加 **Fail-Closed 跨时区 QDII T-2 遮蔽**（`avoid_future_data=True` 时自动将 `513*` 及深市 QDII 的 `T-1` 未公布净值置 `NaN`，境内黄金/股票 ETF `T-1` 不受影响）；
   - 策略层同步另存严格 T-2 新版本（不覆盖旧版）：`adaptive_satellite_v2.22.py`、`all_weather_erc_v4.py`、`global_dual_mom_v2.py`；

@@ -371,7 +371,7 @@ def _cleanup_local_queue_entry(local_queue_dir: str, job_id: str):
 
 
 def _upload_raw_artifacts_bg(cf: CFClient, job_id: str, raw_pairs: List[Tuple[str, str]]):
-    """Upload heavier raw CSV/log files asynchronously after job is already marked done."""
+    """Upload heavier raw CSV/log files asynchronously (gzip-compressed) after job is marked done."""
     if not cf.enabled or not raw_pairs:
         return
     try:
@@ -379,9 +379,9 @@ def _upload_raw_artifacts_bg(cf: CFClient, job_id: str, raw_pairs: List[Tuple[st
             job_id,
             raw_pairs,
             max_workers=2,
-            timeout=20.0,
-            retries=2,
-            max_wall_sec=35.0,
+            timeout=45.0,
+            retries=4,
+            max_wall_sec=150.0,
         )
         if miss:
             print(f'[CF BG] 后台原始文件补传部分跳过 ({job_id}): uploaded={up} missing={miss}', flush=True)
@@ -661,10 +661,10 @@ def execute_job(
             ui_uploaded, ui_missing = cf.upload_artifacts_parallel(
                 job_id,
                 ui_pairs,
-                max_workers=4,
-                timeout=12.0,
-                retries=2,
-                max_wall_sec=18.0,
+                max_workers=2,
+                timeout=30.0,
+                retries=4,
+                max_wall_sec=90.0,
             )
 
             partial_warn = (
@@ -697,7 +697,7 @@ def execute_job(
                 )
                 bg_thread.start()
                 if wait_bg_uploads:
-                    bg_thread.join(timeout=30.0)
+                    bg_thread.join(timeout=90.0)
 
         # 4. Push to GitHub runner-results (batched in loop mode; immediate in --once mode)
         if committed_git and not defer_git_push:

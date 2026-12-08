@@ -137,8 +137,24 @@ runner.post("/jobs/:id/claim", async (c) => {
     (existing.host !== b.host ||
       existing.pid !== b.pid ||
       existing.code_sha !== b.code_sha)
-  )
+  ) {
+    // Allow same host to seamlessly reclaim an in-progress run after process restart / git pull
+    if (existing.host === b.host && !terminal(j.status)) {
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          `UPDATE runs SET pid=?, code_sha=?, status='running', updated_at=? WHERE job_id=?`,
+        ).bind(b.pid, b.code_sha, t, jobId),
+        c.env.DB.prepare(
+          `UPDATE jobs SET status='running', updated_at=? WHERE job_id=? AND cancel_requested=0 AND status NOT IN ('done','failed','cancelled')`,
+        ).bind(t, jobId),
+      ]);
+      return c.json({
+        ok: true,
+        cancel_requested: !!(await getJob(c, jobId)).cancel_requested,
+      });
+    }
     fail(409, "ALREADY_CLAIMED", "Job is owned by another run");
+  }
   const r: RunSummary = {
     job_id: jobId,
     status: "running",
@@ -241,40 +257,96 @@ runner.post("/jobs/:id/progress", async (c) => {
     "Concurrent progress update; retry with a newer sequence",
   );
 });
+runner.get("/jobs/:id/artifacts", async (c) => {
+  const jobId = id(c.req.param("id"));
+  await getJob(c, jobId);
+  const listed = await c.env.ARTIFACTS_BUCKET.list({
+    prefix: `runs/${jobId}/`,
+  });
+  const present = listed.objects
+    .map((o) => o.key.slice(`runs/${jobId}/`.length))
+    .filter((k) => Object.hasOwn(artifacts, k));
+  return c.json({ ok: true, job_id: jobId, artifact_files: present });
+});
 runner.put("/jobs/:id/artifacts/:name", async (c) => {
   const jobId = id(c.req.param("id")),
     name = artifactName(c.req.param("name"));
-  const j = await getJob(c, jobId);
-  if (j.status === "queued") fail(409, "NOT_CLAIMED", "Claim the job first");
+  await getJob(c, jobId);
+  const maxBytes = 100 * 1024 * 1024;
   const length = Number(c.req.header("Content-Length"));
-  if (Number.isFinite(length) && length > 100 * 1024 * 1024)
+  if (Number.isFinite(length) && length > maxBytes)
     fail(413, "ARTIFACT_TOO_LARGE", "Artifact exceeds 100 MiB");
-  await c.env.ARTIFACTS_BUCKET.put(`runs/${jobId}/${name}`, c.req.raw.body, {
+
+  const uploadEncoding = (c.req.header("X-Upload-Encoding") || "")
+    .trim()
+    .toLowerCase();
+  let putBody: ReadableStream | ArrayBuffer;
+  if (uploadEncoding === "gzip") {
+    if (!c.req.raw.body) fail(400, "INVALID_GZIP", "Empty gzip body");
+    let rawBuf: ArrayBuffer;
+    try {
+      const ds = new DecompressionStream("gzip");
+      rawBuf = await new Response(c.req.raw.body.pipeThrough(ds)).arrayBuffer();
+    } catch {
+      fail(400, "INVALID_GZIP", "Failed to decompress gzip artifact body");
+    }
+    if (rawBuf.byteLength > maxBytes)
+      fail(413, "ARTIFACT_TOO_LARGE", "Decompressed artifact exceeds 100 MiB");
+    putBody = rawBuf;
+  } else if (uploadEncoding) {
+    fail(400, "UNSUPPORTED_ENCODING", `Unsupported X-Upload-Encoding: ${uploadEncoding}`);
+  } else if (c.req.raw.body && Number.isFinite(length) && length >= 0) {
+    putBody = c.req.raw.body;
+  } else {
+    const rawBuf = await c.req.arrayBuffer();
+    if (rawBuf.byteLength > maxBytes)
+      fail(413, "ARTIFACT_TOO_LARGE", "Artifact exceeds 100 MiB");
+    putBody = rawBuf;
+  }
+
+  await c.env.ARTIFACTS_BUCKET.put(`runs/${jobId}/${name}`, putBody, {
     httpMetadata: { contentType: artifacts[name] },
   });
   const t = now();
-  const existingRun = await c.env.DB.prepare(
-    "SELECT artifact_files_json FROM runs WHERE job_id=?",
-  )
-    .bind(jobId)
-    .first<Row>();
-  let prevFiles: string[] = [];
-  if (existingRun?.artifact_files_json) {
-    try {
-      const parsed = JSON.parse(existingRun.artifact_files_json);
-      if (Array.isArray(parsed)) prevFiles = parsed;
-    } catch {
-      prevFiles = [];
-    }
-  }
-  const nextFiles = prevFiles.includes(name) ? prevFiles : [...prevFiles, name];
+  // Atomic SQLite JSON append prevents lost updates when multiple artifacts upload concurrently.
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `UPDATE jobs SET status='uploading',updated_at=? WHERE job_id=? AND status='running'`,
+      `INSERT OR IGNORE INTO runs (job_id, status, artifact_files_json, updated_at) VALUES (?, 'uploading', '[]', ?)`,
+    ).bind(jobId, t),
+    c.env.DB.prepare(
+      `UPDATE jobs SET status='uploading', updated_at=? WHERE job_id=? AND status IN ('queued','running')`,
     ).bind(t, jobId),
     c.env.DB.prepare(
-      `UPDATE runs SET status=CASE WHEN status='running' THEN 'uploading' ELSE status END, artifact_files_json=?, updated_at=CASE WHEN status IN ('done','failed','cancelled') THEN updated_at ELSE ? END WHERE job_id=?`,
-    ).bind(JSON.stringify(nextFiles), t, jobId),
+      `UPDATE runs
+       SET status = CASE WHEN status IN ('queued','running') THEN 'uploading' ELSE status END,
+           artifact_files_json = CASE
+             WHEN json_valid(artifact_files_json) AND json_type(artifact_files_json) = 'array' THEN
+               CASE
+                 WHEN EXISTS (SELECT 1 FROM json_each(artifact_files_json) WHERE value = ?)
+                   THEN artifact_files_json
+                 ELSE json_insert(artifact_files_json, '$[#]', ?)
+               END
+             ELSE json_array(?)
+           END,
+           updated_at = CASE WHEN status IN ('done','failed','cancelled') THEN updated_at ELSE ? END
+       WHERE job_id = ?`,
+    ).bind(name, name, name, t, jobId),
+    // Auto-clear stale partial-upload warning once all 4 UI JSON artifacts are present in R2.
+    c.env.DB.prepare(
+      `UPDATE runs
+       SET error = NULL,
+           summary_json = CASE
+             WHEN json_valid(summary_json) THEN json_set(summary_json, '$.error', json('null'))
+             ELSE summary_json
+           END
+       WHERE job_id = ?
+         AND error LIKE '部分图表产物上传失败%'
+         AND json_valid(artifact_files_json)
+         AND EXISTS (SELECT 1 FROM json_each(artifact_files_json) WHERE value = 'curve.json')
+         AND EXISTS (SELECT 1 FROM json_each(artifact_files_json) WHERE value = 'positions.json')
+         AND EXISTS (SELECT 1 FROM json_each(artifact_files_json) WHERE value = 'signals.json')
+         AND EXISTS (SELECT 1 FROM json_each(artifact_files_json) WHERE value = 'transactions.json')`,
+    ).bind(jobId),
   ]);
   return c.json({ ok: true, key: `runs/${jobId}/${name}` });
 });
@@ -297,6 +369,9 @@ runner.post("/jobs/:id/complete", async (c) => {
   for (const name of b.artifact_files ?? []) artifactName(name);
   if (b.summary?.job_id && b.summary.job_id !== jobId)
     fail(400, "JOB_ID_MISMATCH", "Summary job_id differs");
+  const mergedArtifacts = Array.from(
+    new Set([...(existing?.artifact_files ?? []), ...(b.artifact_files ?? [])]),
+  );
   const t = now(),
     r = {
       ...existing,
@@ -306,7 +381,7 @@ runner.post("/jobs/:id/complete", async (c) => {
       reconcile: b.reconcile ?? b.summary?.reconcile ?? null,
       error: b.error ?? null,
       finished_at: b.finished_at ?? t,
-      artifact_files: b.artifact_files ?? [],
+      artifact_files: mergedArtifacts,
       updated_at: t,
     } as RunSummary;
   await c.env.DB.batch([

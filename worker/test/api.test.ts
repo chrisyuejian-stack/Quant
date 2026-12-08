@@ -1009,4 +1009,115 @@ describe("comparison, filtering and webhook", () => {
     expect(afterHeal.job.status).toBe("done");
     expect(afterHeal.run.total_return_pct).toBe(34.6);
   });
+
+  it("decompresses X-Upload-Encoding gzip artifacts, updates artifact_files atomically under concurrency, clears partial-upload warning, and allows same-host reclaim", async () => {
+    await seed("job_gz_r2");
+    const gzSpec = { ...spec, job_id: "job_gz_r2" };
+    // First claim with pid 100
+    expect(
+      (await req("/runner/jobs/job_gz_r2/claim", "POST", { runner_id: "mac-1", host: "mac-mini", pid: 100, code_sha: "sha1", spec: gzSpec }, true)).status,
+    ).toBe(200);
+    // Same host reclaiming with new pid & code_sha succeeds (unlike different host -> 409)
+    expect(
+      (await req("/runner/jobs/job_gz_r2/claim", "POST", { runner_id: "mac-1", host: "mac-mini", pid: 200, code_sha: "sha2", spec: gzSpec }, true)).status,
+    ).toBe(200);
+
+    // Compress curve.json with gzip and upload via X-Upload-Encoding: gzip
+    const curvePayload = JSON.stringify({ dates: ["2024-01-02"], strategy_pct: [1.23], padding: "x".repeat(2048) });
+    const gzStream = new Blob([curvePayload]).stream().pipeThrough(new CompressionStream("gzip"));
+    const gzBytes = await new Response(gzStream).arrayBuffer();
+    const putGzRes = await worker.fetch(
+      new Request("https://quant.chrisyuejian.app/api/runner/jobs/job_gz_r2/artifacts/curve.json", {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${env.RUNNER_TOKEN}`,
+          "Content-Type": "application/json; charset=utf-8",
+          "X-Upload-Encoding": "gzip",
+        },
+        body: gzBytes,
+      }),
+      env,
+      createExecutionContext(),
+    );
+    expect(putGzRes.status).toBe(200);
+
+    // Download back from R2 via public route -> must be raw decompressed JSON!
+    const getCurve = await req("/jobs/job_gz_r2/artifacts/curve.json");
+    expect(getCurve.status).toBe(200);
+    expect(await getCurve.text()).toBe(curvePayload);
+
+    // Complete with partial upload warning (simulating missing positions/signals/transactions)
+    expect(
+      (
+        await req(
+          "/runner/jobs/job_gz_r2/complete",
+          "POST",
+          {
+            status: "done",
+            summary: { job_id: "job_gz_r2", total_return_pct: 12.3 },
+            error: "部分图表产物上传失败（缺失: positions.json, signals.json, transactions.json）",
+            artifact_files: ["curve.json"],
+          },
+          true,
+        )
+      ).status,
+    ).toBe(200);
+
+    // Upload remaining 3 UI JSONs + log.txt CONCURRENTLY -> atomic SQLite json_insert must retain all 5 files AND clear warning!
+    const results = await Promise.all([
+      req("/runner/jobs/job_gz_r2/artifacts/positions.json", "PUT", { dates: [] }, true),
+      req("/runner/jobs/job_gz_r2/artifacts/signals.json", "PUT", { events: [] }, true),
+      req("/runner/jobs/job_gz_r2/artifacts/transactions.json", "PUT", { rows: [] }, true),
+      req("/runner/jobs/job_gz_r2/artifacts/log.txt", "PUT", "line1\nline2\n", true),
+    ]);
+    for (const r of results) expect(r.status).toBe(200);
+
+    const det = await json(await req("/jobs/job_gz_r2"));
+    expect(det.run.error).toBeNull();
+    expect(det.run.artifact_files.sort()).toEqual([
+      "curve.json",
+      "log.txt",
+      "positions.json",
+      "signals.json",
+      "transactions.json",
+    ]);
+
+    // Ground-truth R2 listing endpoint matches exactly
+    const r2List = await json(await req("/runner/jobs/job_gz_r2/artifacts", "GET", undefined, true));
+    expect(r2List.ok).toBe(true);
+    expect(r2List.artifact_files.sort()).toEqual([
+      "curve.json",
+      "log.txt",
+      "positions.json",
+      "signals.json",
+      "transactions.json",
+    ]);
+
+    // syncGitHub must NOT overwrite D1 artifact_files with summary.json's local list
+    mockGit({
+      main: { "jobs/job_gz_r2/spec.json": gzSpec },
+      "runner-results": {
+        "runs/job_gz_r2/status.json": {
+          job_id: "job_gz_r2",
+          status: "done",
+          updated_at: "2026-12-09T00:00:00.000Z",
+          finished_at: "2026-12-09T00:00:00.000Z",
+        },
+        "runs/job_gz_r2/summary.json": {
+          job_id: "job_gz_r2",
+          total_return_pct: 12.3,
+          artifact_files: ["curve.json", "position.csv", "result.csv"],
+        },
+      },
+    });
+    await req("/sync", "POST");
+    const afterSync = await json(await req("/jobs/job_gz_r2"));
+    expect(afterSync.run.artifact_files.sort()).toEqual([
+      "curve.json",
+      "log.txt",
+      "positions.json",
+      "signals.json",
+      "transactions.json",
+    ]);
+  });
 });

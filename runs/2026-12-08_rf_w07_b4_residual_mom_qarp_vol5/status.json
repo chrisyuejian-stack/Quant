@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_b4_residual_mom_qarp_vol5",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "b96ea08",
+  "updated_at": "2026-12-08T22:19:17Z",
+  "finished_at": "2026-12-08T22:19:17Z",
+  "elapsed_seconds": 4.06,
+  "total_return_pct": 46.42,
+  "max_drawdown_pct": -8.74
+}

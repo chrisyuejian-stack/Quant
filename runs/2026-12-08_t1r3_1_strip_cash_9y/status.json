@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r3_1_strip_cash_9y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "9a09664",
+  "updated_at": "2026-12-08T11:37:54Z",
+  "finished_at": "2026-12-08T11:37:54Z",
+  "elapsed_seconds": 40.97,
+  "total_return_pct": 82.38,
+  "max_drawdown_pct": -24.61
+}

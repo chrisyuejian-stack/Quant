@@ -1,0 +1,9 @@
+{
+  "job_id": "2026-12-08_ab_t1_c_breaker_cd10",
+  "status": "running",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 86526,
+  "code_sha": "788d9f3",
+  "updated_at": "2026-12-08T06:20:46Z",
+  "started_at": "2026-12-08T06:20:46Z"
+}

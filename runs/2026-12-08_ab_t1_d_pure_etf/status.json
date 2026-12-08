@@ -1,9 +1,12 @@
 {
   "job_id": "2026-12-08_ab_t1_d_pure_etf",
-  "status": "running",
+  "status": "done",
   "host": "chenyuejians-Mac-mini.local",
   "pid": 86526,
   "code_sha": "651e449",
-  "updated_at": "2026-12-08T06:21:46Z",
-  "started_at": "2026-12-08T06:21:46Z"
+  "updated_at": "2026-12-08T06:21:58Z",
+  "finished_at": "2026-12-08T06:21:58Z",
+  "elapsed_seconds": 7.06,
+  "total_return_pct": 56.09,
+  "max_drawdown_pct": -21.48
 }

@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_rf_w06_a2_erc_ortho_cn_tight",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "48,96,192",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 4,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.4,
+    "target_vol_ann": 0.06,
+    "max_single_weight": 0.28,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track A] w05_a1+w05_a3强强耦合：ERC聚类+48/96/192d+tilt0.35 [2026封存]"
+}

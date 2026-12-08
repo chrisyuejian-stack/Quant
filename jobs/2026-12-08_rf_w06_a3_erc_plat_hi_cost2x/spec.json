@@ -1,0 +1,23 @@
+{
+  "job_id": "2026-12-08_rf_w06_a3_erc_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "72,144,288",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 6,
+    "ortho_cn_tilt": 0.5,
+    "concentrate_alpha": 0.55,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.35,
+    "rebal_band": 0.035,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track A] w05_a3 ERC聚类+20%宽松高原+2x成本压力(72/144/288d, top6) [2026封存]"
+}

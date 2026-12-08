@@ -1,0 +1,23 @@
+{
+  "job_id": "2026-12-08_rf_w06_a4_downside_semivol_cta",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "48,96,192",
+    "vol_mode": "downside_ewma30",
+    "risk_mode": "inv_vol",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.45,
+    "target_vol_ann": 0.06,
+    "max_single_weight": 0.28,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track A] 非对称下行半波EWMA30缩放(保留黄金/商品正偏态趋势爆发) [2026封存]"
+}

@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w06_d2_ewma_eq_corr_guard_plat_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 72,
+    "ewma_weight": 0.55,
+    "ewma_halflife": 36.0,
+    "risk_measure": "variance",
+    "equity_only_corr_guard": true,
+    "corr_spike_thresh": 0.26,
+    "corr_trim_frac": 0.25,
+    "max_long_bond_weight": 0.32,
+    "abs_band": 0.055,
+    "rel_band": 0.16,
+    "include_commodity_quad": false,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track D] 仅缩权益相关性防线±20%高原+2x成本压力复核 [2026封存]"
+}

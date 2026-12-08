@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_rf_w06_a1_ortho_lo_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v6.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "40,80,160",
+    "select_top_k": 4,
+    "ortho_cn_tilt": 0.3,
+    "concentrate_alpha": 0.35,
+    "target_vol_ann": 0.055,
+    "max_single_weight": 0.25,
+    "rebal_band": 0.025,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave06 Track A] w05_a1 Ortho-lo ±20%高原+2x成本压力(40/80/160d, tilt=0.30) [2026封存]"
+}

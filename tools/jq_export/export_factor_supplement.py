@@ -49,7 +49,27 @@ def check_overlap(previous, current, tolerance=1e-5):
     return {'rows':len(common), 'max_relative_error':error}
 
 
+def _resolve_jq_api(name):
+    import builtins
+    if name in globals():
+        return globals()[name]
+    if hasattr(builtins, name):
+        return getattr(builtins, name)
+    for mod_name in ('jqdata', 'jqresearch.api', 'kuanke.user_space_api', 'jqdatasdk'):
+        try:
+            mod = __import__(mod_name, fromlist=[name])
+            if hasattr(mod, name):
+                return getattr(mod, name)
+        except Exception:
+            pass
+    raise ImportError(f'Cannot resolve JoinQuant API: {name}')
+
+
 def export_blocks(codes, start, end, get_price, lifetimes=None, trade_days=None):
+    if lifetimes:
+        codes = [c for c in codes if lifetimes[c][0] <= end and lifetimes[c][1] >= start]
+        starts = {c: lifetimes[c][0] for c in codes}
+        ends = {c: lifetimes[c][1] for c in codes}
     parts = []
     for i in range(0, len(codes), 200):
         batch = codes[i:i+200]
@@ -64,9 +84,10 @@ def export_blocks(codes, start, end, get_price, lifetimes=None, trade_days=None)
             frame = frame.reset_index().rename(columns={'index':'time'})
         frame = frame[['time','code','factor']].copy()
         frame['time'] = pd.to_datetime(frame['time']).dt.strftime('%Y-%m-%d')
-        if lifetimes:
+        if lifetimes and len(frame):
             # Before listing/after delisting NaNs are not missing active observations.
-            frame = frame[frame.apply(lambda r: lifetimes[r['code']][0] <= r['time'] <= lifetimes[r['code']][1], axis=1)]
+            mask = (frame['time'] >= frame['code'].map(starts)) & (frame['time'] <= frame['code'].map(ends))
+            frame = frame[mask]
         if trade_days is not None and lifetimes:
             expected = {(day, code) for code in batch for day in trade_days
                         if start <= day <= end and lifetimes[code][0] <= day <= lifetimes[code][1]}
@@ -100,7 +121,10 @@ def publish(frame, directory, name):
 
 
 def main():
-    from jqdata import get_price, get_all_securities, get_security_info, get_trade_days
+    get_price = _resolve_jq_api('get_price')
+    get_all_securities = _resolve_jq_api('get_all_securities')
+    get_security_info = _resolve_jq_api('get_security_info')
+    get_trade_days = _resolve_jq_api('get_trade_days')
     stocks = get_all_securities(['stock'])
     lifetimes = {code:(str(row.start_date)[:10],str(row.end_date)[:10]) for code,row in stocks.iterrows()}
     for code in ETFS:
@@ -111,7 +135,9 @@ def main():
     calendar = [str(d)[:10] for d in get_trade_days(start_date=START_LONG,end_date=END)]
     manifest = {'version':1,'files':{},'overlap_checks':[]}
     frame = export_blocks(ETFS,START_LONG,END,get_price,lifetimes,calendar)
-    manifest['files']['px_index_etf_factor.csv.gz'] = publish(frame,OUT,'px_index_etf_factor.csv.gz')
+    etf_meta = publish(frame,OUT,'px_index_etf_factor.csv.gz')
+    manifest['files']['px_index_etf_factor.csv.gz'] = etf_meta
+    print(f"[OK] px_index_etf_factor.csv.gz rows={etf_meta['rows']} codes={etf_meta['codes']}")
     previous = None
     for year in range(2022,2027):
         start = f'{year}-01-01'
@@ -122,7 +148,9 @@ def main():
             manifest['overlap_checks'].append({'year':year, **check_overlap(previous,frame)})
         annual = frame[frame['time'] >= start].copy()
         name = f'px_factor_{year}.csv.gz'
-        manifest['files'][name] = publish(annual,OUT,name)
+        meta = publish(annual,OUT,name)
+        manifest['files'][name] = meta
+        print(f"[OK] {name} rows={meta['rows']} codes={meta['codes']}")
         previous = annual[annual['time'] >= (dt.date(year,12,31)-dt.timedelta(days=14)).isoformat()]
     path = os.path.join(OUT,'factor_manifest.json')
     with open(path+'.tmp','w',encoding='utf-8') as handle:

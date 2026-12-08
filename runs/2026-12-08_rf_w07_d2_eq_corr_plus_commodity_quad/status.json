@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_d2_eq_corr_plus_commodity_quad",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "39f939e",
+  "updated_at": "2026-12-08T22:20:16Z",
+  "finished_at": "2026-12-08T22:20:16Z",
+  "elapsed_seconds": 2.32,
+  "total_return_pct": 104.14,
+  "max_drawdown_pct": -4.18
+}

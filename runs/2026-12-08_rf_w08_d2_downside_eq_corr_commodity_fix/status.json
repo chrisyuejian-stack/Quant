@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_d2_downside_eq_corr_commodity_fix",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "e80ea9b",
+  "updated_at": "2026-12-08T23:18:44Z",
+  "finished_at": "2026-12-08T23:18:44Z",
+  "elapsed_seconds": 2.47,
+  "total_return_pct": 103.41,
+  "max_drawdown_pct": -4.18
+}

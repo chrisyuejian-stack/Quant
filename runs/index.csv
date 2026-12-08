@@ -99,3 +99,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t1r4_6_growth_10y,2026-12-08,Gemini-Laptop,8b77af5,"{""weight_growth"": 0.2}",jq_local,2017-01-03~2026-12-07,98.99%,-24.6%,[Track1 Round4 S6 10年] 营收+净利润真实同比成长因子(w=0.20)
 2026-12-08_t1r4_7_lowturn_10y,2026-12-08,Gemini-Laptop,4b2304a,"{""weight_turnover"": 0.2}",jq_local,2017-01-03~2026-12-07,142.01%,-23.42%,"[Track1 Round4 S7 10年] 低换手拥挤度因子(-z(turnover_ratio), w=0.20)"
 2026-12-08_713abfe1e5e64924_gui,2026-12-08,User,aa8741c,{},jq_local,2026-01-05~2026-12-08,4.63%,-2.56%,2026 近期样本段
+2026-12-08_cs_v2_78_22_250k_10y,2026-12-08,Gemini-Laptop,c162039,{},jq_local,2017-01-03~2026-12-07,115.38%,-7.27%,[一体化v2 10年全周期 25万] 78%(HRP v4+B4长债硬顶30%→短融511360) + 22%(V2.25 S5反转0.15+S7低换手0.15)

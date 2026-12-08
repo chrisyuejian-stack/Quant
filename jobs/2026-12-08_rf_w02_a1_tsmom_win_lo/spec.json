@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w02_a1_tsmom_win_lo",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "48,96,192",
+    "rebalance_freq": "monthly",
+    "rebal_band": 0.024,
+    "max_single_weight": 0.24
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track A] a2 -20%参数高原扰动(48/96/192d, band=2.4%, cap=24%) [2026封存]"
+}

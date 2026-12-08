@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_b1_b1_notrade_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5078a49",
+  "updated_at": "2026-12-08T21:21:08Z",
+  "finished_at": "2026-12-08T21:21:08Z",
+  "elapsed_seconds": 4.65,
+  "total_return_pct": 67.43,
+  "max_drawdown_pct": -13.25
+}

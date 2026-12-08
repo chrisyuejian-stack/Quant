@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_vfy_t1_v222_global_9y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 8665,
+  "code_sha": "32f80ba",
+  "updated_at": "2026-12-08T09:13:46Z",
+  "finished_at": "2026-12-08T09:13:46Z",
+  "elapsed_seconds": 47.81,
+  "total_return_pct": 110.85,
+  "max_drawdown_pct": -22.7
+}

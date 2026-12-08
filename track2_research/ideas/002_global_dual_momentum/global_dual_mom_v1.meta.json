@@ -1,0 +1,61 @@
+{
+  "name": "全球大类资产双动量轮动 v1 (2018+)",
+  "category": "asset_allocation",
+  "description": "跨市场 9 路资产复合双动量 Top-K + 绝对动量切国债安全港 + 逆波动率配权 + QDII 溢价熔断",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "params": [
+    { "key": "top_k", "label": "持仓槽位数 (top_k)", "type": "int", "default": 3, "placeholder": "2 或 3" },
+    { "key": "short_win", "label": "短周期动量天数 (short_win)", "type": "int", "default": 60, "placeholder": "默认 60" },
+    { "key": "long_win", "label": "长周期动量天数 (long_win)", "type": "int", "default": 120, "placeholder": "默认 120" },
+    { "key": "abs_hurdle", "label": "绝对动量门槛 (abs_hurdle)", "type": "float", "default": 0.0, "placeholder": "默认 0.0" },
+    {
+      "key": "weight_mode",
+      "label": "槽位配权方式 (weight_mode)",
+      "type": "select",
+      "default": "inv_vol",
+      "options": [
+        { "label": "60日逆波动率配权 (inv_vol)", "value": "inv_vol" },
+        { "label": "等权配权 (equal)", "value": "equal" }
+      ]
+    },
+    { "key": "qdii_soft_cap", "label": "QDII溢价软上限% (qdii_soft_cap)", "type": "float", "default": 3.0, "placeholder": "默认 3.0" },
+    { "key": "qdii_hard_halt", "label": "QDII溢价熔断% (qdii_hard_halt)", "type": "float", "default": 6.0, "placeholder": "默认 6.0" }
+  ],
+  "presets": [
+    {
+      "id": "gdm_top3_2018",
+      "name": "全球双动量 Top3 逆波 (2018~2026)",
+      "description": "9 年跨周期：60/120 复合动量选前 3，负动量槽位自动切 10Y 国债",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-11-30",
+        "benchmark": "000300.XSHG",
+        "params_override": { "top_k": 3, "short_win": 60, "long_win": 120, "weight_mode": "inv_vol" }
+      }
+    },
+    {
+      "id": "gdm_top2_120d_2018",
+      "name": "全球双动量 Top2 120d (2018~2026)",
+      "description": "9 年跨周期：更集中的 120 日单周期双动量前 2 名",
+      "spec": {
+        "start_date": "2018-01-02",
+        "end_date": "2026-11-30",
+        "benchmark": "000300.XSHG",
+        "params_override": { "top_k": 2, "short_win": 120, "long_win": 120, "weight_mode": "inv_vol" }
+      }
+    },
+    {
+      "id": "gdm_top3_v219win",
+      "name": "全球双动量 Top3 (V2.19 同期 2023~2026)",
+      "description": "与 Track 1 V2.19 严格对齐区间，便于组合拼装器实测母组合",
+      "spec": {
+        "start_date": "2023-01-03",
+        "end_date": "2026-08-14",
+        "benchmark": "000300.XSHG",
+        "params_override": { "top_k": 3, "short_win": 60, "long_win": 120, "weight_mode": "inv_vol" }
+      }
+    }
+  ]
+}

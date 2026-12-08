@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_t2r2_8_gdm_v219win",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/002_global_dual_momentum/global_dual_mom_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "top_k": 3,
+    "short_win": 60,
+    "long_win": 120,
+    "abs_hurdle": 0.0,
+    "weight_mode": "inv_vol",
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2R2-8] V2.19同期(2023~2026)：全球双动量 Top3，专供组合拼装器与 Track 1 V2.19 做危机互补与拼装检验"
+}

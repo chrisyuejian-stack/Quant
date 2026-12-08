@@ -88,3 +88,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t2d3_5_cap35_short_12y,2026-12-08,Gemini-Laptop,37ab9e1,"{""max_long_bond_weight"": 0.35}",jq_local,2015-01-05~2026-12-07,141.39%,-4.45%,[Topic005 B5 12年] 中长债权重硬顶35%，超额转短融511360/货币511880
 2026-12-08_t2d3_6_comm_infl_12y,2026-12-08,Gemini-Laptop,b840287,"{""commodity_mode"": ""gold_soy_metal""}",jq_local,2015-01-05~2026-12-07,155.17%,-5.64%,[Topic005 B6 12年] 抗通胀商品象限扩容(黄金+豆粕+有色+能化)
 2026-12-08_t2d3_7_qdii_eujp_12y,2026-12-08,Gemini-Laptop,65e59f0,"{""qdii_mode"": ""us_eu_jp""}",jq_local,2015-01-05~2026-12-07,142.52%,-7.85%,"[Topic005 B7 12年] 发达市场非港QDII分散(美+德+日,严禁恒生)"
+2026-12-08_t2d3_8_base_20_26,2026-12-08,Gemini-Laptop,0776290,{},jq_local,2020-04-01~2026-12-07,77.71%,-2.82%,[Topic005 M0 现代窗20~26] 基线HRP v4（全品种齐备公平窗）

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_a2_credit_expand_plat_hi_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "788fd89",
+  "updated_at": "2026-12-08T23:16:35Z",
+  "finished_at": "2026-12-08T23:16:35Z",
+  "elapsed_seconds": 2.77,
+  "total_return_pct": 115.81,
+  "max_drawdown_pct": -5.03
+}

@@ -1,0 +1,25 @@
+{
+  "job_id": "2026-12-08_rf_w08_b4_defensive_bab_cf_yield",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v8.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "defensive_bab_cf",
+    "weight_mode": "inv_vol",
+    "regime_scale_mode": "none",
+    "hold_num": 10,
+    "vol_window": 60,
+    "mom_window": 120,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.065,
+    "rebal_band_pct": 0.28
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave08 Track B] 低贝塔+1/PCF自由现金流+股息防御核，目标压降corr_v2<0.50 [2026封存]"
+}

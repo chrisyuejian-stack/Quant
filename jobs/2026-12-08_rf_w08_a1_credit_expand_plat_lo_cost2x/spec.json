@@ -1,0 +1,27 @@
+{
+  "job_id": "2026-12-08_rf_w08_a1_credit_expand_plat_lo_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v8.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "multi_bucket",
+    "trend_windows": "40,80,160",
+    "vol_mode": "ewma30",
+    "trend_mode": "continuous_z",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 4,
+    "ortho_cn_tilt": 0.3,
+    "concentrate_alpha": 0.35,
+    "target_vol_ann": 0.05,
+    "max_single_weight": 0.22,
+    "rebal_band": 0.02,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave08 Track A] w07_a3信用久期扩展(511220+511090) -20%严紧高原+2x成本复核 [2026封存]"
+}

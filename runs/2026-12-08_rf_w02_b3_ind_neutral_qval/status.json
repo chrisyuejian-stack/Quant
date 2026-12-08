@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w02_b3_ind_neutral_qval",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5159a0a",
+  "updated_at": "2026-12-08T17:17:53Z",
+  "finished_at": "2026-12-08T17:17:53Z",
+  "elapsed_seconds": 8.51,
+  "total_return_pct": -13.63,
+  "max_drawdown_pct": -60.38
+}

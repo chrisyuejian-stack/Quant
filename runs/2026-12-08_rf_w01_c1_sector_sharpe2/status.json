@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w01_c1_sector_sharpe2",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "b7ba983",
+  "updated_at": "2026-12-08T16:15:24Z",
+  "finished_at": "2026-12-08T16:15:24Z",
+  "elapsed_seconds": 3.52,
+  "total_return_pct": 328.5,
+  "max_drawdown_pct": -27.52
+}

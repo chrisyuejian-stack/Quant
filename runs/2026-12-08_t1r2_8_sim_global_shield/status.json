@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r2_8_sim_global_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 8665,
+  "code_sha": "67b20d0",
+  "updated_at": "2026-12-08T08:55:43Z",
+  "finished_at": "2026-12-08T08:55:43Z",
+  "elapsed_seconds": 3.54,
+  "total_return_pct": -8.59,
+  "max_drawdown_pct": -10.11
+}

@@ -30,7 +30,7 @@
   - Track 2 12 年压力测试 + 对齐 + 模拟盘（6 项）、QDII T-2 核验（6 项）、双线 Round 2（16 项）与 V2.19 全因子校准（均 `done`）。
 
 ## 接下来的队列（按优先级）
-1. **[Track 2 `HRP v4` 聚宽云端自包含部署版 & 实盘月度操作 SOP]** 将 [`all_weather_erc_v4.py`](file:///home/antigravity/chrisyuejian-stack/Quant/track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py)（`allocator='hrp'`）内联 Ledoit-Wolf + HRP 算法成零外部依赖单文件，可直接粘进聚宽跑模拟盘/实盘，并输出每月 1 号 10 分钟调仓 SOP。
+1. **[Track 2 `HRP v4` 聚宽云端自包含部署版 & 实盘月度操作 SOP]** 将 `track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py`（`allocator='hrp'`）内联 Ledoit-Wolf + HRP 算法成零外部依赖单文件，可直接粘进聚宽跑模拟盘/实盘，并输出每月 1 号 10 分钟调仓 SOP。
 2. **[核心-卫星母组合最终资金配比定稿]** 结合 User 风险偏好定稿 `70% HRP v4 Core + 30% Track 1 V2.19 Satellite`（或 `100% HRP v4` 纯核心）。
 3. **[Track 1 精简卫星化]** 聚焦成长腿波动率缩放与 `g.__` 29M pickle 瘦身。
 

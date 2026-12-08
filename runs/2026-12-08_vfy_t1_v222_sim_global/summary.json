@@ -1,0 +1,97 @@
+{
+  "total_return_pct": -8.59,
+  "benchmark_return_pct": -22.67,
+  "excess_return_pct": 18.2,
+  "annualized_return_pct": -28.26,
+  "max_drawdown_pct": -10.11,
+  "max_drawdown_date": "2026-11-25",
+  "calmar_ratio": -2.796,
+  "max_underwater_days": 66,
+  "sharpe_rf0": -3.826,
+  "sharpe_rf04": -4.292,
+  "final_value": 91408.9,
+  "trading_days": 66,
+  "annual": {
+    "2026": {
+      "strategy_pct": -8.59,
+      "benchmark_pct": -22.67,
+      "excess_pct": 14.07,
+      "max_dd_pct": -10.11
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 47,
+    "total_fee": 222.16,
+    "realized_pnl": -6442.73,
+    "buy_count": 27,
+    "sell_count": 20,
+    "error_count": 0,
+    "warn_count": 358
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.22.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "global_shield"
+  },
+  "elapsed_seconds": 3.07,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "红利缓冲": [
+      "515080.XSHG",
+      "510880.XSHG"
+    ],
+    "长债防御": [
+      "511260.XSHG",
+      "511010.XSHG"
+    ],
+    "黄金防御": [
+      "518880.XSHG"
+    ],
+    "美股QDII": [
+      "513100.XSHG",
+      "513500.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.22 (跨资产防御 + QDII T-2 无未来函数)",
+    "category": "adaptive_satellite"
+  },
+  "job_id": "2026-12-08_vfy_t1_v222_sim_global",
+  "code_sha": "b737770",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

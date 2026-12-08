@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_vfy_t2_erc_v4_9y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 8665,
+  "code_sha": "d955f17",
+  "updated_at": "2026-12-08T09:14:04Z",
+  "finished_at": "2026-12-08T09:14:04Z",
+  "elapsed_seconds": 1.73,
+  "total_return_pct": 107.68,
+  "max_drawdown_pct": -5.82
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_b1_qarp_smooth_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "0a4d8e9",
+  "updated_at": "2026-12-08T22:18:42Z",
+  "finished_at": "2026-12-08T22:18:42Z",
+  "elapsed_seconds": 4.9,
+  "total_return_pct": 52.32,
+  "max_drawdown_pct": -11.22
+}

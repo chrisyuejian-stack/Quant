@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_b3_res_mom_qarp_unthrottled",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "20a6008",
+  "updated_at": "2026-12-08T23:17:27Z",
+  "finished_at": "2026-12-08T23:17:27Z",
+  "elapsed_seconds": 4.18,
+  "total_return_pct": 72.83,
+  "max_drawdown_pct": -16.38
+}

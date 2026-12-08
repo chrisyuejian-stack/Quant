@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-08 [Antigravity]
 
 ## 当前主导
-- **Antigravity**：已完成 **Quant Research Factory Wave 2（19/19）** 全量收割入账与深度复盘，修复 `tools/factory_audit.py` IPv4 快速拉取及 Track D/E 评级漏判，并诊断出 `track_d_v2` / `track_e_v1` 遗漏 `is_cov=True` 导致 HRP 退化为 1/N 等权的关键代码缺陷；现已进化设计并派发 **Wave 3（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**，通过全部 AST 静态扫描、动态前缀截断不变性与 `2026` 封存盲测箱门禁。
+- **Antigravity**：已完成 **Quant Research Factory Wave 3（19/19，累计 56 项）** 全量收割、跨赛道日频相关性与数学拼装复盘，并撰写提交首份《阶段性量化研究工厂战报》（`docs/research_factory/reports/wave_03_report.md`）；现已进化设计并派发 **Wave 4（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**，通过全部 AST 静态扫描、动态前缀截断不变性与 `2026` 封存盲测箱门禁（`47/47 passed`）。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -16,20 +16,20 @@
 
 ## 进行中
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）已永久冻结**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔、债熊左尾腰斩），等待聚宽云端恢复后对账上模拟盘。
-- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 2 收割（19/19，累计 37 项）并派发 Wave 3（19 项）**：
-  - **Wave 2 关键收割**：① Track A `comm9` 完美通过 `±20%` 窗口高原与 `2x` 成本压力（`11/11` 正年, `Sharpe 1.44~1.50`, 20%拼装 `ΔSharpe +0.082~+0.103`），主动再集中 `w02_a4` 拉升年化至 `+8.70%`（待 Wave 3 高原检验）；② Track C `w02_c4`（14%控波 + 沪深300 MA120 熊市半仓盾牌）将行业轮动最大回撤从 `-27.52%` 腰斩至 **`-13.19%`**（`Sharpe 0.991`, `corr_v2=0.546` 全场最低，5~10%拼装正增厚 `V2`）；③ **证伪淘汰 Track B 全线 4 项**：`MA120` 二元择时 + `ret_20` 反转在大中盘造成底部砍仓锯齿，`ind_neutral_qval` 低 PE 周期陷阱再次双政体失效（`-13.6%`）；④ **重大代码审计发现**：`track_d_v2` 与 `track_e_v1` 遗漏 `hierarchical_risk_parity_hrp(..., is_cov=True)` 导致 Core 意外退化为 1/N 等权——但意外发现 `w02_d1 (1/N+B6)` 取得 **11/11 全正年 `+9.86% / -6.74%`（Calmar `1.462`）**、`w02_e4` 取得 **`+10.19% / -7.57%`（Sharpe `1.826`）**。
-  - **Wave 3 派发重点**：修复 `is_cov=True` 重跑真 `HRP` Core（Track D v3）与真 `HRP + c4` 盾牌全 ETF 三腿母组合（Track E v2），同步检验 Track A `a4` 高原/半集中 EWMA/双动量精选、Track B 高股息/FCF/毛利率+10%控波重置，以及 Track C `c4` ±20%高原+超额夏普组合 10% 控波。
+- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 3 收割（19/19，累计 56 项）+《阶段性战报》归档并派发 Wave 4（19 项）**：
+  - **Wave 3 关键收割**：① Track A `w03_a4_tsmom_dual_top5` 实现 11 年 **`+8.01%` / 11/11 全正年 / 相关性降至 `0.600`（`23-25: 0.489`）**，20% 拼装抬升 `V2` Sharpe **`+0.1022`**；② Track B 剥离 MA120 锯齿并叠加 10% 控波后首次跑出两项双政体晋级候选：`w03_b1`（`+9.22% / -15.82% / Sharpe 0.813`, 探索 `+48%` / 验证 `+49%`）与 `w03_b4`（`+9.13% / -14.41% / Sharpe 0.791`, `corr 0.574`），同时**证伪淘汰无估值约束 `novymarx_gpm_ivol`（`+0.66% / -38.6%`）**；③ Track C `w03_c4_excess_sharpe_vol10`（超额夏普 Top3 + 10% 组合封顶 + MA120 盾牌）创下 **`+11.08% / -12.22% / Sharpe 1.092`**（5%~10% 拼装正增厚 `V2`），并确定 `48d+11%`（`w03_c1`）为过度阻尼边界；④ Track D/E 修复 `is_cov=True` 后证实真 `HRP+B4`（`t2d3_4` `15~25` Sharpe **`1.927`**, `-4.41%` DD）与 `CVaR95+B4`（`w03_d2` `-4.95%` DD, Calmar `1.563`）稳健，全 ETF 真 HRP 三腿 `w03_e1/e3` 取得 **`+8.01%~+8.38% / -6.36%~-6.58% / Sharpe 1.732~1.752`**（手续费仅 `V2` 的 1/8），`2x cost` 依然达 `1.721`。
+  - **Wave 4 派发重点**：对 `w03_a4`、`w03_b1/b4`、`w03_c4` 实施 `±20%` 高原与 `2x` 成本复核（Track B 同步切换月频削减 ¥14.5k 换手）；推进连续 Z 强度+EWMA30 及非 A 股正交倾斜（A）、现金流股息融合+7%控波及 CSI500+1000 外推（B）、序列贪心去相关 Top3 及双视窗 EWMA20 8%封顶（C）、真 HRP 下首测 `corr_spike_guard` / `50%LW+50%EWMA30` / 纯净 25%EW 收缩（D），以及冠军腿升级全 ETF 三腿/四腿统一现金池融合（E）。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 3（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
-  - Track A TSMOM v3（4 项：`rf_w03_a1..a4`, `w02_a4` ±20%高原+2x成本 / 半集中`alpha=0.5`+EWMA30 / Top5多资产双动量, `2015~2025`）
-  - Track B 正交 A 股 Alpha v3（4 项：`rf_w03_b1..b4`, 剥离MA120锯齿，测纯净 `w01_b4`+10%控波 / PIT股息+市现率 / Novy-Marx毛利率ROA+低IVOL / 低波股息120d动量, `2017~2025`）
-  - Track C 行业 ETF 风控轮动 v3（4 项：`rf_w03_c1..c4`, `w02_c4` ±20%高原与2x成本 / `lowcrowd+c4盾牌` / 相对300超额夏普Top3+组合10%协方差控波, `2017~2025`）
-  - Track D Core 压舱石深化 v3（3 项：`rf_w03_d1..d3`, 修复 `is_cov=True` 真HRP重测 `B4+B6` 与 `CVaR95` + DeMiguel `50%HRP+50%EW` 收缩+5.5%控波, `2015~2025`）
-  - Track E 全 ETF 三腿母组合 v2（4 项：`rf_w03_e1..e4`, 修复 `is_cov=True` 真HRP+`c4`风控行业腿实测 `60/25/15`、`70/30/0`、`50/30/20` 及 `65/20/15+2x成本`, `2017~2025`）
+- **Quant Research Factory Wave 4（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
+  - Track A TSMOM v4（4 项：`rf_w04_a1..a4`, `w03_a4` Dual-Top5 ±20%高原与2x成本 / `continuous_z`+EWMA30 / 正交非A股倾斜 `0.45x`, `2015~2025`）
+  - Track B 正交 A 股 Alpha v4（4 项：`rf_w04_b1..b4`, `w03_b1`月频+8%控波+2x成本 / `w03_b4`±20%高原 / 现金流股息120d动量融合+7%控波 / `CSI500+1000`正交外推, `2017~2025`）
+  - Track C 行业 ETF 风控轮动 v4（4 项：`rf_w04_c1..c4`, `w03_c4`偏紧与宽松+2x成本高原 / 序列贪心去相关Top3 / 双视窗`60+120d`+EWMA20组合8%封顶, `2017~2025`）
+  - Track D Core 压舱石深化 v4（3 项：`rf_w04_d1..d3`, 真HRP+B4首测`corr_spike_guard` / `50%LW+50%EWMA30` / 纯净DeMiguel 25%EW收缩, `2015~2025`）
+  - Track E 全 ETF 三腿/四腿耦合 v3（4 项：`rf_w04_e1..e4`, 冠军腿升级 `60/25/15`、`50/30/20+2x成本`、`55/25/20+25%EW核` 及 `55/20/10/15` 叠加 Track B 现金牛四腿, `2017~2025`）
 
 ## 接下来的队列（按优先级）
-1. **[Quant Research Factory Wave 3 收割与首份阶段性战报]** 等待 Mac mini 完成 Wave 3（19 项）后执行 `tools/factory_audit.py harvest`，因满 3 波，须撰写并提交《阶段性量化研究工厂战报》（`docs/research_factory/reports/wave_03_report.md`）。
+1. **[Quant Research Factory Wave 4 收割与进化]** 等待 Mac mini 完成 Wave 4（19 项）后执行 `python3 tools/factory_audit.py harvest`，复盘结果并进化设计 Wave 5（若 `w04_e1/e3` 全面达标则提交多 AI 审阅是否向 User 申请开启 2026 封存盲测箱）。
 2. **[聚宽云端对账与模拟盘上线]** 待聚宽回测节点恢复后，User 在聚宽粘贴 `core_satellite_v2_jq_standalone.py`（`main` @ `3dbff69`）跑 `2023-01-03 ~ 2026-08-14`（`25万`），与 Mac mini 基准 **`+62.27% / -4.36% / 700 笔`** 对账并检查 pickle 体积后挂模拟盘。
 
 

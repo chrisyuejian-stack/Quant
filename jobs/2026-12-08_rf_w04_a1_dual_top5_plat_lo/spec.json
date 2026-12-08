@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w04_a1_dual_top5_plat_lo",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v4.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "trend_windows": "48,96,192",
+    "select_top_k": 4,
+    "concentrate_alpha": 0.4,
+    "target_vol_ann": 0.055,
+    "max_single_weight": 0.25,
+    "rebal_band": 0.024
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track A] w03_a4 Dual-Top5 -20%高原复核(48/96/192d, top4, tv5.5%) [2026封存]"
+}

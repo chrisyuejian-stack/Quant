@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_rf_w04_d2_hrp_b4_ewma_blend",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v4.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "max_long_bond_weight": 0.3,
+    "cov_mode": "lw_ewma30",
+    "ew_blend_alpha": 0.0,
+    "corr_spike_guard": false
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track D] 50%LedoitWolf+50%EWMA30快慢协方差融合输入真HRP+B4 [2026封存]"
+}

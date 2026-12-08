@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_rf_w04_e4_fourleg_core_tsmom_sec_cashcow",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.55,
+    "w_tsmom": 0.2,
+    "w_sector": 0.1,
+    "w_stock": 0.15,
+    "core_ew_alpha": 0.0,
+    "stock_hold_num": 8,
+    "stock_vol_target": 0.1
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track E] 四腿实盘耦合:55%TrueHRP+20%TSMOM+10%行业+15%TrackB纯净现金牛 [2026封存]"
+}

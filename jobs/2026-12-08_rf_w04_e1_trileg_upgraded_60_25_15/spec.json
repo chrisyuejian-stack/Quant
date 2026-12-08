@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-08_rf_w04_e1_trileg_upgraded_60_25_15",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v3.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.6,
+    "w_tsmom": 0.25,
+    "w_sector": 0.15,
+    "w_stock": 0.0,
+    "core_ew_alpha": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave04 Track E] 冠军腿升级全ETF 60%TrueHRP(B4)+25%a4DualTop5+15%c4ExcessSharpe [2026封存]"
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_e3_trileg_credit_sqrt_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "4ad4e99",
+  "updated_at": "2026-12-08T23:19:35Z",
+  "finished_at": "2026-12-08T23:19:35Z",
+  "elapsed_seconds": 6.97,
+  "total_return_pct": 84.08,
+  "max_drawdown_pct": -4.59
+}

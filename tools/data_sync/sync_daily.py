@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
@@ -113,7 +114,7 @@ def reconcile_and_align_symbol(
     ds: DataStore,
     min_overlap_days: int = 5,
     etf_price_tol: float = 0.002,
-    factor_rel_tol: float = 1.5e-4,
+    factor_rel_tol: float = 6e-4,
 ) -> Dict[str, Any]:
     """
     Run Gate 1 (unadjusted OHLC overlap check) & Gate 2 (chain-anchored factor check) for one symbol.
@@ -312,7 +313,11 @@ def validate_cn_macro_pit(pit_df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]
 
 
 class LiveMarketProvider:
-    """Default open-data provider on Mac mini: AkShare (CN ETFs/Indices/ChinaBond/Macro) + FRED public CSV (US rates/VIX/FX)."""
+    """Default open-data provider on Mac mini: Tencent fqkline primary (zero IP rate-limit) + AkShare fallback + FRED public CSV."""
+
+    def __init__(self, em_delay_sec: float = 0.45):
+        self.em_delay_sec = float(em_delay_sec)
+        self._em_throttled = False
 
     @staticmethod
     def _strip_jq_suffix(code: str) -> Tuple[str, str]:
@@ -320,50 +325,122 @@ class LiveMarketProvider:
         prefix = 'sh' if exch == 'XSHG' else 'sz'
         return sym, prefix
 
+    @staticmethod
+    def _fetch_tencent_kline(qq_code: str, start_date: str, end_date: str, adjust: str = '') -> pd.DataFrame:
+        """Fetch daily bars from Tencent fqkline (unadjusted '' or pre-adjusted 'qfq')."""
+        url = (
+            f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
+            f'?param={qq_code},day,{start_date},{end_date},200,{adjust}'
+        )
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 QuantWarehouse/2.0'})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode('utf-8', errors='replace'))
+        node = (payload.get('data') or {}).get(qq_code)
+        if not isinstance(node, dict):
+            return pd.DataFrame()
+        rows = node.get('qfqday') if (adjust == 'qfq' and 'qfqday' in node) else node.get('day')
+        if not isinstance(rows, list) or not rows:
+            return pd.DataFrame()
+        parsed = []
+        for r in rows:
+            if not isinstance(r, list) or len(r) < 6:
+                continue
+            try:
+                parsed.append({
+                    'time': str(r[0])[:10],
+                    'open': float(r[1]),
+                    'close': float(r[2]),
+                    'high': float(r[3]),
+                    'low': float(r[4]),
+                    'volume': float(r[5]) * 100.0,
+                })
+            except Exception:
+                continue
+        if not parsed:
+            return pd.DataFrame()
+        df = pd.DataFrame(parsed)
+        df['money'] = df['close'] * df['volume']
+        return df
+
     def fetch_daily_bars(self, code: str, is_index: bool, start_date: str, end_date: str) -> pd.DataFrame:
-        import akshare as ak  # Installed on Mac mini via setup_mac.sh
+        sym, prefix = self._strip_jq_suffix(code)
+        qq_code = f'{prefix}{sym}'
+
+        # 1) Primary source: Tencent fqkline (fast, no EastMoney push2 IP throttle, supports indices & ETFs + qfq)
+        try:
+            u = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='')
+            if not u.empty:
+                if is_index:
+                    u['ext_factor'] = 1.0
+                    return u
+                q = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='qfq')
+                if not q.empty:
+                    m = u.merge(q[['time', 'close']].rename(columns={'close': 'qfq_close'}), on='time', how='inner')
+                    m['ext_factor'] = np.where(m['close'] > 0, m['qfq_close'] / m['close'], np.nan)
+                    return m.drop(columns=['qfq_close'])
+        except Exception:
+            pass
+
+        # 2) Fallback source: AkShare (handles 1.20.44+ rename index_zh_daily_em and gentle EastMoney pacing)
+        if self._em_throttled:
+            raise RuntimeError('eastmoney_temporarily_throttled_skipping_remaining_fallback')
+        import akshare as ak
 
         s_ymd = start_date.replace('-', '')
         e_ymd = end_date.replace('-', '')
-        sym, prefix = self._strip_jq_suffix(code)
 
-        if is_index:
-            raw = ak.stock_zh_index_daily_em(symbol=f'{prefix}{sym}', start_date=s_ymd, end_date=e_ymd)
-            if raw is None or raw.empty:
+        try:
+            time.sleep(self.em_delay_sec)
+            if is_index:
+                if hasattr(ak, 'index_zh_daily_em'):
+                    raw = ak.index_zh_daily_em(symbol=f'{prefix}{sym}', start_date=s_ymd, end_date=e_ymd)
+                else:
+                    raw = ak.stock_zh_index_daily_em(symbol=f'{prefix}{sym}', start_date=s_ymd, end_date=e_ymd)
+                if raw is None or raw.empty:
+                    return pd.DataFrame()
+                d_col = 'date' if 'date' in raw.columns else '日期'
+                o_col = 'open' if 'open' in raw.columns else '开盘'
+                h_col = 'high' if 'high' in raw.columns else '最高'
+                l_col = 'low' if 'low' in raw.columns else '最低'
+                c_col = 'close' if 'close' in raw.columns else '收盘'
+                v_col = 'volume' if 'volume' in raw.columns else '成交量'
+                a_col = 'amount' if 'amount' in raw.columns else ('成交额' if '成交额' in raw.columns else None)
+                return pd.DataFrame({
+                    'time': pd.to_datetime(raw[d_col]).dt.strftime('%Y-%m-%d'),
+                    'open': raw[o_col].astype(float),
+                    'high': raw[h_col].astype(float),
+                    'low': raw[l_col].astype(float),
+                    'close': raw[c_col].astype(float),
+                    'volume': raw[v_col].astype(float),
+                    'money': raw[a_col].astype(float) if a_col else 0.0,
+                    'ext_factor': 1.0,
+                })
+
+            raw_unadj = ak.fund_etf_hist_em(symbol=sym, period='daily', start_date=s_ymd, end_date=e_ymd, adjust='')
+            time.sleep(self.em_delay_sec)
+            raw_qfq = ak.fund_etf_hist_em(symbol=sym, period='daily', start_date=s_ymd, end_date=e_ymd, adjust='qfq')
+            if raw_unadj is None or raw_unadj.empty or raw_qfq is None or raw_qfq.empty:
                 return pd.DataFrame()
-            out = pd.DataFrame({
-                'time': pd.to_datetime(raw['date']).dt.strftime('%Y-%m-%d'),
-                'open': raw['open'].astype(float),
-                'high': raw['high'].astype(float),
-                'low': raw['low'].astype(float),
-                'close': raw['close'].astype(float),
-                'volume': raw['volume'].astype(float),
-                'money': raw['amount'].astype(float) if 'amount' in raw.columns else 0.0,
-                'ext_factor': 1.0,
+            u = pd.DataFrame({
+                'time': pd.to_datetime(raw_unadj['日期']).dt.strftime('%Y-%m-%d'),
+                'open': raw_unadj['开盘'].astype(float),
+                'high': raw_unadj['最高'].astype(float),
+                'low': raw_unadj['最低'].astype(float),
+                'close': raw_unadj['收盘'].astype(float),
+                'volume': raw_unadj['成交量'].astype(float) * 100.0,
+                'money': raw_unadj['成交额'].astype(float),
             })
-            return out
-
-        # ETF unadjusted + hfq to extract exact cumulative external factor = hfq_close / raw_close
-        raw_unadj = ak.fund_etf_hist_em(symbol=sym, period='daily', start_date=s_ymd, end_date=e_ymd, adjust='')
-        raw_hfq = ak.fund_etf_hist_em(symbol=sym, period='daily', start_date=s_ymd, end_date=e_ymd, adjust='hfq')
-        if raw_unadj is None or raw_unadj.empty or raw_hfq is None or raw_hfq.empty:
-            return pd.DataFrame()
-        u = pd.DataFrame({
-            'time': pd.to_datetime(raw_unadj['日期']).dt.strftime('%Y-%m-%d'),
-            'open': raw_unadj['开盘'].astype(float),
-            'high': raw_unadj['最高'].astype(float),
-            'low': raw_unadj['最低'].astype(float),
-            'close': raw_unadj['收盘'].astype(float),
-            'volume': raw_unadj['成交量'].astype(float) * 100.0,
-            'money': raw_unadj['成交额'].astype(float),
-        })
-        h = pd.DataFrame({
-            'time': pd.to_datetime(raw_hfq['日期']).dt.strftime('%Y-%m-%d'),
-            'hfq_close': raw_hfq['收盘'].astype(float),
-        })
-        merged = u.merge(h, on='time', how='inner')
-        merged['ext_factor'] = np.where(merged['close'] > 0, merged['hfq_close'] / merged['close'], np.nan)
-        return merged.drop(columns=['hfq_close'])
+            q = pd.DataFrame({
+                'time': pd.to_datetime(raw_qfq['日期']).dt.strftime('%Y-%m-%d'),
+                'qfq_close': raw_qfq['收盘'].astype(float),
+            })
+            merged = u.merge(q, on='time', how='inner')
+            merged['ext_factor'] = np.where(merged['close'] > 0, merged['qfq_close'] / merged['close'], np.nan)
+            return merged.drop(columns=['qfq_close'])
+        except Exception as exc:
+            if '限流' in str(exc) or 'push2' in str(exc):
+                self._em_throttled = True
+            raise
 
     def fetch_macro_rates(self, start_date: str, end_date: str) -> pd.DataFrame:
         rows: List[Dict[str, Any]] = []

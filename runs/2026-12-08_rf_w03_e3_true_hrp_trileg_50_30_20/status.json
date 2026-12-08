@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_e3_true_hrp_trileg_50_30_20",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f4325ca",
+  "updated_at": "2026-12-08T18:20:43Z",
+  "finished_at": "2026-12-08T18:20:43Z",
+  "elapsed_seconds": 6.57,
+  "total_return_pct": 105.57,
+  "max_drawdown_pct": -6.58
+}

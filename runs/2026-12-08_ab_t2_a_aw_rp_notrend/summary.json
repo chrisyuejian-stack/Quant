@@ -1,0 +1,115 @@
+{
+  "total_return_pct": 34.6,
+  "benchmark_return_pct": 20.51,
+  "excess_return_pct": 11.69,
+  "annualized_return_pct": 8.63,
+  "max_drawdown_pct": -13.66,
+  "max_drawdown_date": "2024-09-13",
+  "calmar_ratio": 0.632,
+  "max_underwater_days": 341,
+  "sharpe_rf0": 0.759,
+  "sharpe_rf04": 0.421,
+  "final_value": 134601.4,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": -1.25,
+      "benchmark_pct": -11.38,
+      "excess_pct": 10.12,
+      "max_dd_pct": -9.09
+    },
+    "2024": {
+      "strategy_pct": 12.83,
+      "benchmark_pct": 14.68,
+      "excess_pct": -1.86,
+      "max_dd_pct": -12.18
+    },
+    "2025": {
+      "strategy_pct": 16.16,
+      "benchmark_pct": 17.66,
+      "excess_pct": -1.5,
+      "max_dd_pct": -7.82
+    },
+    "2026": {
+      "strategy_pct": 4.01,
+      "benchmark_pct": 0.78,
+      "excess_pct": 3.23,
+      "max_dd_pct": -7.05
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -7.49,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -13.29
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 45.49,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -7.82
+    }
+  },
+  "trades": {
+    "count": 106,
+    "total_fee": 37.82,
+    "realized_pnl": 14210.76,
+    "buy_count": 64,
+    "sell_count": 42,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/001_all_weather_risk_parity/all_weather_rp_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "vol_window": 60,
+    "trend_window": 0,
+    "equity_cap": 0.55,
+    "defensive_floor": 0.3
+  },
+  "elapsed_seconds": 0.51,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "权益宽基": [
+      "510300.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "债券防御": [
+      "511260.XSHG",
+      "511090.XSHG",
+      "511010.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金海外": [
+      "518880.XSHG",
+      "513100.XSHG",
+      "513500.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全天候风险平价多资产配置 v1",
+    "category": "asset_allocation"
+  },
+  "job_id": "2026-12-08_ab_t2_a_aw_rp_notrend",
+  "code_sha": "0230ab9",
+  "author": "Gemini-Mac"
+}

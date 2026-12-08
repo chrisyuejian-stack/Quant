@@ -12,3 +12,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_ab_t1_d_pure_etf,2026-12-08,Gemini-Mac,651e449,"{""disable_active_stocks"": true}",jq_local,2023-01-03~2026-08-14,56.09%,-21.48%,[T1-AB-D] 单变量D：10万资金纯ETF化（去主动小盘股，预算全转 1000ETF）
 2026-12-08_ab_t1_e_no_conbond,2026-12-08,Gemini-Mac,72dfd40,"{""conbond_fixed_weight"": 0.0}",jq_local,2023-01-03~2026-08-14,91.36%,-20.79%,[T1-AB-E] 单变量E：移除固定 15% 转债仓位（检验假防御转债对净值/回撤的真实影响）
 2026-12-08_ab_t2_0_aw_rp_base,2026-12-08,Gemini-Mac,27236f5,"{""vol_window"": 60, ""trend_window"": 120, ""equity_cap"": 0.55, ""defensive_floor"": 0.3}",jq_local,2023-01-03~2026-08-14,27.45%,-13.59%,[T2-AB-0] 全天候风险平价基线 v1（60日倒数波动率 + 120日趋势过滤 + 30%防御底仓）
+2026-12-08_ab_t2_a_aw_rp_notrend,2026-12-08,Gemini-Mac,0230ab9,"{""vol_window"": 60, ""trend_window"": 0, ""equity_cap"": 0.55, ""defensive_floor"": 0.3}",jq_local,2023-01-03~2026-08-14,34.6%,-13.66%,[T2-AB-A] 单变量A：关闭均线趋势过滤（纯月度等波风险平价对照）

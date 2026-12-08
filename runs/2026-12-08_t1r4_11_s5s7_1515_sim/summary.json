@@ -1,0 +1,85 @@
+{
+  "total_return_pct": -7.25,
+  "benchmark_return_pct": -22.67,
+  "excess_return_pct": 19.93,
+  "annualized_return_pct": -24.3,
+  "max_drawdown_pct": -8.78,
+  "max_drawdown_date": "2026-11-26",
+  "calmar_ratio": -2.769,
+  "max_underwater_days": 41,
+  "sharpe_rf0": -3.14,
+  "sharpe_rf04": -3.598,
+  "final_value": 231865.0,
+  "trading_days": 66,
+  "annual": {
+    "2026": {
+      "strategy_pct": -7.25,
+      "benchmark_pct": -22.67,
+      "excess_pct": 15.41,
+      "max_dd_pct": -8.78
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 64,
+    "total_fee": 486.77,
+    "realized_pnl": -16715.44,
+    "buy_count": 36,
+    "sell_count": 28,
+    "error_count": 0,
+    "warn_count": 358
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "weight_reversal": 0.15,
+    "weight_turnover": 0.15
+  },
+  "elapsed_seconds": 3.3,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.25 (主动小盘防雷与多因子升级研究)",
+    "category": "satellite_alpha"
+  },
+  "job_id": "2026-12-08_t1r4_11_s5s7_1515_sim",
+  "code_sha": "f291ed1",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

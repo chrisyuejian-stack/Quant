@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t1r4_4_quality_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "weight_quality": 0.25
+  },
+  "reconcile_against": null,
+  "notes": "[Track1 Round4 S4 10年] 质量现金流复合因子(ROE+OCF/Rev+毛利率, w=0.25)"
+}

@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t1r4_3_janapr_guard_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "earnings_guard_mode": "jan_apr"
+  },
+  "reconcile_against": null,
+  "notes": "[Track1 Round4 S3 10年] 1月下半+4月双财报雷季空窗扫入511880"
+}

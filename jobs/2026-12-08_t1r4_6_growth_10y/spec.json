@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t1r4_6_growth_10y",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "weight_growth": 0.2
+  },
+  "reconcile_against": null,
+  "notes": "[Track1 Round4 S6 10年] 营收+净利润真实同比成长因子(w=0.20)"
+}

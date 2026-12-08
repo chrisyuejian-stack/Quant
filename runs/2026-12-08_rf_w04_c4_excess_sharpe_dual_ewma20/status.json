@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_c4_excess_sharpe_dual_ewma20",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "6ac5224",
+  "updated_at": "2026-12-08T19:20:54Z",
+  "finished_at": "2026-12-08T19:20:54Z",
+  "elapsed_seconds": 3.5,
+  "total_return_pct": 153.13,
+  "max_drawdown_pct": -11.54
+}

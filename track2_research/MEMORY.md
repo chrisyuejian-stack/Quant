@@ -36,5 +36,7 @@
 - 2026-12-08 [Gemini-Mac] 新建课题 `ideas/001_all_weather_risk_parity/`（`all_weather_rp_v1.py` + `all_weather_rp_v1.meta.json`），采用 `run_monthly` + `g.asset_groups` + `record()` 遥测协议，通过 `tests/test_phase2_allocation_universe.py` 端到端回测与产物预聚合验证。
 - 2026-12-08 [Gemini-Mac] 新增 `all_weather_erc_v2.py`（调用 `models/allocation/` 的 Ledoit-Wolf + Spinu ERC / HRP + 目标波动率 + 偏离带），完成 Round 1 四项对比回测（`2026-12-08_ab_t2_{0,a,b,c}_*`）。
 - 2026-12-08 [Gemini-Mac] 依托 Mac mini 升级后的 `2018+` 全景仓，新建 `all_weather_erc_v3.py`（五象限正交 + 2018 老牌标的 + `get_extras('premium_rate')` QDII 溢价保护）与课题 002 `global_dual_mom_v1.py`（全球 9 路双动量 + 10Y 国债安全港），编写 `tests/test_track2_panoramic_round2.py` 验证通过，并派发 Round 2 八项回测任务（`2026-12-08_t2r2_1..8`）。
+- 2026-12-08 [Gemini-Mac] 修复全栈跨时区 QDII 溢价率 T-1 净值公布时滞（引擎层 `engine/jq_compat.py` 强制 T-2 遮蔽），策略层另存 `all_weather_erc_v4.py` 与 `global_dual_mom_v2.py`（显式区分境内 T-1 与跨时区 QDII T-2），派发 3 项九年核验重跑（`2026-12-08_vfy_t2_{erc_v4_9y,hrp_v4_9y,gdm_v2_9y}`），核验通过后汇总完整 9 年分政体报告。
+
 
 

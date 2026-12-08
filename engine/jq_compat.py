@@ -581,6 +581,19 @@ class JQRuntime:
         codes = [security] if isinstance(security, str) else list(security)
         return self.ds.get_industry(codes, q_date)
 
+    @staticmethod
+    def _is_cross_timezone_qdii(code: str) -> bool:
+        """Cross-border QDII ETFs publish official T-1 NAV after T market open (typically T evening / T+1)."""
+        c = str(code or '')
+        if c.startswith('513'):
+            return True
+        sz_qdii_prefixes = (
+            '159941', '159920', '159605', '159632', '159509', '159501',
+            '159655', '159659', '159696', '159612', '159518', '159529',
+            '159502', '159740', '159792', '159892', '159570', '159636',
+        )
+        return c.startswith(sz_qdii_prefixes)
+
     def get_extras(
         self,
         info: str,
@@ -600,6 +613,27 @@ class JQRuntime:
             frame = self.ds.get_etf_nav_matrix(
                 info, codes, start_date=start_date, end_date=end_dt, count=count
             )
+            # Fail-closed cross-timezone QDII publication lag guard:
+            # At T < 15:00 CST, official QDII unit_nav(T-1) is NOT yet published (US/EU markets
+            # closed overnight and fund managers publish T-1 NAV on T evening / T+1), so mask > T-2.
+            if (
+                not frame.empty
+                and self.options.get('avoid_future_data')
+                and self.context.current_dt is not None
+            ):
+                qdii_cols = [c for c in codes if c in frame.columns and self._is_cross_timezone_qdii(c)]
+                if qdii_cols:
+                    base_ceiling = self._safe_date(None)
+                    prev_two = list(self.ds.get_trade_days(end_date=base_ceiling, count=2))
+                    if len(prev_two) >= 2:
+                        qdii_ceiling = pd.Timestamp(prev_two[-2])
+                        mask_future = frame.index > qdii_ceiling
+                        if mask_future.any():
+                            frame = frame.copy()
+                            frame.loc[mask_future, qdii_cols] = np.nan
+                    else:
+                        frame = frame.copy()
+                        frame[qdii_cols] = np.nan
         else:
             raise NotImplementedError(f'Unsupported get_extras info={info!r}')
         if df:

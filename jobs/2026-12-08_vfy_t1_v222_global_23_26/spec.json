@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-08_vfy_t1_v222_global_23_26",
+  "author": "Gemini-Mac",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.22.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cross_leg_sell_first": true,
+    "defensive_mode": "global_shield"
+  },
+  "reconcile_against": null,
+  "notes": "[T-2无未来函数核验] Track 1 V2.22 global_shield (2023~2026-08) 对照修复前 t1r2_4 (+92.18%/-13.96%)"
+}

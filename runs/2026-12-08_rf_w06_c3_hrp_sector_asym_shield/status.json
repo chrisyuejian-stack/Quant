@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_c3_hrp_sector_asym_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "421682b",
+  "updated_at": "2026-12-08T21:22:13Z",
+  "finished_at": "2026-12-08T21:22:13Z",
+  "elapsed_seconds": 3.77,
+  "total_return_pct": 164.56,
+  "max_drawdown_pct": -15.63
+}

@@ -2,3 +2,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-02_001_v219_reconcile,2026-12-07,Antigravity,c6ff01d,{},jq_local,2023-01-03~2026-08-14,8.07%,-29.58%,V2.19 全样本基线本地对账（Mac mini 首次全量运行）
 2026-12-07_ff56535996d74a81_gui,2026-12-07,User,6ff55ae,{},jq_local,2023-01-03~2026-08-14,8.07%,-29.58%,对照 2026-12-02_001_v219_reconcile:
 2026-12-07_8ca8d107de6c4f94_gui,2026-12-07,User,a3dfe5d,{},jq_local,2023-01-03~2026-08-14,8.07%,-29.58%,
+2026-12-08_001_v219_full_factor_reconcile,2026-12-08,Gemini-Mac,6baaa0a,{},jq_local,2023-01-03~2026-08-14,86.11%,-18.36%,V2.19 全样本真实复权因子（factor_overlay=full）三门校准对账验收

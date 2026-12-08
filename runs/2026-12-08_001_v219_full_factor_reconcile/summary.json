@@ -1,0 +1,145 @@
+{
+  "total_return_pct": 86.11,
+  "benchmark_return_pct": 23.69,
+  "excess_return_pct": 50.46,
+  "annualized_return_pct": 18.89,
+  "max_drawdown_pct": -18.36,
+  "max_drawdown_date": "2024-09-13",
+  "calmar_ratio": 1.029,
+  "max_underwater_days": 351,
+  "sharpe_rf0": 1.042,
+  "sharpe_rf04": 0.822,
+  "final_value": 186110.1,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 3.78,
+      "benchmark_pct": -6.28,
+      "excess_pct": 10.06,
+      "max_dd_pct": -9.98
+    },
+    "2024": {
+      "strategy_pct": 7.66,
+      "benchmark_pct": 1.2,
+      "excess_pct": 6.46,
+      "max_dd_pct": -14.04
+    },
+    "2025": {
+      "strategy_pct": 44.12,
+      "benchmark_pct": 27.49,
+      "excess_pct": 16.64,
+      "max_dd_pct": -13.3
+    },
+    "2026": {
+      "strategy_pct": 15.58,
+      "benchmark_pct": 2.3,
+      "excess_pct": 13.28,
+      "max_dd_pct": -12.02
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -6.78,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -17.86
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 99.65,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -13.3
+    }
+  },
+  "trades": {
+    "count": 518,
+    "total_fee": 1933.48,
+    "realized_pnl": 84910.2,
+    "buy_count": 272,
+    "sell_count": 246,
+    "error_count": 33,
+    "warn_count": 1354
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.19.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 14.76,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "job_id": "2026-12-08_001_v219_full_factor_reconcile",
+  "code_sha": "6baaa0a",
+  "author": "Gemini-Mac",
+  "reconcile": {
+    "passed": false,
+    "verdict": "failed",
+    "tolerances": {
+      "amount": 0.02,
+      "fee": 0.02,
+      "price_pct": 0.001,
+      "return_pp": 0.001
+    },
+    "run_dir": "/Users/chrisyuejianchen/jqsim/Quant/runs/2026-12-08_001_v219_full_factor_reconcile",
+    "ref_prefix": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/backtests/v2.19",
+    "signals": {
+      "ref_rebalance_days": 176,
+      "local_rebalance_days": 176,
+      "common_rebalance_days": 176,
+      "raw_pos_match": "176/176",
+      "raw_pos_mismatches": [],
+      "conf_pos_match": "176/176",
+      "conf_pos_mismatches": [],
+      "raw_sc_match": "176/176",
+      "raw_sc_mismatches": [],
+      "conf_sc_match": "176/176",
+      "conf_sc_mismatches": [],
+      "raw_act_match": "176/176",
+      "raw_act_mismatches": [],
+      "conf_act_match": "176/176",
+      "conf_act_mismatches": [],
+      "coverage_pct": 100.0,
+      "passed": true
+    },
+    "transactions": {
+      "ref_tx_count": 519,
+      "local_tx_count": 518,
+      "unique_ref_orders": 519,
+      "unique_local_orders": 518,
+      "matched_orders": 489,
+      "recall_pct": 94.22,
+      "precision_pct": 94.4,
+      "mean_price_diff_pct": 0.911,
+      "median_price_diff_pct": 0.64,
+      "qty_match_rate": 34.49,
+      "max_qty_diff": 6300.0,
+      "max_amount_diff": 10261.8,
+      "max_fee_diff": 5.16,
+      "order_sequence_match": false,
+      "passed": false
+    },
+    "curve": {
+      "common_days": 876,
+      "local_total_return_pct": 86.11,
+      "ref_total_return_pct": 85.74,
+      "return_diff_pp": 0.37,
+      "daily_return_corr": 0.9915,
+      "annualized_tracking_error_pct": 2.38,
+      "calendar_coverage_pct": 100.0,
+      "calendar_match": true,
+      "max_return_diff_pp": 4.514199999999995,
+      "max_benchmark_diff_pp": 0.005000000000002558,
+      "passed": false
+    }
+  }
+}

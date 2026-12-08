@@ -1,0 +1,25 @@
+{
+  "job_id": "2026-12-08_rf_w08_b3_res_mom_qarp_unthrottled",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v8.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "res_mom_qarp",
+    "weight_mode": "inv_vol",
+    "regime_scale_mode": "none",
+    "hold_num": 8,
+    "vol_window": 60,
+    "mom_window": 120,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "max_per_industry": 2,
+    "equity_vol_target": 0.07,
+    "rebal_band_pct": 0.28
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave08 Track B] 剥离smooth_300过度限流，释放w07_b4特质残差动量IR至7%控波 [2026封存]"
+}

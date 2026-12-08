@@ -1,0 +1,27 @@
+{
+  "job_id": "2026-12-08_rf_w08_d2_downside_eq_corr_commodity_fix",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v8.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "cov_mode": "lw_ewma30",
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "abs_band": 0.05,
+    "rel_band": 0.15,
+    "include_commodity_quad": true
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave08 Track D] 修复w07_d2商品稀释相关性导致防线未触发缺陷(核心五象限计算下行相关性) [2026封存]"
+}

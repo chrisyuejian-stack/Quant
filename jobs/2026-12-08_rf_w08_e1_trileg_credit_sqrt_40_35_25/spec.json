@@ -1,0 +1,28 @@
+{
+  "job_id": "2026-12-08_rf_w08_e1_trileg_credit_sqrt_40_35_25",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v7.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.4,
+    "w_tsmom": 0.35,
+    "w_sector": 0.25,
+    "core_corr_guard_mode": "downside_days",
+    "core_corr_thresh": 0.3,
+    "core_corr_trim": 0.3,
+    "tsmom_universe_mode": "comm11_credit",
+    "tsmom_trend_windows": "48,96,192",
+    "tsmom_select_top_k": 5,
+    "tsmom_concentrate_alpha": 0.45,
+    "tsmom_target_vol": 0.068,
+    "tsmom_ortho_cn_tilt": 0.35,
+    "sector_hrp_cov_mode": "lw_ewma20",
+    "sector_breadth_mode": "sqrt_slot"
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave08 Track E] 40/35/25升级Credit-TSMOM+LW_EWMA20 Sector+sqrt_slot冲击9/9全正年与2.15+夏普 [2026封存]"
+}

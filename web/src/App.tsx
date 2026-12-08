@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, GitCompare, LayoutList, Plus } from 'lucide-react';
 import {
   cancelJob,
@@ -62,11 +62,29 @@ export function App() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const pwa = usePwaInstall();
+  const refreshInFlightRef = useRef(false);
+  const lastDoneCountRef = useRef<number>(-1);
 
-  const refreshAll = useCallback(async () => {
+  const refreshDonePool = useCallback(async () => {
+    try {
+      const doneRes = await getJobs({ status: 'done', limit: 200, offset: 0 });
+      setDonePool(doneRes);
+      setKnownAuthors((prev) => {
+        const s = new Set(prev);
+        doneRes.forEach((x) => s.add(x.job.author));
+        return Array.from(s).sort();
+      });
+    } catch {
+      // Non-fatal background pool refresh
+    }
+  }, []);
+
+  const refreshAll = useCallback(async (forceDonePool = false) => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     try {
       const offset = Math.max(0, (filters.page - 1) * PAGE_SIZE);
-      const [ov, pageRes, doneRes] = await Promise.all([
+      const [ov, pageRes] = await Promise.all([
         getOverview(),
         getJobsPage({
           track: filters.track !== 'all' ? filters.track : undefined,
@@ -76,29 +94,40 @@ export function App() {
           limit: PAGE_SIZE,
           offset,
         }),
-        getJobs({ status: 'done', limit: 200, offset: 0 }),
       ]);
       setOverview(ov);
       setJobs(pageRes.items);
       setTotalJobs(pageRes.total);
-      setDonePool(doneRes);
       setKnownAuthors((prev) => {
         const s = new Set(prev);
         ov.recent_jobs.forEach((x) => s.add(x.job.author));
         pageRes.items.forEach((x) => s.add(x.job.author));
-        doneRes.forEach((x) => s.add(x.job.author));
         return Array.from(s).sort();
       });
       setApiError(null);
       setActiveJobId((prev) => prev || ov.active_job?.job.job_id || pageRes.items[0]?.job.job_id || null);
+
+      const nextDoneCount = ov.stats?.done ?? 0;
+      if (forceDonePool || lastDoneCountRef.current !== nextDoneCount) {
+        lastDoneCountRef.current = nextDoneCount;
+        void refreshDonePool();
+      }
     } catch (err) {
       setApiError((err as Error).message || '请求后端 API 失败');
+    } finally {
+      refreshInFlightRef.current = false;
     }
-  }, [filters]);
+  }, [filters, refreshDonePool]);
 
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (view === 'compare') {
+      void refreshDonePool();
+    }
+  }, [view, refreshDonePool]);
 
   useEffect(() => {
     getStrategies()
@@ -106,15 +135,50 @@ export function App() {
       .catch((err) => setApiError((prev) => prev || (err as Error).message || '读取策略列表失败'));
   }, []);
 
-  // Background adaptive polling: 2.5s when a job is running, 15s when idle
+  // Non-overlapping visibility-aware adaptive polling: 3.5s when active/queued, 15s when idle
   useEffect(() => {
-    const hasRunning = Boolean(overview?.active_job);
-    const intervalMs = hasRunning ? 2500 : 15000;
-    const timer = window.setInterval(() => {
-      refreshAll();
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [overview?.active_job, refreshAll]);
+    let alive = true;
+    let timer: number | undefined;
+    const hasActivity = Boolean(overview?.active_job) || (overview?.stats?.queued ?? 0) > 0;
+    const intervalMs = hasActivity ? 3500 : 15000;
+
+    const schedule = () => {
+      if (!alive) return;
+      timer = window.setTimeout(async () => {
+        if (!alive) return;
+        if (typeof document === 'undefined' || !document.hidden) {
+          await refreshAll();
+        }
+        schedule();
+      }, intervalMs);
+    };
+    schedule();
+
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void refreshAll();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      alive = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
+  }, [overview?.active_job, overview?.stats?.queued, refreshAll]);
+
+  const activeJobStamp = useMemo(() => {
+    if (!activeJobId) return '';
+    const match =
+      jobs.find((x) => x.job.job_id === activeJobId) ||
+      overview?.recent_jobs.find((x) => x.job.job_id === activeJobId) ||
+      (overview?.active_job?.job.job_id === activeJobId ? overview.active_job : undefined);
+    return match ? `${match.job.status}:${match.job.updated_at}:${match.run?.artifact_files?.length ?? 0}` : '';
+  }, [activeJobId, jobs, overview]);
 
   useEffect(() => {
     if (!activeJobId) {
@@ -132,7 +196,7 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, [activeJobId, jobs]);
+  }, [activeJobId, activeJobStamp]);
 
   const doneJobs = useMemo(() => {
     const byId = new Map<string, JobWithRun>();
@@ -162,7 +226,7 @@ export function App() {
     setSyncing(true);
     try {
       await triggerSync();
-      await refreshAll();
+      await refreshAll(true);
     } catch (err) {
       setApiError((err as Error).message || '手动同步失败');
     } finally {

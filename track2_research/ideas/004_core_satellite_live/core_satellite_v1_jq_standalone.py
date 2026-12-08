@@ -37,6 +37,7 @@ import pandas as pd
 import numpy as np
 import datetime
 import math
+import time
 
 
 __QUANT_META__ = {
@@ -660,6 +661,10 @@ def _record_unified_telemetry(context):
 # ============================================================
 
 def rebalance_core_hrp(context):
+    _is_first_core = not getattr(g, 'core_initialized', False)
+    _t0 = time.time() if _is_first_core else 0.0
+    if _is_first_core:
+        log.info('[首日诊断] Core HRP 开始执行')
     w_core = float(np.clip(getattr(g, 'core_weight', 0.78), 0.0, 1.0))
     if w_core <= 1e-6:
         g.core_risk_targets = {}
@@ -767,6 +772,8 @@ def rebalance_core_hrp(context):
     # 阶段 3：最后将闲置现金扫入 511880
     _buy_mmf_last_if_needed(context, cash_proxy, target_mmf_val, proxy_px, min_diff=eff_band_val)
     _record_unified_telemetry(context)
+    if _is_first_core:
+        log.info('[首日诊断] Core HRP 建仓完成，耗时 %.2fs' % (time.time() - _t0))
 
 
 # ============================================================
@@ -927,14 +934,18 @@ def rebalance_satellite_daily(context):
         return
 
     signal_date = to_date_safe(context.previous_date)
-    if g.day_count == 0:
-        log.info('[Satellite] 首日冷启动预热宏观/转债/拥挤度缓存（约30~60秒，后续调仓将秒级完成）...')
+    _is_first_sat = (g.day_count == 0)
+    _ts0 = time.time() if _is_first_sat else 0.0
+    if _is_first_sat:
+        log.info('[首日诊断] Satellite 开始预热宏观/转债/拥挤度缓存...')
     try:
         market_state = get_market_state(signal_date)
         allocation = get_target_allocation(market_state)
     except Exception as e:
         log.error('Satellite Kernel 信号计算异常，明日自动重试: %s' % e)
         return
+    if _is_first_sat:
+        log.info('[首日诊断] Satellite Market State 完成，累计耗时 %.2fs' % (time.time() - _ts0))
 
     total_val = float(context.portfolio.total_value)
     sat_val = total_val * w_sat
@@ -1034,6 +1045,8 @@ def rebalance_satellite_daily(context):
     # 阶段 3：最后将合池余钱扫入 511880
     _buy_mmf_last_if_needed(context, cash_proxy, target_mmf_val, proxy_px, min_diff=max(2000.0, eff_min_etf_trade))
     _record_unified_telemetry(context)
+    if _is_first_sat:
+        log.info('[首日诊断] Satellite 首日建仓全部完成，总耗时 %.2fs' % (time.time() - _ts0))
 
     g.day_count += 1
 
@@ -1101,11 +1114,24 @@ def apply_confirmation_delay_online(name, raw_value, attack_periods, defend_peri
 # ============================================================
 
 def get_market_state(signal_date):
+    _diag = (getattr(g, 'day_count', 1) == 0)
     # Layer1：总仓位（四个信号，失败返回None）
+    _t = time.time()
     score_liq = get_liquidity_score(signal_date)
+    if _diag:
+        log.info('[首日诊断]   liq=%s (%.2fs)' % (score_liq, time.time() - _t))
+    _t = time.time()
     score_margin = get_margin_score(signal_date)
+    if _diag:
+        log.info('[首日诊断]   margin=%s (%.2fs)' % (score_margin, time.time() - _t))
+    _t = time.time()
     score_conbond = get_conbond_score(signal_date)
+    if _diag:
+        log.info('[首日诊断]   conbond=%s (%.2fs)' % (score_conbond, time.time() - _t))
+    _t = time.time()
     score_trend = get_trend_score(signal_date)   # [V2.9] 第四个信号：价格趋势
+    if _diag:
+        log.info('[首日诊断]   trend=%s (%.2fs)' % (score_trend, time.time() - _t))
 
     # [V2.9] 失败即保守：四信号中失败>=2个触发强制防御
     layer1_signals = [score_liq, score_margin, score_conbond, score_trend]
@@ -1133,8 +1159,14 @@ def get_market_state(signal_date):
     )
 
     # Layer2A：小盘 vs 成长
+    _t = time.time()
     score_rel = get_relative_strength_score(signal_date)
+    if _diag:
+        log.info('[首日诊断]   rel_strength=%s (%.2fs)' % (score_rel, time.time() - _t))
+    _t = time.time()
     score_turnover = get_turnover_score(signal_date)
+    if _diag:
+        log.info('[首日诊断]   turnover=%s (%.2fs)' % (score_turnover, time.time() - _t))
     layer2_score_total = safe_score(score_rel) + safe_score(score_turnover)
     raw_smallcap_weight = map_smallcap_weight(layer2_score_total)
 
@@ -1410,34 +1442,51 @@ def get_conbond_score(signal_date):
 
         missing_days = [d for d in sampled_days if date_to_str(d) not in g.cb_day_cache]
         if len(missing_days) >= 3:
-            # 聚宽云端批量预热（每批5日约2000行 < 4000行上限），将首日306次SQL降至~60次，结果100%一致
-            for i in range(0, len(missing_days), 5):
-                chunk = missing_days[i:i + 5]
+            # 聚宽云端安全批量预热（每批3日约1500行 < 3000行上限；首批异常或超4秒立即熔断退回单日查询）
+            _batch_hits = 0
+            for i in range(0, len(missing_days), 3):
+                chunk = missing_days[i:i + 3]
+                chunk_strs = [date_to_str(d) for d in chunk]
+                _tb = time.time()
                 try:
                     qc = query(
                         bond.CONBOND_DAILY_CONVERT.date,
                         bond.CONBOND_DAILY_CONVERT.convert_premium_rate,
-                    ).filter(bond.CONBOND_DAILY_CONVERT.date.in_(chunk))
+                    ).filter(bond.CONBOND_DAILY_CONVERT.date.in_(chunk_strs))
                     dfc = bond.run_query(qc)
                     qp = query(
                         bond.CONBOND_DAILY_PRICE.date,
                         bond.CONBOND_DAILY_PRICE.close,
-                    ).filter(bond.CONBOND_DAILY_PRICE.date.in_(chunk))
+                    ).filter(bond.CONBOND_DAILY_PRICE.date.in_(chunk_strs))
                     dfp = bond.run_query(qp)
-                    if (dfc is not None and not dfc.empty and len(dfc) < 3900
-                            and dfp is not None and not dfp.empty and len(dfp) < 3900):
+                    _dt_b = time.time() - _tb
+                    if (dfc is not None and not dfc.empty and len(dfc) < 2900
+                            and dfp is not None and not dfp.empty and len(dfp) < 2900):
                         dfc = dfc.copy()
                         dfp = dfp.copy()
                         dfc['_dk'] = dfc['date'].apply(date_to_str)
                         dfp['_dk'] = dfp['date'].apply(date_to_str)
                         prem_med = dfc.groupby('_dk')['convert_premium_rate'].median().to_dict()
                         px_med = dfp.groupby('_dk')['close'].median().to_dict()
-                        for d in chunk:
-                            dk = date_to_str(d)
+                        _matched = 0
+                        for dk in chunk_strs:
                             if dk in prem_med and dk in px_med:
                                 g.cb_day_cache[dk] = (prem_med[dk], px_med[dk])
-                except Exception:
-                    pass
+                                _matched += 1
+                        _batch_hits += _matched
+                        if i == 0 and (_matched == 0 or _dt_b > 4.0):
+                            log.info('[首日诊断]   conbond 首批批量预热未达速(matched=%d, %.2fs)，自动切回单日查询' % (_matched, _dt_b))
+                            break
+                    elif i == 0:
+                        log.info('[首日诊断]   conbond 首批批量返回超限或空(c=%s, p=%s)，自动切回单日查询'
+                                 % (len(dfc) if dfc is not None else -1, len(dfp) if dfp is not None else -1))
+                        break
+                except Exception as _be:
+                    if i == 0:
+                        log.info('[首日诊断]   conbond 批量预热异常(%s)，自动切回单日查询' % _be)
+                        break
+            if getattr(g, 'day_count', 1) == 0:
+                log.info('[首日诊断]   conbond 批量预热命中 %d/%d 日' % (_batch_hits, len(missing_days)))
 
         for d in sampled_days:
             # [FIX V2.4] 增量缓存：每个采样日的中位数只算一次，跨调仓日复用

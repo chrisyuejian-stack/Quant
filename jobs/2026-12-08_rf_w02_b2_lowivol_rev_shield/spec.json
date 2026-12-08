@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_b2_lowivol_rev_shield",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "lowivol_rev_shield",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "use_regime_shield": true,
+    "regime_ma_window": 120,
+    "bear_equity_cap": 0.3
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track B] 低IVOL+低换手+20d反转+中证1000 MA120熊市盾牌(挽救b3探索期回撤) [2026封存]"
+}

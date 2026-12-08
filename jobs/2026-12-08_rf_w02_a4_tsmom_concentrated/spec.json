@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_a4_tsmom_concentrated",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm9",
+    "trend_windows": "60,120,240",
+    "rebalance_freq": "monthly",
+    "concentrate_budget": true,
+    "max_single_weight": 0.35,
+    "target_vol_ann": 0.075
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track A] TSMOM v2 主动风险再集中(正趋势资产吸收闲置预算, 7.5%目标波封顶) [2026封存]"
+}

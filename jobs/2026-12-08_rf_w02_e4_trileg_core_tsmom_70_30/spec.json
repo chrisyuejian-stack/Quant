@@ -1,0 +1,17 @@
+{
+  "job_id": "2026-12-08_rf_w02_e4_trileg_core_tsmom_70_30",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.7,
+    "w_tsmom": 0.3,
+    "w_sector": 0.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track E] 纯Core(70%)+TSMOM(30%)双腿耦合对照(剥离行业轮动检验最小回撤极限) [2026封存]"
+}

@@ -59,6 +59,13 @@
 - 2026-12-08 [User / Gemini-Laptop] **正式立项并验收课题 004 `004_core_satellite_live`（单文件合一实盘形态）**：面向 10~30 万个人实盘资金，放弃双账户拆跑，将 `78% HRP v4 (w60/b05)` 与主线一已接收的 `22% V2.24 UltraSat MMF`（`track1_live/strategy/adaptive_satellite_v2.24_ultrasat_jq.py`）合并进单一零外部依赖聚宽文件 `core_satellite_v1_jq_standalone.py`（合池 `511880` 现金管理）。4 项 Mac mini 真账户验证全绿（25 万 9 年 `+109.56%/-6.17%`，10 万 9 年 `+104.31%/-5.73%`，23~26 对账窗 `+62.18%/-4.30%`，26H2 模拟盘窗 `-1.65%/-2.37%`，全部 0 报错 0 拒单）；同步在 PR #50–#52 修复聚宽 `from jqdata import *` 覆盖内置 `sum` 与首日冷启动 6 倍提速（未经交叉审阅；依据：`origin/runner-results:d545fd0`、`tests/test_core_satellite_v1_jq.py`）。
 - 2026-12-08 [User / Gemini-Laptop] **完成课题 005（方向 3）低利率债熊压力测试与久期/抗通胀结构 12 项实证（`9f9067d`）**：确诊原版 `HRP v4` 存在低利率末期 10Y 仓位高达 `67.7%`（含 QDII 溢价倒灌）的债熊左尾隐患（S2 `+130bp` 急杀回撤 `-8.77%`）；确认 **`B4 长债权重硬顶 30% → 短融 511360/货币`** 为低利率时代最优结构防线（砍半 S1/S2/S3 债熊损失至 `-1.84% / -4.55% / -4.12%`，低息反事实年化 `7.29%` 反超基线 `7.16%`，12 年 Sharpe `1.854`）；确认 **`B6 抗通胀商品扩容`** 在 2020–2026 通胀/加息周期有效（12/12 全正、现代窗年化 `9.78%`）；**否决 `B7` 非港发达 QDII（回撤 `-7.85%`）与纯 `B2/B3` 债波下限**。未经交叉审阅（依据：`origin/runner-results:runs/2026-12-08_t2d3_*/summary.json`）。
 - 2026-12-08 [User / Gemini-Laptop] **正式定稿 `core_satellite_v2_jq_standalone.py`（`main` @ `3dbff69`）取代 `v1` 作为最终实盘上线候选**：方向 3 `B4` + 方向 1 `S5+S7 (0.15/0.15)` 强强联合实现“免费买债熊保险并倒赚年化 +0.55%”——9 年 `+119.09%/-6.22%`（**9/9 全正年**, Calmar `1.485`, Sharpe `1.597`），23~26 `+62.27%/-4.36%`（700 笔 0 拒单），期末 10Y 敞口从 `52.09%` 压降至 `22.42%`（`511360` 盾牌 `29.21%`），三大债熊情景左尾全面腰斩。未经交叉审阅（依据：`origin/runner-results:runs/2026-12-08_cs_v2_78_22_250k_*/summary.json`）。
+- 2026-12-08 [Gemini-Laptop] **完成 Quant Research Factory Wave 1（18 项）收割与深度复盘并派发 Wave 2（19 项）**（未经交叉审阅；依据：`docs/research_factory/registry.csv`、`docs/research_factory/LEADERBOARD.md`、`origin/runner-results:runs/2026-12-08_rf_w01_*`）：
+  - **收割器修复**：修正 `tools/factory_audit.py` 中 `git ls-tree ... runs/` 缺斜杠、R2 `curve.json` 字段解析（`total_value`/`strategy_ret`）、`curl` 请求头与失败记录补录，现完整计算全部 18 项与 `BENCHMARK_V2` 日频相关性及 20% 拼装 ΔSharpe；
+  - **Track A（TSMOM CTA-Lite）全线晋级**：`a2_tsmom_comm9`（11年 `+111.28%`, 年化 `+7.06%`, MaxDD `-9.30%`, Sharpe `1.498`, `11/11` 正年, 15/15 标的全部正实现盈亏）与 `BENCHMARK_V2` 相关性仅 `0.658`（验证期 `23~25` 降至 `0.529`），**20% 拼装抬升 `V2` Sharpe +0.0979**（30% 拼装抬升 +0.141 且 MaxDD 降至 `-6.17%`）；`a1`（`core5`）Sharpe `1.586`（ΔSharpe `+0.0846`）；发现 `a4`（`target_vol_ann=0.10`）因 `comm9` 实际年化波动仅 ~4.7% 而未触发；
+  - **Track B 证伪与重构**：`b1_midcap_quality`（`-45.6%`, `-70.99%` DD）与 `b2_pead_accel`（`-50.7%`, `-65.49%` DD）双政体失效淘汰（原因：无行业中性导致 2020–24 集中踩中地产/周期价值陷阱，以及顺盈利+20日正动量在 A 股追高接盘）；`b3_low_ivol_bab`（跑赢中证1000 `+69.4%` 但探索期 `-4.9%`）与 `b4_cashcow_lowvol`（`+102.9%`, 跑赢沪深300 `+45.1%`, 但无择时/控波导致 `-29.4%` DD）揭示真正超额来自低波现金牛与低特质波动率。Wave 2 新建 `track_b_ortho_alpha_v2.py` 注入 **20d 短期反转 + MA120 熊市切短融盾牌 + 申万行业限 2 只 + 10% 事前控波**；
+  - **Track C 晋级与淘汰**：`c1_sector_sharpe2`（年化 `+17.64%`, Sharpe `0.930`, 探索 `+79.8%` / 验证 `+138.3%`, 与 `V2` 相关 `0.565`, 与 `a2` 相关 `0.445`）与 `c3_sector_lowcrowd2`（`+16.89%`, Sharpe `0.905`）晋级；淘汰高频 R² 轮动 `c2`（1,382 笔过拟合换手）与宽基风格轮动 `c4`（探索期 `-2.4%`）；Wave 2 对 `c1` 执行 ±20% 窗口扰动（48d/72d）、2x 成本+Top3 及 14% 控波+MA120 大盘盾牌（压降 `-27.5%` 回撤）；
+  - **Track D 修复重启**：Wave 1 `d1..d3` 因 `apply_qdii_premium_guard()` 参数名误用报错失败，新建 `track_d_core_next_v2.py` 修复签名并补充非空 `prem_map` 单测门禁，Wave 2 重跑 `B4+B6`、`CVaR95` 与相关性飙升防御；
+  - **Track E 三腿耦合挑战**：Wave 1 `e2`（70/30）确认单纯加大微盘卫星拉大回撤（`-8.37%`）且降 Sharpe（`1.432`）；`e3`（长债顶 25%）微胜（Calmar `1.229`, Sharpe `1.594`）；数学拼装 `(65% V2 + 25% a2 + 10% c1)` 年化升至 `+9.48%`、MaxDD 降至 `-6.57%`、Calmar 跃升 `1.442`。Wave 2 新建全 ETF 三腿耦合实盘模拟策略 `track_e_trileg_portfolio_v1.py`，直面 25 万真账户实测 `60/25/15`、`50/30/20` 与 `70/30/0`。
 
 ## 待办
 - [x] 汇总 Round 2（`2026-12-08_t2r2_1..8`）及 T-2 核验（`vfy_t2_*`）9 年跨政体回测结果
@@ -68,12 +75,14 @@
 - [x] **[高]** 合成并验收 `Core+Satellite` 一体化聚宽直贴单文件 v1（`core_satellite_v1_jq_standalone.py`）10 万~25 万真账户 4 项回测（全绿 0 拒单）
 - [x] **[高]** 完成课题 005（方向 3）低利率债熊压力测试与久期/抗通胀结构 12 项单变量实证
 - [x] **[高]** 结合方向 3（`B4 长债顶30%→短融 511360`）与方向 1（已接收 `V2.25` 主动小盘 `S5 反转 0.15 + S7 低换手 0.15`）合成 `core_satellite_v2_jq_standalone.py` 并完成 4 项真账户对比验收（`cs_v2_78_22_250k_{10y,9y,23_26,sim}` 全绿完胜 `v1`）
+- [x] **[Factory]** 完成 Quant Research Factory Wave 1（18 项）收割入账并派发 Wave 2（19 项，A4/B4/C4/D3/E4，全过 AST+前缀截断+2026 封存门禁）
 - [ ] **[高]** 待聚宽云端恢复后，User 在聚宽跑 `core_satellite_v2_jq_standalone.py`（`2023-01-03 ~ 2026-08-14`, `25万`），与 Mac mini **`+62.27% / -4.36% / 700 笔`** 完成双端对账后上模拟盘
 
 
 ## 开放问题
 - 2026-12-08 [Gemini-Mac] 有了真正负相关的 10Y 国债承接后，全天候叠加 120d 趋势过滤（`T2R2-4`）是否会从 Round 1 的负贡献反转为正贡献？**已证伪**：无论是对权益还是对利率债，120d 均线过滤均拉低收益并扩大回撤。
 - 2026-12-08 [Gemini-Mac] 10 万实盘小资金下，`511260` / `511880` 单手约 1 万元的整手颗粒度是否对风险平价/双动量造成显著现金拖累？12 年实测 `+134.82% / -4.33%` 及一体单文件 10 万 vs 25 万 9 年 `+104.31%` vs `+109.56%` 证明即便在 10 万下限依然极稳（年化摩擦仅 ~0.31%）。
+- 2026-12-08 [Gemini-Laptop] 全 ETF 三腿耦合组合（`Core + TSMOM + 18行业夏普动量`）在真账户合并调仓、手续费与整手舍入约束下，能否正面跑赢含主动微盘的 `BENCHMARK_V2`？待 Wave 2 `rf_w02_e2..e4` 实证。
 
 ## 工作日志
 - 2026-11-30 [Claude] 初始化主线二目录结构与想法模板 `ideas/_template/`
@@ -90,6 +99,7 @@
 - 2026-12-08 [Gemini-Laptop] 按 User “先方向 3 后方向 1”指令立项课题 005（`ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py`，PR #54），完成 12 项实证回测（`9f9067d`）及三大合成低利率债熊压力测试：`B4 长债顶30%→短融` 以 `0.29%/年` 保费将债熊左尾砍半（S1 `-4.64%→-1.84%`, S2 `-8.77%→-4.55%`, S3 `-7.58%→-4.12%`）并在降息 `-1.5%/年` 反事实下反超基线；`B6 商品扩容` 实现 12/12 全正与 2020–26 现代窗 `9.78%` 年化；`B7` 发达非港 QDII 与纯债波下限被证伪。同步启动方向 1（`V2.25` 主动小盘 Round 4 八项十年单变量消融，PR #55）。
 - 2026-12-08 [Gemini-Laptop] 基于方向 3 冠军 `B4 长债硬顶 30% → 短融 511360` 与已接收的主线一方向 1 冠军（`V2.25` 主动小盘 `S5 反转 0.15 + S7 低换手 0.15`，零额外 API 调用），新建一体化实盘单文件 `ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py`（+ `.meta.json` + 单测 `tests/test_core_satellite_v2_jq.py` 2/2 通过，显式隔离 `511360` Core 短融盾牌与 `511880` 合池现金），并派发 4 项真账户对比验证（`2026-12-08_cs_v2_78_22_250k_{10y,9y,23_26,sim}`）。
 - 2026-12-08 [Gemini-Laptop] 验收 `cs_v2_78_22_250k_*` 全部 4 项真账户回测（`origin/runner-results:9cc45e6`，0 报错 0 拒单）并正式定稿 **`core_satellite_v2_jq_standalone.py`**（`main` @ `3dbff69`）：9 年 **`+119.09% / -6.22%`**（9/9 全正年, Calmar `1.485`, Sharpe `1.597`, 比 `v1` 高 +9.53pp），23~26 `+62.27%/-4.36%`（700 笔），10 年 `+115.38%/-7.27%`（2017 `+2.77%`），且 2026-12 期末 10Y 仓位精确锁在 `22.42%`（`511360` 盾牌 `29.21%`）使三大债熊左尾冲击腰斩。
+- 2026-12-08 [Gemini-Laptop] 收割 Quant Research Factory Wave 1 全 18 项任务（`tools/factory_audit.py` 修复树列举/R2 `curve.json` 解析/失败记录补录，更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`），完成 Track A/B/C/D/E 复盘并新建 `track_a_tsmom_cta_v2.py`、`track_b_ortho_alpha_v2.py`、`track_c_sector_etf_v2.py`、`track_d_core_next_v2.py`、`track_e_trileg_portfolio_v1.py`，派发 Wave 2 共 19 项任务（全部截止 `2025-12-31`）。
 
 
 

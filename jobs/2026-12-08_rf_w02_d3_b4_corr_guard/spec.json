@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_rf_w02_d3_b4_corr_guard",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_d_core_next_v2.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "max_long_bond_weight": 0.3,
+    "commodity_mode": "gold_only",
+    "corr_spike_guard": true,
+    "corr_spike_thresh": 0.28
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track D] 修复QDII接口后重测 Core升级 B4 + 跨资产相关性飙升(>0.28)缩仓25%转短融 [2026封存]"
+}

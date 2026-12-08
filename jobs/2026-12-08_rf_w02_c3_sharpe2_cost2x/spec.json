@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_c3_sharpe2_cost2x",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_c_sector_etf_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "sharpe_mom",
+    "lookback_win": 60,
+    "abs_ma_window": 60,
+    "top_k": 3,
+    "rebalance_weeks": 2,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track C] c1 双倍滑点佣金摩擦压力 + Top3分散稳定性检验 [2026封存]"
+}

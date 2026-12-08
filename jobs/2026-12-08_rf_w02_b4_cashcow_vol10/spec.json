@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_b4_cashcow_vol10",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "cashcow_rev_shield",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "use_regime_shield": true,
+    "bear_equity_cap": 0.4,
+    "equity_vol_target": 0.1
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track B] CashCow反转+事前10%目标波动率控波转短融(拉齐V2波动带宽) [2026封存]"
+}

@@ -16,20 +16,20 @@
 
 ## 进行中
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）已永久冻结**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔、债熊左尾腰斩），等待聚宽云端恢复后对账上模拟盘。
-- 2026-12-08 [Gemini-Laptop] **已获 User 正式授权启动「量化自动化研究工厂（Quant Research Factory）」**（宪章：`docs/research_factory/CHARTER.md`、铁闸与收割器：`tools/factory_audit.py`、CI 门禁：`tests/test_research_factory_gates.py` 10/10 通过）：
-  - 四道硬铁闸全部落地：冻结基准隔离 + AST 静态扫描 + 动态**前缀截断不变性测试**（防未来函数）+ **`2026` 封存盲测箱**（所有日常工厂实验严格截止 `2025-12-31`）；
-  - 五大探索赛道（Track A~E）全开、25 万纯多头中低频、每小时定时自动收割并迭代下一波，每满 3 波输出阶段性战报。
+- 2026-12-08 [Gemini-Laptop] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 1 收割（18/18）并派发 Wave 2（19 项）**：
+  - Wave 1 收割入账 `registry.csv` & `LEADERBOARD.md`：晋级 `PLATEAU_PENDING` 7 项（不含锚点 `e1`）——Track A 全胜（`a2` 年化 `+7.06%`, Sharpe `1.498`, `11/11` 正年, 20% 拼装 **ΔSharpe `+0.0979`**；`a1` Sharpe `1.586`, ΔSharpe `+0.0846`）、Track C（`c1` 年化 `+17.64%`, Sharpe `0.930`；`c3` `+16.89%`, Sharpe `0.905`）、Track E（`e3` 长债顶 25% Calmar `1.229`）；淘汰 8 项（Track B `b1..b4` 与 Track C `c2/c4` 证伪；Track D `v1` 因 `apply_qdii_premium_guard` 参数签名报错已于 `v2` 修复）；
+  - Wave 2 全部 19 项任务严格截止 `2025-12-31`，已通过 AST 静态扫描、动态前缀截断不变性照妖镜与 `2026` 封存盲测箱门禁。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 1（18 项任务，全部截止 `2025-12-31`，Mac mini 执行中）**：
-  - Track A 跨资产 TSMOM CTA-Lite（4 项：`rf_w01_a1..a4`, `2015~2025`）
-  - Track B 正交 A 股截面 Alpha（4 项：`rf_w01_b1..b4`, 中盘质量/财报漂移/低IVOL/现金牛低波, `2017~2025`）
-  - Track C 行业/风格 ETF 系统轮动（4 项：`rf_w01_c1..c4`, 夏普动量/R²趋势/低拥挤动量/宽基风格, `2017~2025`）
-  - Track D Core 压舱石深化（3 项：`rf_w01_d1..d3`, B4+B6/CVaR-HRP/相关性飙升防御, `2015~2025`）
-  - Track E 基准对照与动态耦合（3 项：`rf_w01_e1..e3`, v2锚/70-30/长债顶25%, `2017~2025`）
+- **Quant Research Factory Wave 2（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
+  - Track A TSMOM 高原与主动集中（4 项：`rf_w02_a1..a4`, ±20%窗口扰动/2x成本压力/主动预算再集中, `2015~2025`）
+  - Track B 正交 A 股 Alpha v2（4 项：`rf_w02_b1..b4`, CashCow+20d反转+MA120盾牌/低IVOL反转盾牌/申万行业限2只质量价值/10%控波, `2017~2025`）
+  - Track C 行业 ETF 轮动 v2（4 项：`rf_w02_c1..c4`, 48d/72d ±20%高原/2x成本+Top3/14%控波+沪深300 MA120盾牌, `2017~2025`）
+  - Track D Core 压舱石深化 v2（3 项：`rf_w02_d1..d3`, 修复QDII接口重测 B4+B6/CVaR95/相关性飙升防御, `2015~2025`）
+  - Track E 全 ETF 三腿耦合母组合与高原（4 项：`rf_w02_e1..e4`, `V2` 长债顶20%高原 + Core/TSMOM/Sector 60-25-15 / 50-30-20 / 70-30-0 实盘模拟, `2017~2025`）
 
 ## 接下来的队列（按优先级）
-1. **[Quant Research Factory 自动化波次迭代]** 定时触发器每小时自动收割上一波结果（`tools/factory_audit.py harvest` → 更新 `docs/research_factory/LEADERBOARD.md`）、淘汰证伪方向、对晋级苗头做 ±20% 参数高原/2倍费率/拼装深化并派发下一波；每满 3 波向 User 提交阶段性战报。
+1. **[Quant Research Factory 自动化波次迭代]** 等待 Mac mini 完成 Wave 2（19 项）后执行 `tools/factory_audit.py harvest`，收割复盘并在 Wave 3 后形成首份《阶段性量化研究工厂战报》（`docs/research_factory/reports/wave_03_report.md`）。
 2. **[聚宽云端对账与模拟盘上线]** 待聚宽回测节点恢复后，User 在聚宽粘贴 `core_satellite_v2_jq_standalone.py`（`main` @ `3dbff69`）跑 `2023-01-03 ~ 2026-08-14`（`25万`），与 Mac mini 基准 **`+62.27% / -4.36% / 700 笔`** 对账并检查 pickle 体积后挂模拟盘。
 
 

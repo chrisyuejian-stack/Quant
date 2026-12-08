@@ -1,0 +1,20 @@
+{
+  "job_id": "2026-12-08_rf_w02_b3_ind_neutral_qval",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "ind_neutral_qval",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "max_per_industry": 2,
+    "use_regime_shield": true,
+    "bear_equity_cap": 0.3
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave02 Track B] 申万一级行业限持2只+中盘质量价值+20d反转+熊市盾牌(验证行业分散能否挽救b1) [2026封存]"
+}

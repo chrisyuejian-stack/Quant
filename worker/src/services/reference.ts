@@ -65,12 +65,12 @@ function normalizePoints(raw: [string, number][]): [string, number][] {
   return Array.from(byDate.entries()).sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-async function fetchTencentDaily(symbol: string): Promise<[string, number][]> {
+async function fetchTencentWindow(symbol: string, start: string, end: string): Promise<[string, number][]> {
   const isHk = symbol.startsWith("hk");
   // 注意：腾讯日线接口单次最大条数上限为 2000（传 >2000 会返回 msg="param error"）
   const endpoint = isHk
-    ? `https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=${symbol},day,2019-01-01,2030-12-31,2000,qfq`
-    : `https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=${symbol},day,2019-01-01,2030-12-31,2000`;
+    ? `https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=${symbol},day,${start},${end},1800,qfq`
+    : `https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=${symbol},day,${start},${end},1800`;
   const resp = await fetch(endpoint, {
     headers: { "User-Agent": "Mozilla/5.0 QuantLab/1.0" },
     cf: { cacheTtl: 3600 },
@@ -93,7 +93,17 @@ async function fetchTencentDaily(symbol: string): Promise<[string, number][]> {
       }
     }
   }
-  const clean = normalizePoints(out);
+  return out;
+}
+
+async function fetchTencentDaily(symbol: string): Promise<[string, number][]> {
+  // 分两段并行拉取（2014~2019 + 2020~2030，每段约 1500 条 < 2000 上限），覆盖 10~12 年长回测起点；
+  // 较晚发布的指数（如 2020 年才有的科创 50）前段允许为空，自动无缝衔接。
+  const [early, recent] = await Promise.all([
+    fetchTencentWindow(symbol, "2014-01-01", "2019-12-31").catch(() => [] as [string, number][]),
+    fetchTencentWindow(symbol, "2020-01-01", "2030-12-31"),
+  ]);
+  const clean = normalizePoints([...early, ...recent]);
   if (clean.length < 5) {
     throw new Error(`Insufficient Tencent kline bars (${clean.length}) for ${symbol}`);
   }
@@ -104,7 +114,7 @@ async function fetchYahooDaily(symbol: string): Promise<[string, number][]> {
   let lastErr: unknown = null;
   for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
     try {
-      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=10y`;
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=15y`;
       const resp = await fetch(url, {
         headers: { "User-Agent": "Mozilla/5.0 QuantLab/1.0" },
         cf: { cacheTtl: 3600 },

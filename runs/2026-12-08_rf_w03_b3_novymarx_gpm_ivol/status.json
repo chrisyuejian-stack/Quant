@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_b3_novymarx_gpm_ivol",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "63a643d",
+  "updated_at": "2026-12-08T18:18:37Z",
+  "finished_at": "2026-12-08T18:18:37Z",
+  "elapsed_seconds": 31.33,
+  "total_return_pct": 6.05,
+  "max_drawdown_pct": -38.6
+}

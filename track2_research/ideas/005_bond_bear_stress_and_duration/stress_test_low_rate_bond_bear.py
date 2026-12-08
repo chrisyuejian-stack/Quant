@@ -100,38 +100,35 @@ def fetch_artifact(job_id: str, name: str) -> dict | None:
         return None
 
 
-def compute_avg_and_latest_buckets(pos_json: dict | None) -> Tuple[Dict[str, float], Dict[str, float]]:
+def compute_latest_buckets(pos_json: dict | None) -> Dict[str, float]:
     if not pos_json:
-        return {}, {}
-    rows = pos_json.get('days') or pos_json.get('positions') or pos_json.get('snapshots') or []
-    if not isinstance(rows, list) or not rows:
-        return {}, {}
-    totals: Dict[str, float] = {}
-    latest: Dict[str, float] = {}
-    n = 0
-    for day in rows:
-        items = day.get('holdings') or day.get('positions') or day.get('items') or []
-        day_map: Dict[str, float] = {}
-        used = 0.0
-        for it in items:
-            code = it.get('code') or it.get('security')
-            w = it.get('weight')
-            if w is None and it.get('weight_pct') is not None:
-                w = float(it['weight_pct']) / 100.0
-            if not code or w is None:
-                continue
-            wf = float(w)
-            b = BUCKET_MAP.get(code, 'short_cash')
-            day_map[b] = day_map.get(b, 0.0) + wf
-            used += wf
-        if used < 1.0:
-            day_map['short_cash'] = day_map.get('short_cash', 0.0) + (1.0 - used)
-        for k, v in day_map.items():
-            totals[k] = totals.get(k, 0.0) + v
-        latest = day_map
-        n += 1
-    avg = {k: v / max(n, 1) for k, v in totals.items()}
-    return avg, latest
+        return {}
+    snap = pos_json.get('latest_snapshot') or []
+    items = snap if isinstance(snap, list) else (snap.get('positions') or snap.get('holdings') or [])
+    w: Dict[str, float] = {}
+    used = 0.0
+    for it in items:
+        code = it.get('code') or it.get('security')
+        wt = it.get('weight_pct')
+        wf = float(wt) / 100.0 if wt is not None else float(it.get('weight', 0.0))
+        if not code:
+            continue
+        b = BUCKET_MAP.get(code, 'short_cash')
+        w[b] = w.get(b, 0.0) + wf
+        used += wf
+    if used < 1.0:
+        w['short_cash'] = w.get('short_cash', 0.0) + (1.0 - used)
+    return w
+
+
+def compute_avg_long_bond_pct(sig_json: dict | None) -> float:
+    if not sig_json:
+        return float('nan')
+    cs = sig_json.get('custom_series') or {}
+    lb_obj = cs.get('long_bond_wt')
+    lb_vals = lb_obj.get('values', []) if isinstance(lb_obj, dict) else (lb_obj or [])
+    nums = [float(x) for x in lb_vals if x is not None]
+    return sum(nums) / len(nums) if nums else float('nan')
 
 
 def eval_scenario(weights: Dict[str, float], shock: Dict[str, float]) -> float:
@@ -143,7 +140,7 @@ def main() -> None:
     hdr = f"{'变体':<18} {'总收益':>8} {'年化':>7} {'MaxDD':>7} {'Calmar':>7} {'Sharpe':>7} {'2017债熊':>8} {'2022加息':>8} {'2026YTD':>8} {'费用':>7}"
     print(hdr)
     print('-' * len(hdr))
-    weights_cache: Dict[str, Tuple[Dict[str, float], Dict[str, float]]] = {}
+    meta_cache: Dict[str, Tuple[dict, Dict[str, float], float]] = {}
     for label, jid in JOBS_12Y:
         s = load_summary(jid)
         ann = s.get('annual') or {}
@@ -156,7 +153,8 @@ def main() -> None:
             f"{y17:>7.2f}% {y22:>7.2f}% {y26:>7.2f}% {s['trades']['total_fee']:>7.0f}"
         )
         pos_json = fetch_artifact(jid, 'positions.json')
-        weights_cache[label] = compute_avg_and_latest_buckets(pos_json)
+        sig_json = fetch_artifact(jid, 'signals.json')
+        meta_cache[label] = (s, compute_latest_buckets(pos_json), compute_avg_long_bond_pct(sig_json))
 
     print('\n=== [2] 现代全品种公平窗 (2020-04-01 ~ 2026-12-07, 短融/豆粕/有色/日经全在场) ===')
     hdr2 = f"{'变体':<18} {'总收益':>8} {'年化':>7} {'MaxDD':>7} {'Calmar':>7} {'Sharpe':>7} {'2022加息':>8} {'2026YTD':>8}"
@@ -173,25 +171,25 @@ def main() -> None:
             f"{y22:>7.2f}% {y26:>7.2f}%"
         )
 
-    print('\n=== [3] 真实持仓权重与三大合成低利率债熊压力测试（期末低利率时点权重） ===')
-    hdr3 = f"{'变体':<18} {'10Y债':>6} {'5Y债':>6} {'短融现':>6} {'A股红':>6} {'黄金':>6} {'非金商':>6} {'QDII':>6} | {'S1温和':>7} {'S2急杀':>7} {'S3滞胀':>7}"
+    print('\n=== [3] 真实持仓权重与三大合成低利率债熊压力测试（期末低利率权重 + 降息1.5%年化反事实） ===')
+    hdr3 = f"{'变体':<18} {'均长债':>6} {'末10Y':>6} {'末5Y':>5} {'末短现':>6} {'末A股':>6} {'末黄金':>6} {'末非金':>6} {'末QDII':>6} | {'S1温和':>7} {'S2急杀':>7} {'S3滞胀':>7} | {'低息年化':>7}"
     print(hdr3)
     print('-' * len(hdr3))
     for label, _ in JOBS_12Y:
-        avg_w, lat_w = weights_cache.get(label, ({}, {}))
-        w = lat_w or avg_w
+        s, w, avg_lb = meta_cache[label]
         if not w:
             print(f"{label:<18} (positions.json unavailable)")
             continue
         s1 = eval_scenario(w, SCENARIOS['S1_温和债熊(+80bp低票息)'])
         s2 = eval_scenario(w, SCENARIOS['S2_财政强刺激(+130bp急杀)'])
         s3 = eval_scenario(w, SCENARIOS['S3_全球滞胀双杀(2022重演)'])
+        adj_ann = s['annualized_return_pct'] - 1.5 * ((avg_lb / 100.0) if avg_lb == avg_lb else 0.45)
         print(
-            f"{label:<18} {w.get('bond_10y',0)*100:>5.1f}% {w.get('bond_5y',0)*100:>5.1f}% "
+            f"{label:<18} {avg_lb:>5.1f}% {w.get('bond_10y',0)*100:>5.1f}% {w.get('bond_5y',0)*100:>4.1f}% "
             f"{w.get('short_cash',0)*100:>5.1f}% {(w.get('a_equity',0)+w.get('a_div',0))*100:>5.1f}% "
             f"{w.get('gold',0)*100:>5.1f}% {w.get('comm_non_gold',0)*100:>5.1f}% "
             f"{(w.get('us_qdii',0)+w.get('eujp_qdii',0))*100:>5.1f}% | "
-            f"{s1:>6.2f}% {s2:>6.2f}% {s3:>6.2f}%"
+            f"{s1:>6.2f}% {s2:>6.2f}% {s3:>6.2f}% | {adj_ann:>6.2f}%"
         )
 
 

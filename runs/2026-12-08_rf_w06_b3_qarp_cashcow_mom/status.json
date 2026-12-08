@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_b3_qarp_cashcow_mom",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "0936996",
+  "updated_at": "2026-12-08T21:21:32Z",
+  "finished_at": "2026-12-08T21:21:32Z",
+  "elapsed_seconds": 4.94,
+  "total_return_pct": 74.89,
+  "max_drawdown_pct": -11.25
+}

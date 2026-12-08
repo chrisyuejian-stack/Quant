@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-08_t2_003_erp_blend_23_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp_erc_blend",
+    "erp_tilt_strength": 0.25,
+    "global_broad_qdii": true,
+    "bond_trend_window": 0
+  },
+  "reconcile_against": null,
+  "notes": "[T2-003-5] V2.19同期(2023~2026-08): 课题003 ERP混合全天候，供组合拼装器对齐"
+}

@@ -1,0 +1,46 @@
+{
+  "name": "宏观 ERP 逆周期全天候配置 v1 (课题 003)",
+  "category": "asset_allocation",
+  "description": "五象限 HRP/ERC 混合底座 + 严格因果沪深300 ERP 股债逆周期倾斜 + 美/港/欧/日多地区 QDII（T-2溢价熔断）+ 可选国债久期保护",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "params": [
+    {
+      "key": "allocator",
+      "label": "风险平价底座 (allocator)",
+      "type": "select",
+      "default": "hrp_erc_blend",
+      "options": [
+        { "value": "hrp_erc_blend", "label": "hrp_erc_blend（50% HRP + 50% ERC 平衡底座）" },
+        { "value": "hrp", "label": "hrp（分层风险平价，极致低回撤）" },
+        { "value": "erc", "label": "erc（五象限等风险贡献，弹性更高）" }
+      ]
+    },
+    { "key": "erp_tilt_strength", "label": "宏观 ERP 股债逆周期倾斜强度 (0~0.60)", "type": "float", "default": 0.25, "placeholder": "0.25 (0=关闭)" },
+    { "key": "global_broad_qdii", "label": "海外 QDII 多地区扩容（美/港/欧/日）", "type": "boolean", "default": true },
+    { "key": "bond_trend_window", "label": "利率债久期保护均线日数 (0=关闭)", "type": "int", "default": 0, "placeholder": "0 (如 120)" },
+    { "key": "cov_window", "label": "协方差估计窗口 (cov_window)", "type": "int", "default": 90, "placeholder": "90" },
+    { "key": "qdii_soft_cap", "label": "QDII/黄金溢价软上限% (qdii_soft_cap)", "type": "float", "default": 3.0, "placeholder": "3.0" },
+    { "key": "qdii_hard_halt", "label": "QDII/黄金溢价硬熔断% (qdii_hard_halt)", "type": "float", "default": 6.0, "placeholder": "6.0" },
+    { "key": "abs_band", "label": "绝对偏离缓冲带 (abs_band)", "type": "float", "default": 0.03, "placeholder": "0.03" }
+  ],
+  "presets": [
+    {
+      "id": "t2_003_erp_blend_12y",
+      "name": "课题003：12年全政体 ERP 逆周期混合全天候",
+      "description": "50/50 HRP+ERC + ERP 25%逆周期倾斜 + 美/港/欧/日多地区 QDII（2015~2026）",
+      "spec": {
+        "start_date": "2015-01-05",
+        "end_date": "2026-12-07",
+        "benchmark": "000300.XSHG",
+        "params_override": {
+          "allocator": "hrp_erc_blend",
+          "erp_tilt_strength": 0.25,
+          "global_broad_qdii": true,
+          "bond_trend_window": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_t2_plat_hrp_w60_b03",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py",
+  "start_date": "2015-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp",
+    "cov_window": 60,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T2-Plateau-12Y] HRP v4 参数高原检验: cov_window=60, abs_band=0.03 (2015~2026)"
+}

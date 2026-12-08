@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_e4_fourleg_core_tsmom_sec_cashcow",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "ae658fb",
+  "updated_at": "2026-12-08T19:22:18Z",
+  "finished_at": "2026-12-08T19:22:18Z",
+  "elapsed_seconds": 8.37,
+  "total_return_pct": 103.08,
+  "max_drawdown_pct": -5.95
+}

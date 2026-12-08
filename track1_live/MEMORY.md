@@ -72,6 +72,7 @@
 - 2026-12-08 [Gemini-Laptop] 验收 `2026-12-08_vfy_t1_v222_*` 全部 3 项严格 T-2 核验结果：2023~2026 `+92.40%/-14.03%`（Calmar `1.425`, 拒单 `0`）、9 年 `+110.85%/-22.70%`（Calmar `0.386`, 拒单 `0`）、2026H2 模拟盘窗口 `-8.59%/-10.11%`，证实无未来函数虚高；同步在 `docs/analysis/2026-12-08_track2_core_feasibility_and_blend.md` 完成 9 年双线母组合拼装对比（V2.19 与 Track 2 `HRP v4` 年度相关性仅 `+0.443`，优于 V2.22 的 `+0.619`，主线一后续宜保持纯 A 股 Alpha 卫星定位而非复制 Track 2 多资产防御）。
 - 2026-12-08 [Gemini-Laptop] 完成 Core+Satellite 2% 步进逐日母组合扫描与 `V2.19` 逐腿冗余审计；新建 `strategy/adaptive_satellite_v2.23.py`（+ `.meta.json` + `experiments/003_v223_pure_alpha_satellite/spec.md` + `tests/test_track1_v223_pure_alpha_satellite.py`），落地 `cash_only`/`mmf_only` 去红利去转债、成长腿 20 日波动率缩放、主动小盘 `active_min_allocation` 软底线及 `g.__` 29M pickle 瘦身，并派发 Round 3 十项消融任务（`2026-12-08_t1r3_{0..9}_*`）。
 - 2026-12-08 [Gemini-Laptop] 验收 Round 3 全部 10 项结果（`cab64c0`）：`V2.23 UltraSat MMF`（`t1r3_7_ultrasat_mmf_9y`）9 年累计 **`+178.76%`（年化 `12.24%`）**、MaxDD `-19.62%`、Sharpe(0) `0.843`（翻倍）、最长水下 `262d`、与 `HRP v4` 相关性降至 `0.362~0.387`，历史性突破边际夏普门槛；重跑 2% 步进母组合扫描，`78% HRP_w60 + 22% V2.23 UltraSat` 达 `+120.75% / -5.93%`（年化 `9.26%`, Calmar `1.562`, 9/9 全正年）。
+- 2026-12-08 [Gemini-Laptop] 交付聚宽直贴卫星定稿 `strategy/adaptive_satellite_v2.24_ultrasat_jq.py`（+ `.meta.json`，内置 `UltraSat MMF` 默认配置、`g.__` 29M 瘦身与 2017 PBOC 利率），通过 `tests/test_jq_standalone_deployments.py` 与 V2.23 逐比特等价验证，并派发 10 年全基本面压力测试（`t1r3_10_ultrasat_10y`, `2017~2026`）、主窗口对齐（`t1r3_11_ultrasat_23_26`）与样本外模拟盘窗口（`t1r3_12_ultrasat_sim`）。
 
 
 

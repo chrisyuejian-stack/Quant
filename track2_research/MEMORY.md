@@ -41,8 +41,8 @@
 - [x] 汇总 Round 2（`2026-12-08_t2r2_1..8`）及 T-2 核验（`vfy_t2_*`）9 年跨政体回测结果
 - [x] 验收 12 年压力测试（`t2_stress_{erc,hrp}_12y`，含 2015 股灾 + 2016–2017 债熊）与 2026H2 模拟盘窗口表现（`t2_v4_{erc,hrp}_sim`）
 - [x] 汇总 12 年 `HRP v4` 2D 参数高原扫描（12 格全通过）与课题 003 消融结论（否决复杂叠加，锁定纯 `HRP v4`）
-- [ ] **[高]** 输出 `HRP v4` 独立实盘/聚宽云端部署版（含无 `models.allocation` 外部依赖的自包含单文件 + 聚宽实盘/模拟盘月度操作 SOP）
-- [ ] **[高]** 与 User 定稿最终核心-卫星资金配比（如 `70% HRP v4 Core + 30% Track 1 V2.19 Satellite`）
+- [x] **[高]** 输出 `HRP v4` 独立实盘/聚宽云端部署版（`all_weather_hrp_v4_jq_standalone.py`，内联纯 NumPy Ledoit-Wolf + HRP + 聚宽云端 `unit_net_value` T-2 溢价回退 + `docs/ops/core_satellite_monthly_sop.md`）
+- [ ] **[高]** 验收 `2026-12-08_t2_vfy_hrp_standalone_12y` 12 年逐比特等价核验，交由 User 粘贴进聚宽开跑模拟盘
 
 ## 开放问题
 - 2026-12-08 [Gemini-Mac] 有了真正负相关的 10Y 国债承接后，全天候叠加 120d 趋势过滤（`T2R2-4`）是否会从 Round 1 的负贡献反转为正贡献？**已证伪**：无论是对权益还是对利率债，120d 均线过滤均拉低收益并扩大回撤。
@@ -57,6 +57,7 @@
 - 2026-12-08 [Gemini-Laptop] 验收 `vfy_t2_*` 全部 T-2 核验结果（`HRP v4` 9年 `+92.08%/-4.33%` 全年正收益、`ERC v4` `+107.68%/-5.82%`），撰写 `docs/analysis/2026-12-08_track2_core_feasibility_and_blend.md`，并派发 6 项 12 年压力测试与母组合拼装对齐任务（`jobs/2026-12-08_t2_{stress_erc_12y,stress_hrp_12y,v4_erc_23_26,v4_hrp_23_26,v4_erc_sim,v4_hrp_sim}`）。
 - 2026-12-08 [Gemini-Laptop] 验收 12 年压力测试全部通过（`HRP v4` 12/12 全正 `+134.82%/-4.33%`，2026H2 模拟盘窗 `-0.01%/-0.81%`）；新建课题 003 `ideas/003_macro_erp_all_weather/macro_erp_all_weather_v1.py`（+ `.meta.json` + 单测 `tests/test_track2_topic003_macro_erp.py`），并派发 11 项 12 年参数高原扫描 + 6 项课题 003 消融任务（共 17 项）。
 - 2026-12-08 [Gemini-Laptop] 验收全部 17 项结果（`96890e9`）：`HRP v4` 12 格 2D 参数高原全绿（MaxDD 全锁在 `-4.33% ~ -5.08%`，`w60/b05` 达 `+150.52%/-4.41%` Calmar `1.822`，`w90/b03` 12/12 全正 `+134.82%/-4.33%`）；课题 003 全部 6 项跑输纯 `HRP v4` 并正式否决，锁定纯 `HRP v4` 作为未来主线核心骨架。
+- 2026-12-08 [Gemini-Laptop] 交付零外部依赖聚宽直贴单文件 `ideas/001_all_weather_risk_parity/all_weather_hrp_v4_jq_standalone.py`（+ `.meta.json` + `docs/ops/core_satellite_monthly_sop.md` + 逐比特等价单测 `tests/test_jq_standalone_deployments.py`），自动适配聚宽云端 `get_extras('unit_net_value')` + 未复权收盘价计算 T-2 QDII 溢价，并派发 12 年等价核验 `2026-12-08_t2_vfy_hrp_standalone_12y`。
 
 
 

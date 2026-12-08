@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_d3_hrp_ew_shrink_vol55",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "78472df",
+  "updated_at": "2026-12-08T18:20:07Z",
+  "finished_at": "2026-12-08T18:20:07Z",
+  "elapsed_seconds": 2.74,
+  "total_return_pct": 143.78,
+  "max_drawdown_pct": -7.73
+}

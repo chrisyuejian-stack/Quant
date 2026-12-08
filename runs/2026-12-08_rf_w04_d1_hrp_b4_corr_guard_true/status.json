@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_d1_hrp_b4_corr_guard_true",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c29105e",
+  "updated_at": "2026-12-08T19:21:02Z",
+  "finished_at": "2026-12-08T19:21:02Z",
+  "elapsed_seconds": 2.34,
+  "total_return_pct": 122.07,
+  "max_drawdown_pct": -6.37
+}

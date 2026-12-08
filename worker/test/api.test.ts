@@ -947,4 +947,66 @@ describe("comparison, filtering and webhook", () => {
     expect([5, 10, 15]).toContain(firstJob.params_override.rebalance_days);
     expect([0, 0.03]).toContain(firstJob.params_override.growth_min_score);
   });
+
+  it("returns queued pending_jobs in heartbeat, attaches post-done archival artifacts, and heals stuck uploading jobs on sync", async () => {
+    await seed("job_fast_q");
+    const hb = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-1", status: "idle" }, true),
+    );
+    expect(hb.ok).toBe(true);
+    expect(hb.pending_jobs.some((j: any) => j.job_id === "job_fast_q")).toBe(true);
+
+    // Claim -> upload UI JSON -> complete('done') -> upload archival CSV AFTER done
+    const specObj = { ...spec, job_id: "job_fast_q" };
+    expect(
+      (await req("/runner/jobs/job_fast_q/claim", "POST", { runner_id: "mac-1", host: "mac", pid: 1, code_sha: "abc", spec: specObj }, true)).status,
+    ).toBe(200);
+    expect(
+      (await req("/runner/jobs/job_fast_q/artifacts/curve.json", "PUT", { dates: [] }, true)).status,
+    ).toBe(200);
+    expect(
+      (await req("/runner/jobs/job_fast_q/complete", "POST", { status: "done", summary: { job_id: "job_fast_q", total_return_pct: 5.5 }, artifact_files: ["curve.json"] }, true)).status,
+    ).toBe(200);
+
+    // Stage-2 background upload after job is already 'done'
+    expect(
+      (await req("/runner/jobs/job_fast_q/artifacts/position.csv", "PUT", "date,code\n", true)).status,
+    ).toBe(200);
+    const det = await json(await req("/jobs/job_fast_q"));
+    expect(det.job.status).toBe("done");
+    expect(det.run.artifact_files).toContain("curve.json");
+    expect(det.run.artifact_files).toContain("position.csv");
+
+    // Stuck 'uploading' job self-heals to 'done' during syncGitHub even when D1 updated_at is slightly newer
+    await seed("job_stuck_up");
+    const stuckSpec = { ...spec, job_id: "job_stuck_up" };
+    await req("/runner/jobs/job_stuck_up/claim", "POST", { runner_id: "mac-1", host: "mac", pid: 2, code_sha: "abc", spec: stuckSpec }, true);
+    await req("/runner/jobs/job_stuck_up/artifacts/positions.json", "PUT", { dates: [] }, true);
+    const beforeHeal = await json(await req("/jobs/job_stuck_up"));
+    expect(beforeHeal.job.status).toBe("uploading");
+
+    mockGit({
+      main: {
+        "jobs/job_stuck_up/spec.json": stuckSpec,
+      },
+      "runner-results": {
+        "runs/job_stuck_up/status.json": {
+          job_id: "job_stuck_up",
+          status: "done",
+          updated_at: "2026-12-08T06:20:00.000Z",
+          finished_at: "2026-12-08T06:20:00.000Z",
+        },
+        "runs/job_stuck_up/summary.json": {
+          job_id: "job_stuck_up",
+          total_return_pct: 34.6,
+          max_drawdown_pct: -13.66,
+        },
+      },
+    });
+    const synced = await json(await req("/sync", "POST"));
+    expect(synced.ok).toBe(true);
+    const afterHeal = await json(await req("/jobs/job_stuck_up"));
+    expect(afterHeal.job.status).toBe("done");
+    expect(afterHeal.run.total_return_pct).toBe(34.6);
+  });
 });

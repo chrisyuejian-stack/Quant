@@ -15,7 +15,10 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与金融工程研究工作站。
 
 ## 进行中
-- 2026-12-08 [Gemini-Mac] **派发 Track 2 Round 2 全景跨周期 A/B 矩阵（8 项，等待 Mac mini `launchd` 自动执行）**：
+- 2026-12-08 [Gemini-Mac] **完成方案 A + 方案 B 全链路提速与防离线架构升级（待 Mac mini 重跑一遍 `setup_mac.sh` 生效）**：
+  - **方案 A（远程 + 本机全链路提速）**：`mac_runner.py --loop 3` + `launchd KeepAlive` 常驻、独立 12s 心跳线程与 GitHub 彻底解耦（永不因 GitHub TLS 断流误判离线）、Cloudflare `/heartbeat` 返回 `pending_jobs` 快车道（<=5s 领任务）、两段式并发上传 R2（4 轻量 JSON 并发传完即 `complete_job('done')`，原始 CSV/log 后台异步补传）、Worker `detailMany()` 消除 N+1 查询 + `syncGitHub` 自动治愈卡死在 `uploading` 的任务、`App.tsx` 防重叠可见性感知轮询；
+  - **方案 B（Mac mini 5ms 零延迟本地工作台）**：新增 `runner/local_hub.py`（纯标准库，监听 `:8787` 同时支持本机 `127.0.0.1:8787` 与家里 Wi-Fi 局域网直连），直托管 `web/dist` 并直连 `~/jqsim/local_queue` 与 `runs/`，`setup_mac.sh` 一键安装常驻。
+- 2026-12-08 [Gemini-Mac] **派发 Track 2 Round 2 全景跨周期 A/B 矩阵（8 项，PR #38 已合入，Mac mini 正在执行）**：
   - **9 年全周期（`2018-01-02 ~ 2026-11-30`, 10万实盘整手口径）**：
     - `t2r2_1_erc_full`（五象限正交 Spinu ERC：A股宽基/老牌红利510880/10Y国债511260/黄金518880/美股QDII + 溢价熔断）
     - `t2r2_2_hrp_full`（单变量切 HRP 分层风险平价）

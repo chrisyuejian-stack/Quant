@@ -1,16 +1,22 @@
 # -*- coding: utf-8 -*-
 """
-Mac mini 自主回测执行器（不依赖任何 AI 在线）。
-双通道协同：
-1. GitHub 真相源：从 main 拉取 jobs/<job_id>/spec.json，完成后推轻摘要至 runner-results 分支；
-2. Cloudflare 线上控制台（可选，配置 ~/jqsim/secrets.env 自动开启）：
-   - 心跳上报（保持 quant.chrisyuejian.app 绿灯在线并接收 cancel 指令）
-   - 回测中独立后台线程每 2 秒推实时进度/净值点/日志尾（超时丢弃，绝不阻断回测）
-   - 完成后由 engine/artifacts.py 预聚合 4 个前端直出 JSON，连同 CSV/日志上传至 R2。
+Mac mini 自主回测执行器（高速常驻 + 永不误离线 + 本地极速直连协同）。
+
+三通道协同：
+1. 本地极速队列（~/jqsim/local_queue/，供 Local Hub http://127.0.0.1:8787 5ms 直连）：
+   - 1~2 秒内领任务开跑，写 runs/<job_id>/.live.json 实时净值与 ~/jqsim/runner_state.json；
+2. Cloudflare 线上控制台（~/jqsim/secrets.env 自动开启）：
+   - 进程启动即开独立 12 秒常驻心跳线程（与 GitHub 网络完全解耦，绝不因 GitHub 抖动误判离线）；
+   - 心跳顺带拉取 D1 pending_jobs 快车道，PWA 远程提交 <= 5 秒直接领任务，无需傻等 git fetch；
+   - 两段式并发上传 R2：4 线程并发传完前端 4 个轻量 JSON 后立刻 complete_job 变绿出图，
+     原始 CSV / log 放后台线程异步补传，彻底消灭 uploading 卡顿；
+3. GitHub 真相源（main -> jobs/<job_id>/spec.json；runner-results <- 轻摘要）：
+   - 每 30 秒非阻塞增量 fetch，GitHub TLS 断流时静默重试，不阻断心跳、本地队列与 Cloudflare 任务；
+   - 完成后本地提交 runner-results 并在批次末尾统一 push（若暂遇 TLS 抖动，下轮自动补推）。
 
 用法:
-  python3 runner/mac_runner.py --once          # 单次扫描执行（适合 launchd 每30秒触发）
-  python3 runner/mac_runner.py --loop 15       # 常驻轮询模式
+  python3 runner/mac_runner.py --loop 3        # 常驻极速轮询模式（推荐，launchd KeepAlive）
+  python3 runner/mac_runner.py --once          # 单次扫描执行（同步冲刷后退出，便于脚本与测试）
 """
 import argparse
 import csv
@@ -22,6 +28,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from typing import Dict, List, Optional, Tuple
@@ -31,6 +38,9 @@ sys.path.insert(0, REPO_ROOT)
 
 from runner.cf_client import CFClient, HeartbeatDaemon, ProgressReporter
 
+UI_JSON_ARTIFACTS = ('curve.json', 'positions.json', 'signals.json', 'transactions.json')
+RAW_ARCHIVAL_ARTIFACTS = ('log.txt', 'result.csv', 'transaction.csv', 'position.csv')
+
 
 def run_cmd(cmd, cwd=REPO_ROOT, check=True):
     p = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
@@ -39,7 +49,7 @@ def run_cmd(cmd, cwd=REPO_ROOT, check=True):
     return p
 
 
-def run_git_network_retry(cmd, retries: int = 6, base_delay: float = 2.0, check: bool = True):
+def run_git_network_retry(cmd, retries: int = 5, base_delay: float = 1.5, check: bool = True):
     last_p = None
     for attempt in range(1, retries + 1):
         p = run_cmd(cmd, check=False)
@@ -64,8 +74,8 @@ def run_git_network_retry(cmd, retries: int = 6, base_delay: float = 2.0, check:
         )
         if not transient or attempt == retries:
             break
-        wait_s = min(base_delay * attempt, 10.0)
-        print(f'[GIT RETRY {attempt}/{retries}] 网络抖动，{wait_s:.0f}s 后重试: {" ".join(cmd)}', flush=True)
+        wait_s = min(base_delay * attempt, 8.0)
+        print(f'[GIT RETRY {attempt}/{retries}] 网络抖动，{wait_s:.1f}s 后重试: {" ".join(cmd)}', flush=True)
         time.sleep(wait_s)
     if check and last_p is not None and last_p.returncode != 0:
         raise RuntimeError(
@@ -78,32 +88,46 @@ def now_iso():
     return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def git_has_remote_branch(branch: str) -> bool:
-    p = run_git_network_retry(['git', 'ls-remote', '--heads', 'origin', branch], retries=4, check=False)
-    if p is None or p.returncode != 0:
-        # Fallback to already-fetched remote-tracking ref so a transient TLS failure never drops branch history
-        chk = run_cmd(['git', 'rev-parse', '--verify', f'refs/remotes/origin/{branch}'], check=False)
-        return chk.returncode == 0
-    return bool(p.stdout.strip())
+def _atomic_write_json(path: str, payload: dict):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f'{path}.tmp.{os.getpid()}.{threading.get_ident()}'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _current_code_sha() -> str:
+    p = run_cmd(['git', 'rev-parse', '--short', 'HEAD'], check=False)
+    return (p.stdout or '').strip() or 'local'
+
+
+def _has_unpushed_commits(results_branch: str) -> bool:
+    chk = run_cmd(['git', 'rev-parse', '--verify', f'refs/remotes/origin/{results_branch}'], check=False)
+    if chk.returncode != 0:
+        return True
+    cnt = run_cmd(['git', 'rev-list', '--count', f'origin/{results_branch}..HEAD'], check=False)
+    try:
+        return int((cnt.stdout or '0').strip()) > 0
+    except Exception:
+        return False
 
 
 def ensure_runner_branch(watch_branch: str, results_branch: str):
-    # Reset any leftover dirty tracked files under runs/ from an interrupted prior push
+    """Sync origin/<watch_branch> & origin/<results_branch> while preserving any unpushed local commits."""
     run_cmd(['git', 'checkout', '--', 'runs/'], check=False)
 
     run_git_network_retry(
         ['git', 'fetch', 'origin', f'+refs/heads/{watch_branch}:refs/remotes/origin/{watch_branch}'],
-        retries=6,
+        retries=4,
     )
     if results_branch == watch_branch:
         run_cmd(['git', 'checkout', '-f', watch_branch])
         run_cmd(['git', 'reset', '--hard', f'origin/{watch_branch}'])
         return
 
-    # Fetch results branch directly (succeeds in 1 TLS handshake if it exists)
     res_fetch = run_git_network_retry(
         ['git', 'fetch', 'origin', f'+refs/heads/{results_branch}:refs/remotes/origin/{results_branch}'],
-        retries=6,
+        retries=4,
         check=False,
     )
     has_remote_res = (
@@ -112,6 +136,14 @@ def ensure_runner_branch(watch_branch: str, results_branch: str):
         run_cmd(['git', 'rev-parse', '--verify', f'refs/remotes/origin/{results_branch}'], check=False).returncode == 0
     )
 
+    cur_branch = (run_cmd(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], check=False).stdout or '').strip()
+    if cur_branch == results_branch and _has_unpushed_commits(results_branch):
+        # Preserve locally committed results that haven't pushed yet due to prior TLS hiccup
+        if has_remote_res:
+            run_cmd(['git', 'merge', '--no-edit', f'origin/{results_branch}'], check=False)
+        run_cmd(['git', 'merge', '--no-edit', f'origin/{watch_branch}'], check=False)
+        return
+
     if has_remote_res:
         run_cmd(['git', 'checkout', '-f', '-B', results_branch, f'origin/{results_branch}'])
         run_cmd(['git', 'merge', '--no-edit', f'origin/{watch_branch}'])
@@ -119,57 +151,135 @@ def ensure_runner_branch(watch_branch: str, results_branch: str):
         run_cmd(['git', 'checkout', '-f', '-B', results_branch, f'origin/{watch_branch}'])
 
 
-def push_results(results_branch: str, paths_to_add, message: str):
+def commit_results_locally(paths_to_add: List[str], message: str) -> bool:
     for p in paths_to_add:
         if os.path.exists(os.path.join(REPO_ROOT, p)):
-            run_cmd(['git', 'add', p])
-    st = run_cmd(['git', 'status', '--porcelain'])
-    if not st.stdout.strip():
-        return
-    run_cmd(['git', 'commit', '-m', message])
-    for attempt in range(1, 7):
-        p = run_cmd(['git', 'push', '-u', 'origin', results_branch], check=False)
-        if p.returncode == 0:
-            return
-        err_l = (p.stderr or '').lower()
-        if 'non-fast-forward' in err_l or 'rejected' in err_l:
-            run_git_network_retry(['git', 'pull', '--rebase', 'origin', results_branch], retries=4, check=False)
-        else:
-            wait_s = min(2.0 * attempt, 10.0)
-            print(f'[GIT PUSH RETRY {attempt}/6] 网络抖动，{wait_s:.0f}s 后重试 push', flush=True)
-            time.sleep(wait_s)
-    run_git_network_retry(['git', 'push', '-u', 'origin', results_branch], retries=3, check=True)
+            run_cmd(['git', 'add', p], check=False)
+    st = run_cmd(['git', 'status', '--porcelain'], check=False)
+    if not (st.stdout or '').strip():
+        return False
+    run_cmd(['git', 'commit', '-m', message], check=True)
+    return True
+
+
+def push_results_branch(results_branch: str) -> Tuple[bool, Optional[str]]:
+    if not _has_unpushed_commits(results_branch):
+        return True, None
+    try:
+        for attempt in range(1, 5):
+            p = run_cmd(['git', 'push', '-u', 'origin', results_branch], check=False)
+            if p.returncode == 0:
+                return True, None
+            err_l = (p.stderr or '').lower()
+            if 'non-fast-forward' in err_l or 'rejected' in err_l:
+                run_git_network_retry(['git', 'pull', '--rebase', 'origin', results_branch], retries=3, check=False)
+            else:
+                wait_s = min(1.5 * attempt, 6.0)
+                print(f'[GIT PUSH RETRY {attempt}/4] 网络抖动，{wait_s:.1f}s 后重试 push', flush=True)
+                time.sleep(wait_s)
+        run_git_network_retry(['git', 'push', '-u', 'origin', results_branch], retries=2, check=True)
+        return True, None
+    except Exception as e:
+        err_msg = str(e)
+        print(f'[GIT WARN] runner-results 推送暂缓（本地已提交，下轮自动补推）: {err_msg}', flush=True)
+        return False, err_msg
 
 
 def safe_push_results(results_branch: str, paths_to_add, message: str) -> Tuple[bool, Optional[str]]:
     try:
-        push_results(results_branch, paths_to_add, message)
-        return True, None
+        commit_results_locally(paths_to_add, message)
+        return push_results_branch(results_branch)
     except Exception as e:
         err_msg = str(e)
         print(f'[GIT ERROR] push_results 失败: {err_msg}', flush=True)
         return False, err_msg
 
 
-def find_pending_jobs():
-    jobs = []
-    for spec_path in sorted(glob.glob(os.path.join(REPO_ROOT, 'jobs', '*', 'spec.json'))):
-        with open(spec_path, 'r', encoding='utf-8') as f:
-            spec = json.load(f)
-        job_id = spec.get('job_id') or os.path.basename(os.path.dirname(spec_path))
-        status_path = os.path.join(REPO_ROOT, 'runs', job_id, 'status.json')
-        summary_path = os.path.join(REPO_ROOT, 'runs', job_id, 'summary.json')
-        if os.path.isfile(summary_path):
+def _is_job_terminal_locally(job_id: str) -> bool:
+    summary_path = os.path.join(REPO_ROOT, 'runs', job_id, 'summary.json')
+    if os.path.isfile(summary_path):
+        return True
+    status_path = os.path.join(REPO_ROOT, 'runs', job_id, 'status.json')
+    if os.path.isfile(status_path):
+        try:
+            with open(status_path, 'r', encoding='utf-8') as sf:
+                st = json.load(sf)
+            if st.get('status') in ('failed', 'cancelled', 'done'):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _load_local_queue_jobs(local_queue_dir: str) -> List[Tuple[str, dict, str]]:
+    """Read jobs submitted by Local Hub (http://127.0.0.1:8787)."""
+    out: List[Tuple[str, dict, str]] = []
+    if not local_queue_dir or not os.path.isdir(local_queue_dir):
+        return out
+    for p in sorted(glob.glob(os.path.join(local_queue_dir, '*.json'))):
+        if p.endswith('.tmp'):
             continue
-        if os.path.isfile(status_path):
-            try:
-                with open(status_path, 'r', encoding='utf-8') as sf:
-                    st = json.load(sf)
-                if st.get('status') in ('failed', 'cancelled', 'done'):
-                    continue
-            except Exception:
-                pass
-        jobs.append((job_id, spec))
+        try:
+            with open(p, 'r', encoding='utf-8') as f:
+                spec = json.load(f)
+            job_id = str(spec.get('job_id') or os.path.basename(p).removesuffix('.json'))
+            if _is_job_terminal_locally(job_id):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+                continue
+            out.append((job_id, spec, p))
+        except Exception:
+            continue
+    return out
+
+
+def _is_locally_cancelled(local_queue_dir: str, job_id: str) -> bool:
+    if not local_queue_dir:
+        return False
+    return os.path.isfile(os.path.join(local_queue_dir, f'{job_id}.cancel'))
+
+
+def find_pending_jobs(
+    local_queue_dir: str = '',
+    cf_pending_jobs: Optional[List[dict]] = None,
+) -> List[Tuple[str, dict, str]]:
+    """
+    Merge pending jobs across all 3 channels (deduplicated by job_id):
+      1. Local Hub queue (instant, ~1s latency)
+      2. Cloudflare D1 heartbeat fast-lane (<=5s latency, no git fetch wait)
+      3. GitHub jobs/*/spec.json (authoritative PR queue)
+    Returns list of (job_id, spec, source_tag).
+    """
+    seen = set()
+    jobs: List[Tuple[str, dict, str]] = []
+
+    for job_id, spec, _qpath in _load_local_queue_jobs(local_queue_dir):
+        if job_id in seen or _is_job_terminal_locally(job_id):
+            continue
+        seen.add(job_id)
+        jobs.append((job_id, spec, 'local'))
+
+    for spec in (cf_pending_jobs or []):
+        job_id = str(spec.get('job_id') or '').strip()
+        if not job_id or job_id in seen or _is_job_terminal_locally(job_id):
+            continue
+        seen.add(job_id)
+        jobs.append((job_id, spec, 'cf'))
+
+    for spec_path in sorted(glob.glob(os.path.join(REPO_ROOT, 'jobs', '*', 'spec.json'))):
+        try:
+            with open(spec_path, 'r', encoding='utf-8') as f:
+                spec = json.load(f)
+        except Exception:
+            continue
+        job_id = spec.get('job_id') or os.path.basename(os.path.dirname(spec_path))
+        if job_id in seen or _is_job_terminal_locally(job_id):
+            continue
+        seen.add(job_id)
+        jobs.append((job_id, spec, 'github'))
+
     return jobs
 
 
@@ -208,7 +318,7 @@ def append_runs_index(job_id: str, spec: dict, summary: dict, code_sha: str):
 def _get_data_summary(data_dir: str) -> dict:
     info: Dict[str, object] = {}
     if os.path.isdir(data_dir):
-        csvs = [f for f in os.listdir(data_dir) if f.endswith('.csv') or f.endswith('.csv.gz')]
+        csvs = [f for f in os.listdir(data_dir) if f.endswith('.csv') or f.endswith('.csv.gz') or f.endswith('.parquet')]
         info['files_count'] = len(csvs)
         info['has_cache'] = os.path.isdir(os.path.join(data_dir, '.cache'))
     return info
@@ -220,6 +330,65 @@ def _ack_cancel_commands(cf: CFClient, commands: List[dict], job_id: str):
             cf.ack_command(int(cmd['id']))
 
 
+def _write_runner_state(
+    state_file: str,
+    runner_id: str,
+    status: str,
+    current_job_id: Optional[str],
+    code_sha: str,
+    data_summary: dict,
+):
+    if not state_file:
+        return
+    try:
+        _atomic_write_json(
+            state_file,
+            {
+                'runner_id': runner_id,
+                'hostname': socket.gethostname(),
+                'pid': os.getpid(),
+                'status': status,
+                'current_job_id': current_job_id,
+                'code_sha': code_sha,
+                'data_summary': data_summary,
+                'last_seen_at': now_iso(),
+            },
+        )
+    except Exception:
+        pass
+
+
+def _cleanup_local_queue_entry(local_queue_dir: str, job_id: str):
+    if not local_queue_dir:
+        return
+    for fname in (f'{job_id}.json', f'{job_id}.cancel'):
+        p = os.path.join(local_queue_dir, fname)
+        if os.path.isfile(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
+def _upload_raw_artifacts_bg(cf: CFClient, job_id: str, raw_pairs: List[Tuple[str, str]]):
+    """Upload heavier raw CSV/log files asynchronously after job is already marked done."""
+    if not cf.enabled or not raw_pairs:
+        return
+    try:
+        up, miss = cf.upload_artifacts_parallel(
+            job_id,
+            raw_pairs,
+            max_workers=2,
+            timeout=20.0,
+            retries=2,
+            max_wall_sec=35.0,
+        )
+        if miss:
+            print(f'[CF BG] 后台原始文件补传部分跳过 ({job_id}): uploaded={up} missing={miss}', flush=True)
+    except Exception as e:
+        print(f'[CF BG] 后台原始文件补传异常 ({job_id}): {e}', flush=True)
+
+
 def execute_job(
     job_id: str,
     spec: dict,
@@ -227,7 +396,13 @@ def execute_job(
     results_branch: str,
     cf: CFClient,
     pending_commands: List[dict],
-):
+    hb_daemon: Optional[HeartbeatDaemon] = None,
+    state_file: str = '',
+    local_queue_dir: str = '',
+    defer_git_push: bool = False,
+    wait_bg_uploads: bool = False,
+) -> bool:
+    """Execute one backtest job. Returns True if local git commits were added and need pushing."""
     from engine.artifacts import build_artifacts
     from engine.backtester import run_backtest
     from engine.reconcile import reconcile
@@ -236,11 +411,23 @@ def execute_job(
     run_dir_abs = os.path.join(REPO_ROOT, run_dir_rel)
     os.makedirs(run_dir_abs, exist_ok=True)
 
-    code_sha = run_cmd(['git', 'rev-parse', '--short', 'HEAD']).stdout.strip()
+    # Save spec copy inside runs/<job_id>/spec.json so Local Hub always has full metadata
+    # without dirtying GitHub's jobs/ directory!
+    spec_copy_abs = os.path.join(run_dir_abs, 'spec.json')
+    if not os.path.isfile(spec_copy_abs):
+        try:
+            _atomic_write_json(spec_copy_abs, dict(spec, job_id=job_id))
+        except Exception:
+            pass
+
+    code_sha = _current_code_sha()
     host = socket.gethostname()
     pid = os.getpid()
     status_rel = os.path.join(run_dir_rel, 'status.json')
     status_abs = os.path.join(REPO_ROOT, status_rel)
+    live_abs = os.path.join(run_dir_abs, '.live.json')
+    data_summary = _get_data_summary(data_dir)
+    committed_git = False
 
     def write_status(state: str, extra: Optional[dict] = None):
         payload = {
@@ -253,12 +440,13 @@ def execute_job(
         }
         if extra:
             payload.update(extra)
-        with open(status_abs, 'w', encoding='utf-8') as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(status_abs, payload)
 
-    # 1. 检查排队期是否已被取消（兼顾 Git spec.json 的 cancel_requested 与 Cloudflare D1 commands）
-    pre_cancelled = bool(spec.get('cancel_requested')) or any(
-        c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands
+    # 1. Check cancellation before starting
+    pre_cancelled = (
+        bool(spec.get('cancel_requested'))
+        or _is_locally_cancelled(local_queue_dir, job_id)
+        or any(c.get('type') == 'cancel' and c.get('job_id') == job_id for c in pending_commands)
     )
     claimed_ok = False
     if cf.enabled and not pre_cancelled:
@@ -275,19 +463,21 @@ def execute_job(
         write_status('cancelled', {'finished_at': fin})
         cf.complete_job(job_id, status='cancelled', finished_at=fin)
         _ack_cancel_commands(cf, pending_commands, job_id)
-        safe_push_results(results_branch, [status_rel], f'[runner] 跳过已取消任务 {job_id}')
+        _cleanup_local_queue_entry(local_queue_dir, job_id)
+        if defer_git_push:
+            committed_git = commit_results_locally([status_rel], f'[runner] 跳过已取消任务 {job_id}')
+        else:
+            safe_push_results(results_branch, [status_rel], f'[runner] 跳过已取消任务 {job_id}')
+            committed_git = False
         print(f'[CANCELLED] {job_id} (排队阶段已取消)', flush=True)
-        return
+        return committed_git
 
     write_status('running', {'started_at': now_iso()})
-    safe_push_results(results_branch, [status_rel], f'[runner] 开始执行任务 {job_id}')
+    _write_runner_state(state_file, cf.runner_id, 'running', job_id, code_sha, data_summary)
 
-    data_summary = _get_data_summary(data_dir)
-    if cf.enabled:
-        try:
-            cf.heartbeat(status='running', current_job_id=job_id, code_sha=code_sha, data_summary=data_summary)
-        except Exception:
-            pass
+    # Only push initial 'running' commit to GitHub if Cloudflare is disabled (pure GitHub mode)
+    if not cf.enabled and not defer_git_push:
+        safe_push_results(results_branch, [status_rel], f'[runner] 开始执行任务 {job_id}')
 
     reporter = ProgressReporter(cf, job_id=job_id, code_sha=code_sha, min_interval_sec=2.0, timeout_sec=2.5)
     discovered_cancel_cmds: List[dict] = []
@@ -296,16 +486,27 @@ def execute_job(
         discovered_cancel_cmds.append(cmd)
         reporter.request_cancel()
 
-    hb_daemon = HeartbeatDaemon(
-        cf,
-        job_id=job_id,
-        code_sha=code_sha,
-        data_summary=data_summary,
-        interval_sec=15.0,
-        on_cancel=on_hb_cancel,
-    )
-    hb_daemon.start()
+    owned_hb = False
+    if hb_daemon is not None:
+        hb_daemon.update_state(job_id=job_id, code_sha=code_sha, data_summary=data_summary, on_cancel=on_hb_cancel)
+    else:
+        hb_daemon = HeartbeatDaemon(
+            cf,
+            job_id=job_id,
+            code_sha=code_sha,
+            data_summary=data_summary,
+            interval_sec=12.0,
+            on_cancel=on_hb_cancel,
+        )
+        hb_daemon.start()
+        owned_hb = True
+
     reporter.start()
+
+    live_curve_buf: List[list] = []
+    live_logs_buf: List[str] = []
+    live_seq = [0]
+    last_live_disk_ts = [0.0]
 
     def on_progress(snap: dict):
         days_done = snap.get('days_done', 0)
@@ -316,8 +517,48 @@ def execute_job(
                 f'ret={snap.get("strategy_ret_pct")}% dd={snap.get("max_dd_pct")}% trades={snap.get("trade_count")}',
                 flush=True,
             )
+        cp = snap.get('curve_point')
+        if cp:
+            live_curve_buf.append(cp)
+            if len(live_curve_buf) > 5000:
+                del live_curve_buf[:-5000]
+        ll = snap.get('log_lines') or []
+        if ll:
+            live_logs_buf.extend(ll)
+            if len(live_logs_buf) > 80:
+                del live_logs_buf[:-80]
+
+        now_m = time.monotonic()
+        if snap.get('is_final') or (now_m - last_live_disk_ts[0]) >= 0.8:
+            last_live_disk_ts[0] = now_m
+            live_seq[0] += 1
+            try:
+                _atomic_write_json(
+                    live_abs,
+                    {
+                        'job_id': job_id,
+                        'seq': live_seq[0],
+                        'current_date': snap.get('current_date'),
+                        'days_done': int(days_done),
+                        'total_days': int(total_days),
+                        'progress_pct': float(snap.get('progress_pct', 0.0)),
+                        'strategy_ret_pct': float(snap.get('strategy_ret_pct', 0.0)),
+                        'benchmark_ret_pct': float(snap.get('benchmark_ret_pct', 0.0)),
+                        'max_dd_pct': float(snap.get('max_dd_pct', 0.0)),
+                        'trade_count': int(snap.get('trade_count', 0)),
+                        'error_count': int(snap.get('error_count', 0)),
+                        'live_curve': live_curve_buf[-5000:],
+                        'log_tail': '\n'.join(live_logs_buf[-80:]),
+                        'updated_at': now_iso(),
+                    },
+                )
+            except Exception:
+                pass
+        if _is_locally_cancelled(local_queue_dir, job_id):
+            reporter.request_cancel()
         reporter.emit(snap)
 
+    bg_thread: Optional[threading.Thread] = None
     try:
         strategy_rel = spec['strategy']
         strategy_abs = os.path.join(REPO_ROOT, strategy_rel)
@@ -334,24 +575,27 @@ def execute_job(
             benchmark_override=spec.get('benchmark'),
             progress_cb=on_progress,
             progress_every=5,
-            should_cancel=lambda: reporter.cancel_requested,
+            should_cancel=lambda: reporter.cancel_requested or _is_locally_cancelled(local_queue_dir, job_id),
         )
         reporter.stop()
+
+        if os.path.isfile(live_abs):
+            try:
+                os.remove(live_abs)
+            except OSError:
+                pass
 
         if summary.get('cancelled'):
             fin = now_iso()
             write_status('cancelled', {'finished_at': fin, 'elapsed_seconds': summary.get('elapsed_seconds')})
             cf.complete_job(job_id, status='cancelled', summary=summary, finished_at=fin)
             _ack_cancel_commands(cf, pending_commands + discovered_cancel_cmds, job_id)
-            if cf.enabled:
-                try:
-                    cmds = cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=data_summary)
-                    _ack_cancel_commands(cf, cmds, job_id)
-                except Exception:
-                    pass
-            safe_push_results(results_branch, [status_rel], f'[runner] 运行中已取消任务 {job_id}')
+            _cleanup_local_queue_entry(local_queue_dir, job_id)
+            committed_git = commit_results_locally([status_rel], f'[runner] 运行中已取消任务 {job_id}')
+            if committed_git and not defer_git_push:
+                push_results_branch(results_branch)
             print(f'[CANCELLED] {job_id}', flush=True)
-            return
+            return committed_git
 
         summary['job_id'] = job_id
         summary['code_sha'] = code_sha
@@ -367,8 +611,15 @@ def execute_job(
             summary['reconcile'] = rep
             to_push.append(os.path.join(run_dir_rel, 'reconcile.json'))
 
-        with open(os.path.join(run_dir_abs, 'summary.json'), 'w', encoding='utf-8') as f:
-            json.dump(summary, f, ensure_ascii=False, indent=2)
+        # 2. Build local UI JSON artifacts FIRST (takes ~0.15s) -> Local Hub immediately sees DONE + full charts!
+        built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
+        local_artifacts = [
+            fname for fname in (list(built_jsons) + list(RAW_ARCHIVAL_ARTIFACTS))
+            if os.path.isfile(os.path.join(run_dir_abs, fname))
+        ]
+        summary['artifact_files'] = local_artifacts
+
+        _atomic_write_json(os.path.join(run_dir_abs, 'summary.json'), summary)
 
         fin = now_iso()
         append_runs_index(job_id, spec, summary, code_sha)
@@ -378,24 +629,22 @@ def execute_job(
             'total_return_pct': summary.get('total_return_pct'),
             'max_drawdown_pct': summary.get('max_drawdown_pct'),
         })
+        _cleanup_local_queue_entry(local_queue_dir, job_id)
 
-        # 2. 先推送 GitHub runner-results 真相源，绝不被 R2 大文件上传阻塞
-        git_ok, git_err = safe_push_results(
-            results_branch,
-            to_push,
-            f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
-        )
-        if not git_ok:
-            write_status('failed', {
-                'finished_at': fin,
-                'elapsed_seconds': summary.get('elapsed_seconds'),
-                'error': f'Git runner-results 推送失败: {git_err}',
-            })
+        # Commit locally to runner-results right away (50ms, never blocks on network!)
+        try:
+            committed_git = commit_results_locally(
+                to_push,
+                f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
+            )
+        except Exception as ge:
+            print(f'[GIT WARN] 本地提交 runner-results 跳过 ({job_id}): {ge}', flush=True)
 
-        # 3. 预聚合前端直出 JSON 并带硬截止上传 R2（单文件失败记入缺失名单，绝不卡死队列）
-        built_jsons = build_artifacts(run_dir_abs, job_id, ref_prefix=ref_abs, initial_cash=initial_cash)
-        uploaded_files: List[str] = []
-        missing_files: List[str] = []
+        # 3. Two-Stage Parallel R2 Upload:
+        #    Stage 1 (blocking ~1-2s): 4 lightweight UI JSONs in parallel -> IMMEDIATELY call complete_job('done')!
+        #    Stage 2 (background thread): heavier raw CSV/log files uploaded asynchronously!
+        ui_uploaded: List[str] = []
+        ui_missing: List[str] = []
         if cf.enabled:
             if not claimed_ok:
                 try:
@@ -403,92 +652,184 @@ def execute_job(
                     claimed_ok = True
                 except Exception as e:
                     print(f'[CF WARN] 上传前补 claim 失败 ({job_id}): {e}', flush=True)
-            candidates = [
-                fname for fname in (built_jsons + ['log.txt', 'result.csv', 'transaction.csv', 'position.csv'])
-                if os.path.isfile(os.path.join(run_dir_abs, fname))
-            ]
-            for fname in candidates:
-                fpath = os.path.join(run_dir_abs, fname)
-                if cf.upload_artifact(job_id, fname, fpath):
-                    uploaded_files.append(fname)
-                else:
-                    missing_files.append(fname)
 
-        if not git_ok:
-            git_fail_msg = f'Git runner-results 推送失败: {git_err}'
-            if missing_files:
-                git_fail_msg += f'；同时缺失 R2 产物: {", ".join(missing_files)}'
+            ui_pairs = [
+                (fname, os.path.join(run_dir_abs, fname))
+                for fname in built_jsons
+                if fname in UI_JSON_ARTIFACTS and os.path.isfile(os.path.join(run_dir_abs, fname))
+            ]
+            ui_uploaded, ui_missing = cf.upload_artifacts_parallel(
+                job_id,
+                ui_pairs,
+                max_workers=4,
+                timeout=12.0,
+                retries=2,
+                max_wall_sec=18.0,
+            )
+
+            partial_warn = (
+                f'部分图表产物上传失败（缺失: {", ".join(ui_missing)}）'
+                if ui_missing
+                else None
+            )
             cf.complete_job(
                 job_id,
-                status='failed',
+                status='done',
                 summary=summary,
                 reconcile=rep,
-                error=git_fail_msg,
+                error=partial_warn,
                 finished_at=fin,
-                artifact_files=uploaded_files,
+                artifact_files=ui_uploaded,
             )
-            print(f'[FAILED] {job_id}: {git_fail_msg}', flush=True)
-            return
 
-        partial_warn = (
-            f'部分 R2 产物上传失败（缺失: {", ".join(missing_files)}）'
-            if missing_files
-            else None
-        )
-        cf.complete_job(
-            job_id,
-            status='done',
-            summary=summary,
-            reconcile=rep,
-            error=partial_warn,
-            finished_at=fin,
-            artifact_files=uploaded_files,
-        )
+            # Stage 2: background upload of raw archival files (log.txt / *.csv)
+            raw_pairs = [
+                (fname, os.path.join(run_dir_abs, fname))
+                for fname in RAW_ARCHIVAL_ARTIFACTS
+                if os.path.isfile(os.path.join(run_dir_abs, fname))
+            ]
+            if raw_pairs:
+                bg_thread = threading.Thread(
+                    target=_upload_raw_artifacts_bg,
+                    args=(cf, job_id, raw_pairs),
+                    name=f'r2-bg-{job_id}',
+                    daemon=True,
+                )
+                bg_thread.start()
+                if wait_bg_uploads:
+                    bg_thread.join(timeout=30.0)
+
+        # 4. Push to GitHub runner-results (batched in loop mode; immediate in --once mode)
+        if committed_git and not defer_git_push:
+            push_results_branch(results_branch)
+
         print(
             f'[DONE] {job_id}: return={summary.get("total_return_pct")}% '
-            f'max_dd={summary.get("max_drawdown_pct")}% r2_files={len(uploaded_files)} missing={missing_files}',
+            f'max_dd={summary.get("max_drawdown_pct")}% elapsed={summary.get("elapsed_seconds")}s '
+            f'ui_r2={len(ui_uploaded)} missing={ui_missing}',
             flush=True,
         )
+        return committed_git
     except Exception as e:
         reporter.stop()
+        if os.path.isfile(live_abs):
+            try:
+                os.remove(live_abs)
+            except OSError:
+                pass
         tb = traceback.format_exc()
         fin = now_iso()
         err_text = f'{e}\n{tb[-2500:]}'
         write_status('failed', {'finished_at': fin, 'error': str(e), 'traceback': tb[-1500:]})
         cf.complete_job(job_id, status='failed', error=err_text, finished_at=fin)
-        safe_push_results(results_branch, [status_rel], f'[runner] 任务失败 {job_id}: {e}')
-        print(f'[FAILED] {job_id}: {e}', flush=True)
-    finally:
-        hb_daemon.stop()
-        if cf.enabled:
-            try:
-                cf.heartbeat(status='idle', current_job_id=None, code_sha=code_sha, data_summary=data_summary)
-            except Exception:
-                pass
-
-
-def run_once(watch_branch: str, results_branch: str, data_dir: str, cf: CFClient):
-    ensure_runner_branch(watch_branch, results_branch)
-    code_sha = run_cmd(['git', 'rev-parse', '--short', 'HEAD']).stdout.strip()
-    pending_commands: List[dict] = []
-    if cf.enabled:
+        _cleanup_local_queue_entry(local_queue_dir, job_id)
         try:
-            pending_commands = cf.heartbeat(
-                status='idle',
-                current_job_id=None,
-                code_sha=code_sha,
-                data_summary=_get_data_summary(data_dir),
-            )
-        except Exception as e:
-            print(f'[CF WARN] 心跳失败（继续纯 GitHub 模式）: {e}', flush=True)
+            committed_git = commit_results_locally([status_rel], f'[runner] 任务失败 {job_id}: {e}')
+            if committed_git and not defer_git_push:
+                push_results_branch(results_branch)
+        except Exception:
+            pass
+        print(f'[FAILED] {job_id}: {e}', flush=True)
+        return committed_git
+    finally:
+        if owned_hb and hb_daemon is not None:
+            hb_daemon.stop()
+        elif hb_daemon is not None:
+            hb_daemon.update_state(clear_job=True, code_sha=code_sha, data_summary=data_summary)
+        _write_runner_state(state_file, cf.runner_id, 'idle', None, code_sha, data_summary)
 
-    jobs = find_pending_jobs()
+
+def run_once(
+    watch_branch: str,
+    results_branch: str,
+    data_dir: str,
+    cf: CFClient,
+    hb_daemon: Optional[HeartbeatDaemon] = None,
+    state_file: str = '',
+    local_queue_dir: str = '',
+    sync_github: bool = True,
+    defer_git_push: bool = False,
+):
+    data_summary = _get_data_summary(data_dir)
+    code_sha = _current_code_sha()
+    _write_runner_state(state_file, cf.runner_id, 'idle', None, code_sha, data_summary)
+
+    # 1. ALWAYS heartbeat Cloudflare FIRST (never let GitHub TLS block online status!)
+    pending_commands: List[dict] = []
+    cf_pending_jobs: List[dict] = []
+    if cf.enabled:
+        if hb_daemon is not None:
+            pending_commands, cf_pending_jobs = hb_daemon.pulse_once()
+        else:
+            try:
+                pending_commands, cf_pending_jobs = cf.heartbeat_ex(
+                    status='idle',
+                    current_job_id=None,
+                    code_sha=code_sha,
+                    data_summary=data_summary,
+                )
+            except Exception as e:
+                print(f'[CF WARN] 心跳失败（继续本地/GitHub 模式）: {e}', flush=True)
+
+    # 2. Fault-tolerant GitHub sync (only when scheduled or if a CF job references a strategy not yet on disk)
+    need_strategy_sync = any(
+        not os.path.isfile(os.path.join(REPO_ROOT, str(s.get('strategy', ''))))
+        for s in cf_pending_jobs
+    )
+    if sync_github or need_strategy_sync:
+        try:
+            ensure_runner_branch(watch_branch, results_branch)
+            code_sha = _current_code_sha()
+            if hb_daemon is not None:
+                hb_daemon.update_state(code_sha=code_sha, data_summary=data_summary)
+            # Flush any locally committed results from a prior transient GitHub outage
+            push_results_branch(results_branch)
+        except Exception as e:
+            print(f'[GIT WARN] 本轮 GitHub 同步跳过（心跳与本地队列不受影响）: {e}', flush=True)
+
+    # 3. Discover jobs across Local Hub + Cloudflare fast-lane + GitHub PR queue
+    jobs = find_pending_jobs(local_queue_dir=local_queue_dir, cf_pending_jobs=cf_pending_jobs)
     if not jobs:
-        print(f'[{now_iso()}] 无待执行任务 (watch={watch_branch}, results={results_branch}, cf={"on" if cf.enabled else "off"})', flush=True)
+        if sync_github:
+            print(
+                f'[{now_iso()}] 无待执行任务 (watch={watch_branch}, results={results_branch}, cf={"on" if cf.enabled else "off"})',
+                flush=True,
+            )
         return
-    for job_id, spec in jobs:
-        print(f'[{now_iso()}] 发现待执行任务: {job_id}', flush=True)
-        execute_job(job_id, spec, data_dir, results_branch, cf, pending_commands)
+
+    any_git_commits = False
+    for job_id, spec, src in jobs:
+        print(f'[{now_iso()}] 发现待执行任务 ({src}): {job_id}', flush=True)
+        # If strategy file missing locally, do one on-demand git sync before executing
+        strat_abs = os.path.join(REPO_ROOT, str(spec.get('strategy', '')))
+        if not os.path.isfile(strat_abs):
+            try:
+                ensure_runner_branch(watch_branch, results_branch)
+            except Exception as e:
+                print(f'[GIT WARN] 补拉策略文件失败 ({job_id}): {e}', flush=True)
+        committed = execute_job(
+            job_id,
+            spec,
+            data_dir,
+            results_branch,
+            cf,
+            pending_commands,
+            hb_daemon=hb_daemon,
+            state_file=state_file,
+            local_queue_dir=local_queue_dir,
+            defer_git_push=defer_git_push,
+            wait_bg_uploads=not defer_git_push,
+        )
+        any_git_commits = any_git_commits or committed
+
+    # Batch-push GitHub runner-results once after draining queue!
+    if any_git_commits and defer_git_push:
+        push_results_branch(results_branch)
+
+    # Immediate idle heartbeat right after batch finishes
+    if cf.enabled and hb_daemon is not None:
+        hb_daemon.update_state(clear_job=True, code_sha=_current_code_sha(), data_summary=data_summary)
+        hb_daemon.pulse_once()
 
 
 def main():
@@ -497,12 +838,20 @@ def main():
     ap.add_argument('--results-branch', default=os.environ.get('RUNNER_RESULTS_BRANCH', 'runner-results'))
     ap.add_argument('--data-dir', default=os.environ.get('JQ_DATA_DIR', os.path.expanduser('~/jqsim/data')))
     ap.add_argument('--lock-file', default=os.path.expanduser('~/jqsim/runner.lock'))
+    ap.add_argument('--state-file', default=os.environ.get('JQ_RUNNER_STATE_FILE', ''))
+    ap.add_argument('--local-queue-dir', default=os.environ.get('JQ_LOCAL_QUEUE_DIR', ''))
     ap.add_argument('--secrets-file', default=None)
     ap.add_argument('--once', action='store_true')
-    ap.add_argument('--loop', type=int, default=0, help='Poll interval in seconds')
+    ap.add_argument('--loop', type=int, default=0, help='Fast poll interval in seconds (recommended: 3-5)')
+    ap.add_argument('--git-sync-interval', type=int, default=30, help='GitHub fetch interval in seconds in loop mode')
     args = ap.parse_args()
 
-    os.makedirs(os.path.dirname(args.lock_file), exist_ok=True)
+    base_dir = os.path.dirname(os.path.abspath(args.lock_file))
+    os.makedirs(base_dir, exist_ok=True)
+    state_file = args.state_file or os.path.join(base_dir, 'runner_state.json')
+    local_queue_dir = args.local_queue_dir or os.path.join(base_dir, 'local_queue')
+    os.makedirs(local_queue_dir, exist_ok=True)
+
     lock_fp = open(args.lock_file, 'w')
     try:
         fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -513,15 +862,62 @@ def main():
     cf = CFClient(secrets_path=args.secrets_file)
     run_cmd(['git', 'config', 'user.name', 'MacRunner'], check=False)
 
-    if args.loop > 0 and not args.once:
-        while True:
-            try:
-                run_once(args.watch_branch, args.results_branch, args.data_dir, cf)
-            except Exception as e:
-                print(f'[ERROR] {e}', flush=True)
-            time.sleep(args.loop)
-    else:
-        run_once(args.watch_branch, args.results_branch, args.data_dir, cf)
+    # Start ONE process-wide persistent heartbeat daemon BEFORE any GitHub network call!
+    hb_daemon = HeartbeatDaemon(
+        cf,
+        job_id=None,
+        code_sha=_current_code_sha(),
+        data_summary=_get_data_summary(args.data_dir),
+        interval_sec=12.0,
+        timeout_sec=4.0,
+        immediate=True,
+    )
+    hb_daemon.start()
+
+    try:
+        if args.loop > 0 and not args.once:
+            last_git_sync = 0.0
+            git_every = max(10, int(args.git_sync_interval))
+            poll_every = max(1, int(args.loop))
+            print(
+                f'[{now_iso()}] Mac mini 常驻极速执行器启动: poll={poll_every}s git_sync={git_every}s '
+                f'cf={"on" if cf.enabled else "off"} local_queue={local_queue_dir}',
+                flush=True,
+            )
+            while True:
+                now_m = time.monotonic()
+                do_git = (now_m - last_git_sync) >= git_every
+                try:
+                    run_once(
+                        args.watch_branch,
+                        args.results_branch,
+                        args.data_dir,
+                        cf,
+                        hb_daemon=hb_daemon,
+                        state_file=state_file,
+                        local_queue_dir=local_queue_dir,
+                        sync_github=do_git,
+                        defer_git_push=True,
+                    )
+                    if do_git:
+                        last_git_sync = time.monotonic()
+                except Exception as e:
+                    print(f'[RUNNER ERROR] {e}\n{traceback.format_exc()}', flush=True)
+                time.sleep(poll_every)
+        else:
+            run_once(
+                args.watch_branch,
+                args.results_branch,
+                args.data_dir,
+                cf,
+                hb_daemon=hb_daemon,
+                state_file=state_file,
+                local_queue_dir=local_queue_dir,
+                sync_github=True,
+                defer_git_push=False,
+            )
+    finally:
+        hb_daemon.stop()
 
 
 if __name__ == '__main__':

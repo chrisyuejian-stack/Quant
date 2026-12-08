@@ -81,10 +81,42 @@ runner.post("/heartbeat", async (c) => {
       t,
     )
     .run();
-  const commands = await c.env.DB.prepare(
-    "SELECT id,job_id,type FROM commands WHERE acked_at IS NULL ORDER BY id LIMIT 100",
-  ).all();
-  return c.json({ ok: true, server_time: t, commands: commands.results });
+  const [commands, queued] = await Promise.all([
+    c.env.DB.prepare(
+      "SELECT id,job_id,type FROM commands WHERE acked_at IS NULL ORDER BY id LIMIT 100",
+    ).all(),
+    c.env.DB.prepare(
+      "SELECT job_id,author,strategy,start_date,end_date,initial_cash,benchmark,price_mode,params_override,reconcile_against,notes,cancel_requested FROM jobs WHERE status='queued' AND cancel_requested=0 ORDER BY created_at ASC,job_id ASC LIMIT 20",
+    ).all<Row>(),
+  ]);
+  const pending_jobs = queued.results.map((r) => {
+    let paramsOverride: Record<string, unknown> = {};
+    try {
+      paramsOverride = JSON.parse(String(r.params_override || "{}"));
+    } catch {
+      paramsOverride = {};
+    }
+    return {
+      job_id: String(r.job_id),
+      author: String(r.author || "User"),
+      strategy: String(r.strategy),
+      start_date: String(r.start_date),
+      end_date: String(r.end_date),
+      initial_cash: Number(r.initial_cash),
+      benchmark: String(r.benchmark || "000852.XSHG"),
+      price_mode: String(r.price_mode || "open"),
+      params_override: paramsOverride,
+      reconcile_against: r.reconcile_against ?? null,
+      notes: String(r.notes || ""),
+      cancel_requested: !!r.cancel_requested,
+    };
+  });
+  return c.json({
+    ok: true,
+    server_time: t,
+    commands: commands.results,
+    pending_jobs,
+  });
 });
 runner.post("/jobs/:id/claim", async (c) => {
   const jobId = id(c.req.param("id")),
@@ -241,7 +273,7 @@ runner.put("/jobs/:id/artifacts/:name", async (c) => {
       `UPDATE jobs SET status='uploading',updated_at=? WHERE job_id=? AND status='running'`,
     ).bind(t, jobId),
     c.env.DB.prepare(
-      `UPDATE runs SET status=CASE WHEN status='running' THEN 'uploading' ELSE status END, artifact_files_json=?, updated_at=? WHERE job_id=? AND status NOT IN ('done','failed','cancelled')`,
+      `UPDATE runs SET status=CASE WHEN status='running' THEN 'uploading' ELSE status END, artifact_files_json=?, updated_at=CASE WHEN status IN ('done','failed','cancelled') THEN updated_at ELSE ? END WHERE job_id=?`,
     ).bind(JSON.stringify(nextFiles), t, jobId),
   ]);
   return c.json({ ok: true, key: `runs/${jobId}/${name}` });

@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t1r4_10_s5_20_sim",
+  "author": "Gemini-Laptop",
+  "strategy": "track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "weight_reversal": 0.2
+  },
+  "reconcile_against": null,
+  "notes": "[Track1 Round4 S5模拟盘窗] V2.25 20日超跌反转(0.20) 2026H2样本外模拟盘窗口核验(25万)"
+}

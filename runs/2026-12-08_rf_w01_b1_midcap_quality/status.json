@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w01_b1_midcap_quality",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "96a5863",
+  "updated_at": "2026-12-08T16:14:10Z",
+  "finished_at": "2026-12-08T16:14:10Z",
+  "elapsed_seconds": 9.81,
+  "total_return_pct": -45.64,
+  "max_drawdown_pct": -70.99
+}

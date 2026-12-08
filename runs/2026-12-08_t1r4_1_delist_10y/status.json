@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t1r4_1_delist_10y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "d73a821",
+  "updated_at": "2026-12-08T15:11:00Z",
+  "finished_at": "2026-12-08T15:11:00Z",
+  "elapsed_seconds": 78.14,
+  "total_return_pct": 92.64,
+  "max_drawdown_pct": -25.34
+}

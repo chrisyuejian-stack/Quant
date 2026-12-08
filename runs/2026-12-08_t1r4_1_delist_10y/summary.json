@@ -1,0 +1,153 @@
+{
+  "total_return_pct": 92.64,
+  "benchmark_return_pct": -29.57,
+  "excess_return_pct": 173.51,
+  "annualized_return_pct": 6.86,
+  "max_drawdown_pct": -25.34,
+  "max_drawdown_date": "2026-11-26",
+  "calmar_ratio": 0.271,
+  "max_underwater_days": 786,
+  "sharpe_rf0": 0.521,
+  "sharpe_rf04": 0.252,
+  "final_value": 481595.5,
+  "trading_days": 2410,
+  "annual": {
+    "2017": {
+      "strategy_pct": -6.06,
+      "benchmark_pct": -17.35,
+      "excess_pct": 11.3,
+      "max_dd_pct": -11.08
+    },
+    "2018": {
+      "strategy_pct": -14.24,
+      "benchmark_pct": -36.87,
+      "excess_pct": 22.63,
+      "max_dd_pct": -16.07
+    },
+    "2019": {
+      "strategy_pct": 15.12,
+      "benchmark_pct": 25.67,
+      "excess_pct": -10.54,
+      "max_dd_pct": -15.29
+    },
+    "2020": {
+      "strategy_pct": 14.31,
+      "benchmark_pct": 19.39,
+      "excess_pct": -5.08,
+      "max_dd_pct": -12.09
+    },
+    "2021": {
+      "strategy_pct": 13.74,
+      "benchmark_pct": 20.52,
+      "excess_pct": -6.78,
+      "max_dd_pct": -9.72
+    },
+    "2022": {
+      "strategy_pct": 13.58,
+      "benchmark_pct": -21.58,
+      "excess_pct": 35.17,
+      "max_dd_pct": -6.35
+    },
+    "2023": {
+      "strategy_pct": 16.51,
+      "benchmark_pct": -6.28,
+      "excess_pct": 22.79,
+      "max_dd_pct": -6.97
+    },
+    "2024": {
+      "strategy_pct": 6.43,
+      "benchmark_pct": 1.2,
+      "excess_pct": 5.23,
+      "max_dd_pct": -13.85
+    },
+    "2025": {
+      "strategy_pct": 30.72,
+      "benchmark_pct": 27.49,
+      "excess_pct": 3.23,
+      "max_dd_pct": -9.54
+    },
+    "2026": {
+      "strategy_pct": -13.23,
+      "benchmark_pct": -21.26,
+      "excess_pct": 8.03,
+      "max_dd_pct": -25.34
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 2.24,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -14.7
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 47.84,
+      "benchmark_pct": 73.87,
+      "max_dd_pct": -20.0
+    }
+  },
+  "trades": {
+    "count": 2344,
+    "total_fee": 22143.19,
+    "realized_pnl": 265730.13,
+    "buy_count": 1202,
+    "sell_count": 1142,
+    "error_count": 3,
+    "warn_count": 2523
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track1_live/strategy/adaptive_satellite_v2.25.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "enable_delist_guard": true
+  },
+  "elapsed_seconds": 78.14,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "1000ETF": [
+      "512100.XSHG"
+    ],
+    "成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Adaptive Satellite V2.25 (主动小盘防雷与多因子升级研究)",
+    "category": "satellite_alpha"
+  },
+  "job_id": "2026-12-08_t1r4_1_delist_10y",
+  "code_sha": "d73a821",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

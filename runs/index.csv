@@ -91,3 +91,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t2d3_8_base_20_26,2026-12-08,Gemini-Laptop,0776290,{},jq_local,2020-04-01~2026-12-07,77.71%,-2.82%,[Topic005 M0 现代窗20~26] 基线HRP v4（全品种齐备公平窗）
 2026-12-08_t2d3_9_cap30_20_26,2026-12-08,Gemini-Laptop,ccb6e44,"{""max_long_bond_weight"": 0.3}",jq_local,2020-04-01~2026-12-07,72.88%,-2.94%,[Topic005 M1 现代窗20~26] 长债硬顶30%+短融511360全程在场
 2026-12-08_t1r4_0_base_10y,2026-12-08,Gemini-Laptop,f523d28,{},jq_local,2017-01-03~2026-12-07,107.18%,-23.88%,"[Track1 Round4 S0基线 10年] V2.25默认基线(等价V2.24 UltraSat MMF, 25万)"
+2026-12-08_t1r4_1_delist_10y,2026-12-08,Gemini-Laptop,d73a821,"{""enable_delist_guard"": true}",jq_local,2017-01-03~2026-12-07,92.64%,-25.34%,[Track1 Round4 S1 10年] 新国九条退市防雷(隐含营收>=3亿+ROE>0+净利率>0+负债率<=75%)

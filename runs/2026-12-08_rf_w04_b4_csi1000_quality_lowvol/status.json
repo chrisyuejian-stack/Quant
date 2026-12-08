@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w04_b4_csi1000_quality_lowvol",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f438ca9",
+  "updated_at": "2026-12-08T19:20:12Z",
+  "finished_at": "2026-12-08T19:20:12Z",
+  "elapsed_seconds": 6.73,
+  "total_return_pct": 23.02,
+  "max_drawdown_pct": -19.08
+}

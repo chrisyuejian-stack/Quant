@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w03_c3_c4_lowcrowd_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "3b1b839",
+  "updated_at": "2026-12-08T18:19:21Z",
+  "finished_at": "2026-12-08T18:19:21Z",
+  "elapsed_seconds": 3.61,
+  "total_return_pct": 148.64,
+  "max_drawdown_pct": -13.86
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_e1_pareto_40_35_25_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "81d3784",
+  "updated_at": "2026-12-08T22:20:39Z",
+  "finished_at": "2026-12-08T22:20:39Z",
+  "elapsed_seconds": 7.38,
+  "total_return_pct": 90.54,
+  "max_drawdown_pct": -5.49
+}

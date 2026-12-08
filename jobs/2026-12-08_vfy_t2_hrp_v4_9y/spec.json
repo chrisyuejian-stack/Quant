@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-08_vfy_t2_hrp_v4_9y",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/001_all_weather_risk_parity/all_weather_erc_v4.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "allocator": "hrp",
+    "cov_window": 90,
+    "target_vol": 0.0,
+    "trend_window": 0,
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T-2无未来函数核验] Track 2 五象限 HRP v4 9年全周期 (2018~2026-12) 对照修复前 t2r2_2 (+92.25%/-4.79%)"
+}

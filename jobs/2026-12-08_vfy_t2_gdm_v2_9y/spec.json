@@ -1,0 +1,22 @@
+{
+  "job_id": "2026-12-08_vfy_t2_gdm_v2_9y",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/002_global_dual_momentum/global_dual_mom_v2.py",
+  "start_date": "2018-01-02",
+  "end_date": "2026-12-07",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "top_k": 3,
+    "short_win": 60,
+    "long_win": 120,
+    "abs_hurdle": 0.0,
+    "weight_mode": "inv_vol",
+    "qdii_soft_cap": 3.0,
+    "qdii_hard_halt": 6.0,
+    "abs_band": 0.03
+  },
+  "reconcile_against": null,
+  "notes": "[T-2无未来函数核验] Track 2 全球双动量 v2 9年全周期 (2018~2026-12) 对照修复前 t2r2_5 (+81.81%/-22.49%)"
+}

@@ -64,5 +64,7 @@
 - 2026-12-08 [Gemini-Mac] 完成 Mac mini 真实复权因子补导（PR #28 修复聚宽研究环境全局 API 导入）并通过 `prepare_data.py --require-factors` (`factor_overlay="full"`) 校验；实跑全样本校准回测 `2026-12-08_001_v219_full_factor_reconcile`（耗时 14.76s）：累计收益 **+86.11%** vs 聚宽官方 **+85.74%**（仅差 +0.37pp）、基准 +23.69%（误差 0.005pp）、超额 +50.46% vs +50.17%、最大回撤 -18.36% vs -15.70%（同日 `2024-09-13` 见底）、日收益相关系数 `0.9915`、6 路信号门 **176/176 全零误差通过**、成交 518 vs 519 笔（匹配率 94.4%，中位价差 0.64% 源于聚宽 `10:30` 分钟价与本地 `9:30 open` 日线价的物理时点差）（依据：`origin/runner-results:runs/2026-12-08_001_v219_full_factor_reconcile/{summary,reconcile}.json`）。
 - 2026-12-08 [Gemini-Mac] 完成 V2.20 单变量 A/B 矩阵（`2026-12-08_ab_t1_{0,a,b,c,d,e}_*`，6 项全跑完，`factor_overlay="full"`）与子腿 Euler RC% / 危机相关性归因，确认主动小盘腿是核心超额来源不可删除；按 User 指示暂缓 Track 1 二轮精调（已入待办提醒），优先推进主线二全景大类资产配置。
 - 2026-12-08 [Gemini-Laptop] 启动 Track 1 Round 2：创建 `strategy/adaptive_satellite_v2.21.py`（+ `.meta.json`）、实验文档 `experiments/002_v221_cross_asset_defense/spec.md` 与单测 `tests/test_track1_v221_cross_asset_defense.py`（验证默认零回归、2018 逆回购历史利率、QDII 6% 溢价熔断、10万国债整手对齐与跨腿先卖后买），并派发 8 项任务 `jobs/2026-12-08_t1r2_{1..8}_*/spec.json` 交由 Mac mini 自动执行。
+- 2026-12-08 [Gemini-Mac] 完成 Track 1 Round 2（`t1r2_{1..8}`）独立交叉审阅与未来函数详查：`global_shield` 在 `2023~2026-08` 虽达 `+92.18%/-13.96%`（Calmar `1.429`），但在 `2018`（`-14.71%` vs V2.19 `-13.14%`）、`2026-08-28~12-07` 样本外模拟盘窗口（`-10.23%` vs V2.19 `-7.67%`）与 9 年最大回撤（`-22.48%` vs `-19.96%`）未通过晋级门槛；另审计发现跨时区美股 QDII 溢价率 T-1 净值尚未公布的轻度未来函数（`engine/jq_compat.py` 已加 Fail-Closed T-2 遮蔽），另存 `strategy/adaptive_satellite_v2.22.py`（显式 T-2 查询）并派发 3 项重跑核验（`2026-12-08_vfy_t1_v222_*`）。
+
 
 

@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-08_t2d3_11_eujp_20_26",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/005_bond_bear_stress_and_duration/all_weather_duration_v1.py",
+  "start_date": "2020-04-01",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "qdii_mode": "us_eu_jp"
+  },
+  "reconcile_against": null,
+  "notes": "[Topic005 M3 现代窗20~26] 发达市场非港QDII(美+德+日)"
+}

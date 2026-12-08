@@ -1,0 +1,107 @@
+{
+  "total_return_pct": -1.65,
+  "benchmark_return_pct": -13.74,
+  "excess_return_pct": 14.01,
+  "annualized_return_pct": -5.97,
+  "max_drawdown_pct": -2.37,
+  "max_drawdown_date": "2026-11-25",
+  "calmar_ratio": -2.522,
+  "max_underwater_days": 65,
+  "sharpe_rf0": -2.219,
+  "sharpe_rf04": -3.671,
+  "final_value": 245874.0,
+  "trading_days": 66,
+  "annual": {
+    "2026": {
+      "strategy_pct": -1.65,
+      "benchmark_pct": -13.74,
+      "excess_pct": 12.09,
+      "max_dd_pct": -2.37
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 42,
+    "total_fee": 203.66,
+    "realized_pnl": -3044.22,
+    "buy_count": 27,
+    "sell_count": 15,
+    "error_count": 0,
+    "warn_count": 358
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py",
+  "start_date": "2026-08-28",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 3.4,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core-A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG"
+    ],
+    "Core-红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "Core-利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "Core-黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "Core-海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG"
+    ],
+    "Sat-成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG",
+      "511360.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Core+Satellite 一体化实盘单文件 v1 (78% HRP v4 + 22% V2.24 UltraSat)",
+    "category": "core_satellite"
+  },
+  "job_id": "2026-12-08_cs_v1_78_22_250k_sim",
+  "code_sha": "5dfa622",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

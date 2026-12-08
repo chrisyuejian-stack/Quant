@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w06_b4_cashcow_smooth_regime",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "bbf2afd",
+  "updated_at": "2026-12-08T21:21:42Z",
+  "finished_at": "2026-12-08T21:21:42Z",
+  "elapsed_seconds": 4.02,
+  "total_return_pct": 70.55,
+  "max_drawdown_pct": -9.09
+}

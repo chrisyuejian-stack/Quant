@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_c2_hrp_sector_breadth_slot",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "361f98c",
+  "updated_at": "2026-12-08T22:19:37Z",
+  "finished_at": "2026-12-08T22:19:37Z",
+  "elapsed_seconds": 3.61,
+  "total_return_pct": 112.89,
+  "max_drawdown_pct": -11.1
+}

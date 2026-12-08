@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_e4_v4_fourleg_b3_50_25_15_10",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "d0836bf",
+  "updated_at": "2026-12-08T20:20:02Z",
+  "finished_at": "2026-12-08T20:20:02Z",
+  "elapsed_seconds": 8.92,
+  "total_return_pct": 95.41,
+  "max_drawdown_pct": -5.51
+}

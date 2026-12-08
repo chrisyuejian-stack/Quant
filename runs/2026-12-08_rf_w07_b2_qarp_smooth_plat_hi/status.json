@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w07_b2_qarp_smooth_plat_hi",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "54adfd8",
+  "updated_at": "2026-12-08T22:18:52Z",
+  "finished_at": "2026-12-08T22:18:52Z",
+  "elapsed_seconds": 4.16,
+  "total_return_pct": 66.53,
+  "max_drawdown_pct": -10.17
+}

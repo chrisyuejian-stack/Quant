@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_003_erp_hrp_12y",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "fdbf532",
+  "updated_at": "2026-12-08T10:52:42Z",
+  "finished_at": "2026-12-08T10:52:42Z",
+  "elapsed_seconds": 2.62,
+  "total_return_pct": 127.29,
+  "max_drawdown_pct": -6.1
+}

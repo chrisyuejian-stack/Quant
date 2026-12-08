@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w08_c3_hrp_sqrt_slot_fix24",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "07fb5fc",
+  "updated_at": "2026-12-08T23:18:15Z",
+  "finished_at": "2026-12-08T23:18:15Z",
+  "elapsed_seconds": 3.64,
+  "total_return_pct": 140.56,
+  "max_drawdown_pct": -12.4
+}

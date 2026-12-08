@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w05_b4_cashcow_rev20_ortho",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "484653d",
+  "updated_at": "2026-12-08T20:18:01Z",
+  "finished_at": "2026-12-08T20:18:01Z",
+  "elapsed_seconds": 3.85,
+  "total_return_pct": 73.07,
+  "max_drawdown_pct": -11.64
+}

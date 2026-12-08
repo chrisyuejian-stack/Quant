@@ -1,0 +1,142 @@
+{
+  "total_return_pct": 40.19,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 0.22,
+  "annualized_return_pct": 3.84,
+  "max_drawdown_pct": -33.11,
+  "max_drawdown_date": "2020-03-19",
+  "calmar_ratio": 0.116,
+  "max_underwater_days": 688,
+  "sharpe_rf0": 0.331,
+  "sharpe_rf04": 0.057,
+  "final_value": 350468.5,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 27.14,
+      "benchmark_pct": 21.78,
+      "excess_pct": 5.37,
+      "max_dd_pct": -7.11
+    },
+    "2018": {
+      "strategy_pct": -6.79,
+      "benchmark_pct": -25.31,
+      "excess_pct": 18.52,
+      "max_dd_pct": -14.43
+    },
+    "2019": {
+      "strategy_pct": 3.26,
+      "benchmark_pct": 36.07,
+      "excess_pct": -32.81,
+      "max_dd_pct": -25.87
+    },
+    "2020": {
+      "strategy_pct": 6.96,
+      "benchmark_pct": 27.21,
+      "excess_pct": -20.25,
+      "max_dd_pct": -19.64
+    },
+    "2021": {
+      "strategy_pct": 9.93,
+      "benchmark_pct": -5.2,
+      "excess_pct": 15.13,
+      "max_dd_pct": -4.97
+    },
+    "2022": {
+      "strategy_pct": -5.2,
+      "benchmark_pct": -21.63,
+      "excess_pct": 16.43,
+      "max_dd_pct": -8.26
+    },
+    "2023": {
+      "strategy_pct": 1.35,
+      "benchmark_pct": -11.38,
+      "excess_pct": 12.73,
+      "max_dd_pct": -10.51
+    },
+    "2024": {
+      "strategy_pct": -3.34,
+      "benchmark_pct": 14.68,
+      "excess_pct": -18.02,
+      "max_dd_pct": -15.73
+    },
+    "2025": {
+      "strategy_pct": 4.9,
+      "benchmark_pct": 17.66,
+      "excess_pct": -12.76,
+      "max_dd_pct": -10.49
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -1.6,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -11.19
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 4.45,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -17.63
+    }
+  },
+  "trades": {
+    "count": 1294,
+    "total_fee": 12396.8,
+    "realized_pnl": 101062.34,
+    "buy_count": 752,
+    "sell_count": 542,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_b_ortho_alpha_v2.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "cashcow_rev_shield",
+    "hold_num": 10,
+    "rebalance_weeks": 2,
+    "use_regime_shield": true,
+    "regime_ma_window": 120,
+    "bear_equity_cap": 0.3
+  },
+  "elapsed_seconds": 7.09,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "正交股票Alpha": [],
+    "短融现金盾牌": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track B: 正交 A 股截面 Alpha v2",
+    "category": "factory_track_b"
+  },
+  "job_id": "2026-12-08_rf_w02_b1_cashcow_rev_shield",
+  "code_sha": "99dd1e5",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

@@ -49,6 +49,7 @@ if [ ! -d "$VENV_DIR" ]; then
 fi
 "$VENV_DIR/bin/python" -m pip install --upgrade pip -q
 "$VENV_DIR/bin/python" -m pip install -q numpy pandas
+"$VENV_DIR/bin/python" -m pip install -q pyarrow duckdb akshare || echo "⚠️ 可选数据湖依赖 (pyarrow/duckdb/akshare) 安装跳过，将使用内置 CSV/SQLite 兼容层"
 
 echo "=== 3. 准备仓库 ($REPO_DIR) ==="
 if [ ! -d "$REPO_DIR/.git" ]; then
@@ -63,7 +64,8 @@ echo "=== 4. 整理数据 ($SRC_UPLOAD -> $DATA_DIR) ==="
 "$VENV_DIR/bin/python" "$REPO_DIR/runner/prepare_data.py" \
   --src "$SRC_UPLOAD" \
   --dst "$DATA_DIR" \
-  --repo-data "$REPO_DIR/data/jq"
+  --repo-data "$REPO_DIR/data/jq" \
+  --build-parquet
 
 echo "=== 5. 检查 Git 推送权限 ==="
 git config user.name "MacRunner"
@@ -102,7 +104,7 @@ else
   echo "⚠️ 未检测到 $JQSIME_HOME/secrets.env（已生成示例 $SECRETS_EXAMPLE），当前将仅走 GitHub 模式。"
 fi
 
-echo "=== 7. 安装 launchd 常驻任务 ($PLIST_PATH) ==="
+echo "=== 7. 安装 launchd 常驻任务 ($PLIST_PATH + 每日 16:45 数据对账追更) ==="
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -148,9 +150,43 @@ cat > "$PLIST_PATH" <<EOF
 </plist>
 EOF
 
+SYNC_PLIST="$HOME/Library/LaunchAgents/com.quant.jqsim-daily-sync.plist"
+cat > "$SYNC_PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.quant.jqsim-daily-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$VENV_DIR/bin/python</string>
+    <string>$REPO_DIR/tools/data_sync/sync_daily.py</string>
+    <string>--data-dir</string>
+    <string>$DATA_DIR</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>$REPO_DIR</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>16</integer>
+    <key>Minute</key>
+    <integer>45</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>$LOG_DIR/daily_sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>$LOG_DIR/daily_sync.err.log</string>
+</dict>
+</plist>
+EOF
+
 launchctl unload "$PLIST_PATH" >/dev/null 2>&1 || true
 launchctl load "$PLIST_PATH"
-echo "✅ launchd 常驻服务已启动（每 30 秒心跳并扫描 GitHub 任务，实时推送至 quant.chrisyuejian.app）。"
+launchctl unload "$SYNC_PLIST" >/dev/null 2>&1 || true
+launchctl load "$SYNC_PLIST"
+echo "✅ launchd 常驻服务与每日 16:45 四门对账增量同步器已启动。"
 
 echo "=== 8. 立即执行首轮扫描 ==="
 "$VENV_DIR/bin/python" "$REPO_DIR/runner/mac_runner.py" \
@@ -159,4 +195,4 @@ echo "=== 8. 立即执行首轮扫描 ==="
   --results-branch "$RESULTS_BRANCH" \
   --data-dir "$DATA_DIR"
 
-echo "🎉 部署完成！实时日志命令: tail -f $LOG_DIR/runner.log $LOG_DIR/runner.err.log"
+echo "🎉 部署完成！实时日志命令: tail -f $LOG_DIR/runner.log $LOG_DIR/daily_sync.log"

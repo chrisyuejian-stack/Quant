@@ -107,15 +107,18 @@ def copy_single_files(src_dirs, dst_dir):
         other = os.path.join(dst_dir, stem + ('.csv' if name.endswith('.gz') else '.csv.gz'))
         if os.path.isfile(other):
             os.unlink(other)  # Never leave an obsolete compressed variant shadowing new data.
-    for directory in src_dirs:
-        manifest = os.path.join(directory, 'factor_manifest.json') if directory else ''
-        if manifest and os.path.isfile(manifest):
-            for name, meta in json.load(open(manifest, encoding='utf-8'))['files'].items():
-                target = os.path.join(dst_dir, name)
-                if not os.path.isfile(target) or sha256_file(target) != meta['sha256']:
-                    raise ValueError(f'Factor manifest mismatch: {name}')
-            shutil.copy2(manifest, os.path.join(dst_dir,'factor_manifest.json'))
-            break
+    for m_file in ('factor_manifest.json', 'alloc_manifest.json', 'warehouse_manifest.json'):
+        for directory in src_dirs:
+            manifest = os.path.join(directory, m_file) if directory else ''
+            if manifest and os.path.isfile(manifest):
+                with open(manifest, encoding='utf-8') as mf:
+                    m_obj = json.load(mf)
+                for name, meta in (m_obj.get('files') or {}).items():
+                    target = os.path.join(dst_dir, name)
+                    if not os.path.isfile(target) or sha256_file(target) != meta['sha256']:
+                        raise ValueError(f'{m_file} manifest mismatch: {name}')
+                shutil.copy2(manifest, os.path.join(dst_dir, m_file))
+                break
 
 
 def main():
@@ -126,6 +129,7 @@ def main():
     ap.add_argument('--repo-data', default=os.path.join(repo_root, 'data', 'jq'))
     ap.add_argument('--no-cache', action='store_true')
     ap.add_argument('--require-factors', action='store_true')
+    ap.add_argument('--build-parquet', action='store_true', help='若安装了 pyarrow，同步生成 warehouse/parquet 列式表')
     args = ap.parse_args()
 
     os.makedirs(args.dst, exist_ok=True)
@@ -145,6 +149,16 @@ def main():
     missing = [r for r in required if not (os.path.isfile(os.path.join(args.dst, r)) or os.path.isfile(os.path.join(args.dst, r + '.gz')))]
     if missing:
         print(f'[WARN] 缺少基础文件: {missing}')
+
+    if args.build_parquet:
+        sys.path.insert(0, repo_root)
+        from engine.warehouse import WarehouseDB
+        wh = WarehouseDB(data_dir=args.dst)
+        if wh.has_parquet_engine():
+            rep = wh.convert_all_to_parquet()
+            print(f'[PARQUET] 已生成 {len(rep)} 张 Zstd Parquet 列式表 -> {wh.parquet_dir}')
+        else:
+            print('[WARN] 未安装 pyarrow，跳过 Parquet 转换')
 
     if not args.no_cache or args.require_factors:
         sys.path.insert(0, repo_root)

@@ -1,29 +1,55 @@
 # -*- coding: utf-8 -*-
 """
-本地回测数据层（读取 ~/jqsim/data 与仓库 data/jq/，自动构建 .cache 二进制面板）。
+本地回测与 2018+ 离线研究数据层：
+读取 ~/jqsim/data 与仓库 data/jq/（原生支持 Parquet / CSV.GZ / CSV 及本地每日四门对账增量表），
+自动构建 .cache 二进制 float32 内存映射面板（mmap_mode='r'）。
 """
+import bisect
 import datetime as dt
 import glob
+import hashlib
+import json
 import os
 import pickle
-import hashlib
+import re
 import warnings
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
-PRICE_FIELDS = ['open', 'close', 'volume', 'money', 'high_limit', 'low_limit', 'paused', 'factor', 'px_1030']
+PRICE_FIELDS = [
+    'open',
+    'high',
+    'low',
+    'close',
+    'volume',
+    'money',
+    'high_limit',
+    'low_limit',
+    'paused',
+    'factor',
+    'px_1030',
+]
+
 FUND_FIELDS = [
     'market_cap',
     'circulating_market_cap',
     'pe_ratio',
     'pb_ratio',
+    'ps_ratio',
+    'pcf_ratio',
+    'dividend_ratio',
     'turnover_ratio',
     'roe',
     'roa',
     'gross_profit_margin',
     'net_profit_margin',
+    'inc_revenue_year_on_year',
+    'inc_net_profit_year_on_year',
+    'inc_net_profit_to_shareholders_year_on_year',
+    'ocf_to_revenue',
+    'debt_to_assets',
 ]
 
 
@@ -37,6 +63,25 @@ def _to_date(val) -> dt.date:
 
 def _to_str(val) -> str:
     return _to_date(val).strftime('%Y-%m-%d')
+
+
+def _read_table(
+    path: str,
+    usecols: Optional[Sequence[str]] = None,
+    dtype: Optional[Dict[str, Any]] = None,
+) -> pd.DataFrame:
+    """Read Parquet or CSV(.gz) transparently."""
+    if path.endswith('.parquet'):
+        df = pd.read_parquet(path, columns=list(usecols) if usecols is not None else None)
+        if dtype:
+            for col, tp in dtype.items():
+                if col in df.columns and tp is str:
+                    df[col] = df[col].astype(str)
+        return df
+    try:
+        return pd.read_csv(path, usecols=usecols, dtype=dtype)
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame(columns=list(usecols) if usecols is not None else [])
 
 
 class DataStore:
@@ -63,42 +108,57 @@ class DataStore:
         self._load_securities()
         self._load_is_st()
         self._load_index_members()
+        self._load_industry()
+        self._load_etf_nav()
         self._load_macro_and_conbond()
         self._load_price_panels()
         self._load_fund_panels()
 
     # ------------------------------------------------------------------
-    # 文件查找（优先 data_dir，其次 fallback_dir，支持 .csv / .csv.gz）
+    # 文件查找（优先 data_dir，其次 fallback_dir，支持 .parquet / .csv.gz / .csv）
     # ------------------------------------------------------------------
     def _find_file(self, stem: str) -> Optional[str]:
-        candidates = []
         for base in [self.data_dir, self.fallback_dir]:
             if not base or not os.path.isdir(base):
                 continue
-            for ext in ['.csv.gz', '.csv']:
-                p = os.path.join(base, stem + ext)
-                if os.path.isfile(p):
-                    candidates.append(p)
-        return candidates[0] if candidates else None
+            for sub in ('', os.path.join('warehouse', 'parquet')):
+                folder = os.path.join(base, sub) if sub else base
+                if not os.path.isdir(folder):
+                    continue
+                for ext in ('.parquet', '.csv.gz', '.csv'):
+                    p = os.path.join(folder, stem + ext)
+                    if os.path.isfile(p):
+                        return p
+        return None
 
     def _find_year_files(self, prefix: str) -> List[str]:
-        found = {}
+        found: Dict[str, str] = {}
         for base in [self.fallback_dir, self.data_dir]:
             if not base or not os.path.isdir(base):
                 continue
-            for pat in [f'{prefix}_*.csv', f'{prefix}_*.csv.gz']:
-                for p in sorted(glob.glob(os.path.join(base, pat))):
-                    # 忽略分卷文件 .part_aa
-                    if '.part_' in os.path.basename(p):
-                        continue
-                    key = os.path.basename(p).replace('.csv.gz', '').replace('.csv', '')
-                    # data_dir 覆盖 fallback_dir；同名优先 .csv.gz 或较新文件
-                    if key not in found or base == self.data_dir:
-                        found[key] = p
+            for sub in ('', os.path.join('warehouse', 'parquet')):
+                folder = os.path.join(base, sub) if sub else base
+                if not os.path.isdir(folder):
+                    continue
+                for pat in (f'{prefix}_*.csv', f'{prefix}_*.csv.gz', f'{prefix}_*.parquet'):
+                    for p in sorted(glob.glob(os.path.join(folder, pat))):
+                        bname = os.path.basename(p)
+                        if '.part_' in bname:
+                            continue
+                        key = (
+                            bname.removesuffix('.parquet')
+                            .removesuffix('.csv.gz')
+                            .removesuffix('.csv')
+                        )
+                        # Only match year/partition files like px_stock_2022, not px_index_etf_factor
+                        if not re.fullmatch(rf'{re.escape(prefix)}_\d{{4}}', key):
+                            continue
+                        if key not in found or base == self.data_dir or p.endswith('.parquet'):
+                            found[key] = p
         return [found[k] for k in sorted(found)]
 
     def _cache_signature(self, files):
-        sig = [('schema', 2)]
+        sig = [('schema', 3)]
         for path in sorted(files):
             digest = hashlib.sha256()
             with open(path, 'rb') as handle:
@@ -106,6 +166,25 @@ class DataStore:
                     digest.update(block)
             sig.append((os.path.realpath(path), os.stat(path).st_size, digest.hexdigest()))
         return tuple(sig)
+
+    def _load_certified_manifest_shas(self) -> set:
+        """Return SHA256 digests certified by warehouse_manifest.json (schema_version >= 2 merged real factors)."""
+        certified = set()
+        for base in (self.data_dir, self.fallback_dir):
+            if not base:
+                continue
+            mpath = os.path.join(base, 'warehouse_manifest.json')
+            if os.path.isfile(mpath):
+                try:
+                    with open(mpath, 'r', encoding='utf-8') as f:
+                        obj = json.load(f)
+                    if isinstance(obj, dict) and int(obj.get('schema_version', 0)) >= 2:
+                        for meta in (obj.get('files') or {}).values():
+                            if isinstance(meta, dict) and meta.get('sha256'):
+                                certified.add(str(meta['sha256']))
+                except Exception:
+                    pass
+        return certified
 
     def close(self):
         for name in ('px_panels', 'fund_panels'):
@@ -126,9 +205,18 @@ class DataStore:
         p = self._find_file('trade_days')
         if not p:
             raise FileNotFoundError(f'Missing trade_days.csv[.gz] in {self.data_dir} or {self.fallback_dir}')
-        df = pd.read_csv(p)
-        dates = pd.to_datetime(df['date']).dt.date.sort_values().unique().tolist()
-        self.trade_days: List[dt.date] = list(dates)
+        df = _read_table(p)
+        date_series = [pd.to_datetime(df['date']).dt.date]
+        p_auto = self._find_file('trade_days_auto')
+        if p_auto:
+            try:
+                dfa = _read_table(p_auto)
+                if 'date' in dfa.columns and not dfa.empty:
+                    date_series.append(pd.to_datetime(dfa['date']).dt.date)
+            except Exception:
+                pass
+        merged_dates = sorted(set(pd.concat(date_series, ignore_index=True).dropna().tolist()))
+        self.trade_days: List[dt.date] = list(merged_dates)
         self.trade_day_strs: List[str] = [d.strftime('%Y-%m-%d') for d in self.trade_days]
         self.day_to_idx: Dict[dt.date, int] = {d: i for i, d in enumerate(self.trade_days)}
         self.str_to_idx: Dict[str, int] = {s: i for i, s in enumerate(self.trade_day_strs)}
@@ -137,7 +225,7 @@ class DataStore:
         p = self._find_file('securities')
         if not p:
             raise FileNotFoundError(f'Missing securities.csv[.gz] in {self.data_dir} or {self.fallback_dir}')
-        df = pd.read_csv(p)
+        df = _read_table(p)
         df['start_date'] = pd.to_datetime(df['start_date']).dt.date
         df['end_date'] = pd.to_datetime(df['end_date']).dt.date
         self.securities_df = df.set_index('code')
@@ -169,8 +257,8 @@ class DataStore:
                     return
             except Exception:
                 pass
-        df = pd.read_csv(p, dtype={'day': str, 'code': str})
-        df['day'] = df['day'].str.slice(0, 10)
+        df = _read_table(p, dtype={'day': str, 'code': str})
+        df['day'] = df['day'].astype(str).str.slice(0, 10)
         st_map: Dict[str, set] = {}
         for day, grp in df.groupby('day')['code']:
             st_map[str(day)] = set(grp.tolist())
@@ -182,9 +270,22 @@ class DataStore:
             pass
 
     def _load_index_members(self):
-        files = self._find_year_files('index_members_000852')
         self.index_members: Dict[str, Dict[str, List[str]]] = {'000852.XSHG': {}}
         self.index_dates: Dict[str, List[str]] = {'000852.XSHG': []}
+        self.index_intervals: Dict[str, pd.DataFrame] = {}
+
+        # 1) Compact multi-index interval table (2017+ 000300 / 000905 / 000852 / 000922 / 399006 ...)
+        int_p = self._find_file('index_members_intervals')
+        if int_p:
+            idf = _read_table(int_p, dtype={'index_code': str, 'code': str, 'in_date': str, 'out_date': str})
+            if not idf.empty and {'index_code', 'code', 'in_date', 'out_date'}.issubset(idf.columns):
+                idf['in_date'] = idf['in_date'].astype(str).str.slice(0, 10)
+                idf['out_date'] = idf['out_date'].astype(str).str.slice(0, 10)
+                for idx_code, grp in idf.groupby('index_code'):
+                    self.index_intervals[str(idx_code)] = grp[['code', 'in_date', 'out_date']].reset_index(drop=True)
+
+        # 2) Legacy daily snapshot files (e.g. index_members_000852_2022..2026)
+        files = self._find_year_files('index_members_000852')
         if not files:
             return
         cache_p = os.path.join(self.cache_dir, 'index_000852.pkl')
@@ -199,9 +300,9 @@ class DataStore:
                     return
             except Exception:
                 pass
-        parts = [pd.read_csv(p, dtype={'day': str, 'code': str}) for p in files]
+        parts = [_read_table(p, dtype={'day': str, 'code': str}) for p in files]
         df = pd.concat(parts, ignore_index=True)
-        df['day'] = df['day'].str.slice(0, 10)
+        df['day'] = df['day'].astype(str).str.slice(0, 10)
         members: Dict[str, List[str]] = {}
         for day, grp in df.groupby('day')['code']:
             members[str(day)] = grp.tolist()
@@ -213,10 +314,39 @@ class DataStore:
         except Exception:
             pass
 
+    def _load_industry(self):
+        p = self._find_file('industry_sw_l1')
+        if p:
+            df = _read_table(
+                p,
+                dtype={'code': str, 'industry_code': str, 'industry_name': str, 'in_date': str, 'out_date': str},
+            )
+            df['in_date'] = df['in_date'].astype(str).str.slice(0, 10)
+            df['out_date'] = df['out_date'].astype(str).str.slice(0, 10)
+            self.industry_sw_l1_df = df
+        else:
+            self.industry_sw_l1_df = pd.DataFrame()
+
+    def _load_etf_nav(self):
+        frames = []
+        for stem in ('etf_nav_daily', 'etf_nav_auto_daily'):
+            p = self._find_file(stem)
+            if p:
+                df = _read_table(p, dtype={'time': str, 'code': str})
+                df['time'] = df['time'].astype(str).str.slice(0, 10)
+                frames.append(df)
+        if frames:
+            # Keep first (authoritative JQ etf_nav_daily wins over etf_nav_auto_daily on overlap)
+            merged = pd.concat(frames, ignore_index=True)
+            merged = merged.drop_duplicates(subset=['time', 'code'], keep='first')
+            self.etf_nav_df = merged.sort_values(['time', 'code']).reset_index(drop=True)
+        else:
+            self.etf_nav_df = pd.DataFrame()
+
     def _load_macro_and_conbond(self):
         p = self._find_file('shibor_1w')
         if p:
-            df = pd.read_csv(p)
+            df = _read_table(p)
             df['day_date'] = pd.to_datetime(df['day']).dt.date
             self.shibor_df = df
         else:
@@ -224,7 +354,7 @@ class DataStore:
 
         p = self._find_file('margin_total')
         if p:
-            df = pd.read_csv(p)
+            df = _read_table(p)
             df['date_date'] = pd.to_datetime(df['date']).dt.date
             self.margin_df = df
         else:
@@ -232,29 +362,52 @@ class DataStore:
 
         p = self._find_file('conbond_daily_median')
         if p:
-            df = pd.read_csv(p)
+            df = _read_table(p)
             df['date_date'] = pd.to_datetime(df['date']).dt.date
             self.conbond_median_df = df
         else:
             self.conbond_median_df = pd.DataFrame()
 
         p = self._find_file('conbond_basic_info')
-        self.conbond_basic_df = pd.read_csv(p) if p else pd.DataFrame()
+        self.conbond_basic_df = _read_table(p) if p else pd.DataFrame()
 
         p = self._find_file('conbond_daily_convert')
-        self.conbond_convert_df = pd.read_csv(p) if p else pd.DataFrame()
+        self.conbond_convert_df = _read_table(p) if p else pd.DataFrame()
 
         p = self._find_file('conbond_daily_price')
-        self.conbond_price_df = pd.read_csv(p) if p else pd.DataFrame()
+        self.conbond_price_df = _read_table(p) if p else pd.DataFrame()
 
         p = self._find_file('macro_erp_valuation')
         if p:
-            df = pd.read_csv(p)
+            df = _read_table(p)
             if 'date' in df.columns:
                 df['date'] = df['date'].astype(str).str.slice(0, 10)
             self.macro_erp_df = df
         else:
             self.macro_erp_df = pd.DataFrame()
+
+        # Global & CN daily rates / FX / VIX with strict cross-timezone available_at_cst guard
+        p_rates = self._find_file('macro_rates_daily')
+        if p_rates:
+            rdf = _read_table(p_rates)
+            if 'date' in rdf.columns:
+                rdf['date'] = rdf['date'].astype(str).str.slice(0, 10)
+            if 'available_at_cst' in rdf.columns:
+                rdf['available_at_cst'] = rdf['available_at_cst'].astype(str)
+            self.macro_rates_df = rdf.sort_values('date').reset_index(drop=True)
+        else:
+            self.macro_rates_df = pd.DataFrame()
+
+        # Point-in-time CN monthly macro series with strict release_date guard
+        p_pit = self._find_file('macro_cn_pit')
+        if p_pit:
+            pdf = _read_table(p_pit)
+            for col in ('period_date', 'release_date'):
+                if col in pdf.columns:
+                    pdf[col] = pdf[col].astype(str).str.slice(0, 10)
+            self.macro_pit_df = pdf.sort_values('release_date').reset_index(drop=True)
+        else:
+            self.macro_pit_df = pd.DataFrame()
 
     def get_macro_erp(self, date_str: str) -> Optional[dict]:
         if self.macro_erp_df.empty or 'date' not in self.macro_erp_df.columns:
@@ -265,18 +418,73 @@ class DataStore:
         row = sub.iloc[-1].to_dict()
         return {k: (None if pd.isna(v) else v) for k, v in row.items()}
 
+    def get_macro_rates(self, as_of_dt_cst) -> Dict[str, float]:
+        """Return latest causal CN/US yields, FX, DXY & VIX strictly visible by as_of_dt_cst (Beijing time)."""
+        if self.macro_rates_df.empty:
+            return {}
+        if isinstance(as_of_dt_cst, dt.datetime):
+            cutoff_ts = as_of_dt_cst.strftime('%Y-%m-%d %H:%M:%S')
+            cutoff_d = as_of_dt_cst.strftime('%Y-%m-%d')
+        else:
+            d_str = _to_str(as_of_dt_cst)
+            cutoff_ts = f'{d_str} 23:59:59'
+            cutoff_d = d_str
+
+        df = self.macro_rates_df
+        if 'available_at_cst' in df.columns:
+            vis = df[df['available_at_cst'] <= cutoff_ts]
+        else:
+            vis = df[df['date'] <= cutoff_d]
+        if vis.empty:
+            return {}
+        if 'indicator' in vis.columns and 'value' in vis.columns:
+            latest = vis.drop_duplicates(subset=['indicator'], keep='last')
+            return {
+                str(r['indicator']): float(r['value'])
+                for _, r in latest.iterrows()
+                if pd.notna(r['value'])
+            }
+        row = vis.iloc[-1].to_dict()
+        return {
+            str(k): float(v)
+            for k, v in row.items()
+            if k not in ('date', 'available_at_cst') and pd.notna(v)
+        }
+
+    def get_macro_pit(self, as_of_date) -> Dict[str, dict]:
+        """Return latest point-in-time CN macro indicators where release_date <= as_of_date (zero lookahead)."""
+        if self.macro_pit_df.empty or 'release_date' not in self.macro_pit_df.columns:
+            return {}
+        d_str = _to_str(as_of_date)
+        vis = self.macro_pit_df[self.macro_pit_df['release_date'] <= d_str]
+        if vis.empty or 'indicator' not in vis.columns:
+            return {}
+        latest = vis.sort_values(['release_date', 'period_date']).drop_duplicates(subset=['indicator'], keep='last')
+        out: Dict[str, dict] = {}
+        for _, r in latest.iterrows():
+            out[str(r['indicator'])] = {
+                'period_date': str(r.get('period_date', '')),
+                'release_date': str(r['release_date']),
+                'value': float(r['value']) if pd.notna(r.get('value')) else None,
+            }
+        return out
+
     # ------------------------------------------------------------------
     # 行情面板 (N_days x N_codes float32)
     # ------------------------------------------------------------------
     def _load_price_panels(self):
-        px_files = []
+        jq_px_files = []
         etf_file = self._find_file('px_index_etf')
         if etf_file:
-            px_files.append(etf_file)
+            jq_px_files.append(etf_file)
         alloc_etf_file = self._find_file('px_alloc_etf')
         if alloc_etf_file:
-            px_files.append(alloc_etf_file)
-        px_files.extend(self._find_year_files('px_stock'))
+            jq_px_files.append(alloc_etf_file)
+        jq_px_files.extend(self._find_year_files('px_stock'))
+
+        auto_px_file = self._find_file('px_auto_daily')
+        px_files = list(jq_px_files) + ([auto_px_file] if auto_px_file else [])
+
         factor_files = self._find_year_files('px_factor')
         etf_factor = self._find_file('px_index_etf_factor')
         if etf_factor:
@@ -285,9 +493,17 @@ class DataStore:
         if alloc_factor:
             factor_files.append(alloc_factor)
 
-        all_src = px_files + factor_files
+        manifest_files = [
+            p for p in [
+                os.path.join(self.data_dir, 'warehouse_manifest.json'),
+                os.path.join(self.fallback_dir, 'warehouse_manifest.json'),
+            ]
+            if p and os.path.isfile(p)
+        ]
+        sec_f = self._find_file('securities')
+        all_src = px_files + factor_files + manifest_files + ([sec_f] if sec_f else [])
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')
-        sig = self._cache_signature(all_src + ([self._find_file('securities')] if self._find_file('securities') else []))
+        sig = self._cache_signature(all_src)
 
         if os.path.isfile(meta_p):
             try:
@@ -318,16 +534,54 @@ class DataStore:
             self.px_panels = {}
             return
 
-        dfs = []
-        for p in px_files:
-            df = pd.read_csv(p, dtype={'time': str, 'code': str})
-            if 'px_1030' not in df:
-                df['px_1030'] = np.nan
-            df = df[['time', 'code'] + PRICE_FIELDS]
-            df['time'] = df['time'].str.slice(0, 10)
-            dfs.append(df)
-        full = pd.concat(dfs, ignore_index=True)
-        full.drop_duplicates(subset=['time', 'code'], keep='last', inplace=True)
+        certified_shas = self._load_certified_manifest_shas()
+
+        def _file_is_certified(fpath: str) -> bool:
+            if not certified_shas:
+                return False
+            h = hashlib.sha256()
+            with open(fpath, 'rb') as fh:
+                for blk in iter(lambda: fh.read(1024 * 1024), b''):
+                    h.update(blk)
+            return h.hexdigest() in certified_shas
+
+        jq_dfs = []
+        for p in jq_px_files:
+            df = _read_table(p, dtype={'time': str, 'code': str})
+            is_cert = _file_is_certified(p)
+            for opt_col in PRICE_FIELDS:
+                if opt_col not in df.columns:
+                    df[opt_col] = np.nan
+            df['__verified_factor'] = bool(is_cert)
+            df = df[['time', 'code'] + PRICE_FIELDS + ['__verified_factor']]
+            df['time'] = df['time'].astype(str).str.slice(0, 10)
+            jq_dfs.append(df)
+
+        if jq_dfs:
+            jq_full = pd.concat(jq_dfs, ignore_index=True)
+            jq_full = jq_full.drop_duplicates(subset=['time', 'code'], keep='last')
+        else:
+            jq_full = pd.DataFrame(columns=['time', 'code'] + PRICE_FIELDS + ['__verified_factor'])
+
+        if auto_px_file:
+            adf = _read_table(auto_px_file, dtype={'time': str, 'code': str})
+            ver_col = (
+                adf['factor_verified'].astype(float) > 0
+                if 'factor_verified' in adf.columns
+                else pd.Series(False, index=adf.index)
+            )
+            for opt_col in PRICE_FIELDS:
+                if opt_col not in adf.columns:
+                    adf[opt_col] = np.nan
+            adf['__verified_factor'] = ver_col.to_numpy(dtype=bool)
+            adf = adf[['time', 'code'] + PRICE_FIELDS + ['__verified_factor']]
+            adf['time'] = adf['time'].astype(str).str.slice(0, 10)
+            adf = adf.drop_duplicates(subset=['time', 'code'], keep='last')
+            # Authoritative JoinQuant rows ALWAYS win over auto_daily on any overlapping (time, code)
+            full = pd.concat([jq_full, adf], ignore_index=True)
+            full = full.drop_duplicates(subset=['time', 'code'], keep='first')
+        else:
+            full = jq_full
 
         days = sorted(full['time'].unique().tolist())
         codes = sorted(full['code'].unique().tolist())
@@ -343,14 +597,22 @@ class DataStore:
             panels[fld] = arr
 
         coverage = np.zeros(panels['factor'].shape, dtype=bool)
-        # Non-unity native factors identify a genuinely adjusted native series, including its unity tail.
+        # 1) Rows explicitly certified by warehouse_manifest v2 or 4-gate verified auto_daily
+        ver_mask = full['__verified_factor'].to_numpy(dtype=bool)
+        if ver_mask.any():
+            v_di, v_ci = di[ver_mask], ci[ver_mask]
+            f_vals = panels['factor'][v_di, v_ci]
+            coverage[v_di, v_ci] = np.isfinite(f_vals) & (f_vals > 0)
+
+        # 2) Non-unity native factors identify a genuinely adjusted native series, including its unity tail.
         native_real = np.any(np.isfinite(panels['factor']) & (panels['factor'] != 1), axis=0)
         coverage[:, native_real] = np.isfinite(panels['factor'][:, native_real]) & (panels['factor'][:, native_real] > 0)
-        # 如果补充导出了真实复权因子表，则覆盖 factor 面板
+
+        # 3) Supplemental factor tables override factor panel
         if factor_files:
-            fdf_list = [pd.read_csv(p, usecols=['time', 'code', 'factor'], dtype={'time': str, 'code': str}) for p in factor_files]
+            fdf_list = [_read_table(p, usecols=['time', 'code', 'factor'], dtype={'time': str, 'code': str}) for p in factor_files]
             fdf = pd.concat(fdf_list, ignore_index=True)
-            fdf['time'] = fdf['time'].str.slice(0, 10)
+            fdf['time'] = fdf['time'].astype(str).str.slice(0, 10)
             if fdf.duplicated(['time', 'code']).any():
                 raise ValueError('Duplicate factor keys')
             if not (np.isfinite(fdf['factor']) & (fdf['factor'] > 0)).all():
@@ -423,11 +685,11 @@ class DataStore:
 
         dfs = []
         for p in fund_files:
-            df = pd.read_csv(p, dtype={'day': str, 'code': str})
-            df['day'] = df['day'].str.slice(0, 10)
+            df = _read_table(p, dtype={'day': str, 'code': str})
+            df['day'] = df['day'].astype(str).str.slice(0, 10)
             dfs.append(df)
         full = pd.concat(dfs, ignore_index=True)
-        full.drop_duplicates(subset=['day', 'code'], keep='last', inplace=True)
+        full = full.drop_duplicates(subset=['day', 'code'], keep='last')
 
         days = sorted(full['day'].unique().tolist())
         codes = sorted(full['code'].unique().tolist())
@@ -458,7 +720,7 @@ class DataStore:
         }
 
     # ------------------------------------------------------------------
-    # 查询接口（供 jq_compat 调用）
+    # 查询接口（供 jq_compat 与离线研究工具调用）
     # ------------------------------------------------------------------
     def get_trade_days(self, start_date=None, end_date=None, count=None) -> np.ndarray:
         days = self.trade_days
@@ -477,15 +739,72 @@ class DataStore:
         members = self.index_members.get(index_symbol, {})
         if ds in members:
             return list(members[ds])
-        # 回退到不超过 ds 的最近日期
         dates = self.index_dates.get(index_symbol, [])
-        if not dates:
-            return []
-        import bisect
-        pos = bisect.bisect_right(dates, ds) - 1
-        if pos >= 0:
-            return list(members[dates[pos]])
+        if dates:
+            pos = bisect.bisect_right(dates, ds) - 1
+            if pos >= 0:
+                return list(members[dates[pos]])
+        idf = getattr(self, 'index_intervals', {}).get(index_symbol)
+        if idf is not None and not idf.empty:
+            sub = idf[(idf['in_date'] <= ds) & (idf['out_date'] >= ds)]
+            return sorted(sub['code'].unique().tolist())
         return []
+
+    def get_industry(self, codes: Sequence[str], date_val) -> Dict[str, Dict[str, Dict[str, str]]]:
+        ds = _to_str(date_val)
+        out: Dict[str, Dict[str, Dict[str, str]]] = {str(c): {} for c in codes}
+        df = getattr(self, 'industry_sw_l1_df', pd.DataFrame())
+        if df.empty:
+            return out
+        code_set = set(out.keys())
+        sub = df[df['code'].isin(code_set) & (df['in_date'] <= ds) & (df['out_date'] >= ds)]
+        for _, r in sub.iterrows():
+            out[str(r['code'])]['sw_l1'] = {
+                'industry_code': str(r['industry_code']),
+                'industry_name': str(r['industry_name']),
+            }
+        return out
+
+    def get_etf_nav(self, code: str, date_val) -> Optional[Dict[str, float]]:
+        df = getattr(self, 'etf_nav_df', pd.DataFrame())
+        if df.empty:
+            return None
+        ds = _to_str(date_val)
+        sub = df[(df['code'] == str(code)) & (df['time'] <= ds)]
+        if sub.empty:
+            return None
+        row = sub.iloc[-1]
+        return {
+            'time': str(row['time']),
+            'unit_nav': float(row['unit_nav']) if pd.notna(row.get('unit_nav')) else float('nan'),
+            'acc_nav': float(row['acc_nav']) if pd.notna(row.get('acc_nav')) else float('nan'),
+            'premium_rate_pct': float(row['premium_rate_pct']) if pd.notna(row.get('premium_rate_pct')) else float('nan'),
+        }
+
+    def get_etf_nav_matrix(
+        self,
+        field: str,
+        codes: Sequence[str],
+        start_date=None,
+        end_date=None,
+        count: Optional[int] = None,
+    ) -> pd.DataFrame:
+        col_map = {
+            'unit_net_value': 'unit_nav',
+            'acc_net_value': 'acc_nav',
+            'premium_rate': 'premium_rate_pct',
+        }
+        col = col_map.get(field, field)
+        days = [d.strftime('%Y-%m-%d') for d in self.get_trade_days(start_date=start_date, end_date=end_date, count=count)]
+        idx = pd.to_datetime(days)
+        df = getattr(self, 'etf_nav_df', pd.DataFrame())
+        if df.empty or not days or col not in df.columns:
+            return pd.DataFrame(np.nan, index=idx, columns=list(codes))
+        sub = df[df['code'].isin(codes) & (df['time'] >= days[0]) & (df['time'] <= days[-1])]
+        piv = sub.pivot(index='time', columns='code', values=col)
+        piv = piv.reindex(index=days, columns=list(codes))
+        piv.index = idx
+        return piv
 
     def is_st_on(self, code: str, date_val) -> bool:
         return code in self.st_by_day.get(_to_str(date_val), ())
@@ -516,8 +835,6 @@ class DataStore:
         if not self.px_days or not codes:
             return pd.DataFrame(columns=['time', 'code'] + list(fields))
 
-        # 确定日期切片
-        import bisect
         if end_date is not None:
             ed_str = _to_str(end_date)
             end_i = bisect.bisect_right(self.px_days, ed_str)
@@ -555,7 +872,6 @@ class DataStore:
                 ref_i = max(0, ref_pos)
             f_mat = np.asarray(self.px_panels['factor'][start_i:end_i, :][:, ci_arr], dtype=np.float64)
             f_ref = np.asarray(self.px_panels['factor'][ref_i, ci_arr], dtype=np.float64)
-            # 若 factor 全为 1 或缺失则保持 1.0
             valid_f = np.isfinite(f_mat) & np.isfinite(f_ref[None, :]) & (f_ref[None, :] > 0)
             adj_ratio = np.where(valid_f, f_mat / np.where(f_ref[None, :] > 0, f_ref[None, :], 1.0), 1.0)
         elif fq == 'post':
@@ -565,7 +881,7 @@ class DataStore:
             'time': np.repeat(times.values, n_c),
             'code': np.tile(np.array(valid_codes, dtype=object), n_d),
         }
-        price_cols = {'open', 'close', 'high_limit', 'low_limit'}
+        price_cols = {'open', 'high', 'low', 'close', 'high_limit', 'low_limit', 'px_1030'}
         for fld in fields:
             if fld not in self.px_panels:
                 data[fld] = np.full(n_d * n_c, np.nan, dtype=np.float64)
@@ -583,7 +899,6 @@ class DataStore:
         ds = _to_str(date_val)
         di = self.fund_day_idx.get(ds)
         if di is None:
-            import bisect
             pos = bisect.bisect_right(self.fund_days, ds) - 1
             if pos < 0:
                 return pd.DataFrame()
@@ -603,6 +918,5 @@ class DataStore:
         for fld in FUND_FIELDS:
             out[fld] = np.asarray(self.fund_panels[fld][di, :], dtype=np.float64)
         df = pd.DataFrame(out)
-        # 过滤掉当日完全无数据的股票（全 NaN）
-        mask = df['market_cap'].notna() | df['circulating_market_cap'].notna()
-        return df[mask].reset_index(drop=True)
+        # 过滤掉当日完全无记录的股票（以 market_cap 非空为准）
+        return df[df['market_cap'].notna()].reset_index(drop=True)

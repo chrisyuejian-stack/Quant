@@ -29,7 +29,7 @@
 
 ## 待办
 - [x] **[高] 验收 Track 1 Round 3（V2.23 纯 Alpha 卫星 10 项消融 `2026-12-08_t1r3_{0..9}_*`）**：已完成验收并重跑 2% 步进母组合扫描，`V2.23 UltraSat MMF` 历史性突破边际夏普门槛！
-- [ ] **[高] 封装双策略实盘部署包**：① `HRP v4` 聚宽云端零依赖单文件 + 月度 SOP；② `V2.23 UltraSat MMF` 聚宽模拟盘对照验证（含 `g.__` pickle 体积实测与小盘资金门槛校验）。
+- [x] **[高] 封装双策略实盘部署包**：已交付 `all_weather_hrp_v4_jq_standalone.py`、`adaptive_satellite_v2.24_ultrasat_jq.py` 及合一单文件 `track2_research/ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py`（Mac mini 10万~25万真账户 4 项验收通过，待聚宽云端恢复后对账并实测 pickle 体积）。
 - [x] **[高] 状态大小 29.06M / 30M 根治**：已在 `adaptive_satellite_v2.23.py` 落地 `g.__cb_basic_info_df` / 15 日滑窗 `g.__cb_convert_day_cache`（`slim_pickle_caches=True`），待聚宽端实测确认 pickle 体积
 - [x] **[高] 汇总 Track 1 Round 2（V2.21/V2.22）**：已完成 `t1r2_{1..8}` 与 `vfy_t1_v222_*` 全部归档与母组合拼装对比
 - [x] **[高] 跨腿先卖后买**：已在 `adaptive_satellite_v2.21.py`~`v2.23.py` 落地并在 Round 3 作为纯净基线
@@ -73,6 +73,7 @@
 - 2026-12-08 [Gemini-Laptop] 完成 Core+Satellite 2% 步进逐日母组合扫描与 `V2.19` 逐腿冗余审计；新建 `strategy/adaptive_satellite_v2.23.py`（+ `.meta.json` + `experiments/003_v223_pure_alpha_satellite/spec.md` + `tests/test_track1_v223_pure_alpha_satellite.py`），落地 `cash_only`/`mmf_only` 去红利去转债、成长腿 20 日波动率缩放、主动小盘 `active_min_allocation` 软底线及 `g.__` 29M pickle 瘦身，并派发 Round 3 十项消融任务（`2026-12-08_t1r3_{0..9}_*`）。
 - 2026-12-08 [Gemini-Laptop] 验收 Round 3 全部 10 项结果（`cab64c0`）：`V2.23 UltraSat MMF`（`t1r3_7_ultrasat_mmf_9y`）9 年累计 **`+178.76%`（年化 `12.24%`）**、MaxDD `-19.62%`、Sharpe(0) `0.843`（翻倍）、最长水下 `262d`、与 `HRP v4` 相关性降至 `0.362~0.387`，历史性突破边际夏普门槛；重跑 2% 步进母组合扫描，`78% HRP_w60 + 22% V2.23 UltraSat` 达 `+120.75% / -5.93%`（年化 `9.26%`, Calmar `1.562`, 9/9 全正年）。
 - 2026-12-08 [Gemini-Laptop] 交付聚宽直贴卫星定稿 `strategy/adaptive_satellite_v2.24_ultrasat_jq.py`（+ `.meta.json`，内置 `UltraSat MMF` 默认配置、`g.__` 29M 瘦身与 2017 PBOC 利率），通过 `tests/test_jq_standalone_deployments.py` 与 V2.23 逐比特等价验证，并派发 10 年全基本面压力测试（`t1r3_10_ultrasat_10y`, `2017~2026`）、主窗口对齐（`t1r3_11_ultrasat_23_26`）与样本外模拟盘窗口（`t1r3_12_ultrasat_sim`）。
+- 2026-12-08 [Gemini-Laptop] 验收 `V2.24 UltraSat MMF` 最终 3 项核验（`origin/runner-results:8c29475`）：`2023~2026` 主窗 `+86.54% / -14.53%`（Calmar `1.305`, Sharpe `1.209`, 水下 `208d` 较 V2.19 缩短 143d）、`2026H2` 模拟盘窗 `-6.23% / -7.72%`（全系最佳）、`2017~2026` 十年 10 万压力测试 `+80.18% / -22.22%`（2017 `-6.83%` vs 中证1000 `-17.35%`，2018 `-9.15%` vs `-36.87%`）；本卫星腿已作为 22% 进攻子腿**移交并合入**主线二一体化实盘单文件 `track2_research/ideas/004_core_satellite_live/core_satellite_v1_jq_standalone.py`。
 
 
 

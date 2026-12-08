@@ -86,3 +86,4 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-08_t2d3_3_volfloor055_12y,2026-12-08,Gemini-Laptop,769096e,"{""bond_vol_floor_ann"": 0.055}",jq_local,2015-01-05~2026-12-07,158.32%,-4.45%,[Topic005 B3 12年] 利率债波动率下限 5.5%（单调性核验）
 2026-12-08_t2d3_4_cap30_short_12y,2026-12-08,Gemini-Laptop,7324dd1,"{""max_long_bond_weight"": 0.3}",jq_local,2015-01-05~2026-12-07,142.17%,-4.41%,[Topic005 B4 12年] 中长债权重硬顶30%，超额转短融511360/货币511880
 2026-12-08_t2d3_5_cap35_short_12y,2026-12-08,Gemini-Laptop,37ab9e1,"{""max_long_bond_weight"": 0.35}",jq_local,2015-01-05~2026-12-07,141.39%,-4.45%,[Topic005 B5 12年] 中长债权重硬顶35%，超额转短融511360/货币511880
+2026-12-08_t2d3_6_comm_infl_12y,2026-12-08,Gemini-Laptop,b840287,"{""commodity_mode"": ""gold_soy_metal""}",jq_local,2015-01-05~2026-12-07,155.17%,-5.64%,[Topic005 B6 12年] 抗通胀商品象限扩容(黄金+豆粕+有色+能化)

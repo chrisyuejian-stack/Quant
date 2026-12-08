@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_t2_v4_erc_sim",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "740e207",
+  "updated_at": "2026-12-08T10:31:38Z",
+  "finished_at": "2026-12-08T10:31:38Z",
+  "elapsed_seconds": 0.61,
+  "total_return_pct": -2.69,
+  "max_drawdown_pct": -4.01
+}

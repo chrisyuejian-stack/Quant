@@ -104,8 +104,21 @@ else
   echo "⚠️ 未检测到 $JQSIME_HOME/secrets.env（已生成示例 $SECRETS_EXAMPLE），当前将仅走 GitHub 模式。"
 fi
 
-echo "=== 7. 安装 launchd 常驻任务 ($PLIST_PATH + 每日 16:45 数据对账追更) ==="
-mkdir -p "$HOME/Library/LaunchAgents"
+echo "=== 7. 构建本地前端静态资源 (web/dist，供 Local Hub 5ms 直连) ==="
+if command -v npm >/dev/null 2>&1; then
+  (
+    cd "$REPO_DIR/web"
+    if [ ! -d node_modules ]; then
+      npm ci --no-audit --no-fund >/dev/null 2>&1 || npm install --no-audit --no-fund >/dev/null 2>&1
+    fi
+    npm run build >/dev/null 2>&1
+  ) && echo "✅ 本地前端 web/dist 构建完成" || echo "⚠️ web/dist 本地构建跳过（不影响后端 API 与 Cloudflare 线上控制台）"
+else
+  echo "⚠️ 未检测到 npm，跳过 web/dist 本地构建（安装 Node.js 后重跑本脚本即可开启本地页面）"
+fi
+
+echo "=== 8. 安装 launchd 常驻服务（极速常驻 Runner + 本地 5ms Local Hub + 每日 16:45 追更） ==="
+mkdir -p "$HOME/Library/LaunchAgents" "$JQSIME_HOME/local_queue"
 cat > "$PLIST_PATH" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -117,7 +130,10 @@ cat > "$PLIST_PATH" <<EOF
   <array>
     <string>$VENV_DIR/bin/python</string>
     <string>$REPO_DIR/runner/mac_runner.py</string>
-    <string>--once</string>
+    <string>--loop</string>
+    <string>3</string>
+    <string>--git-sync-interval</string>
+    <string>30</string>
     <string>--watch-branch</string>
     <string>$WATCH_BRANCH</string>
     <string>--results-branch</string>
@@ -133,19 +149,76 @@ cat > "$PLIST_PATH" <<EOF
     <string>$DATA_DIR</string>
     <key>JQ_SECRETS_FILE</key>
     <string>$JQSIME_HOME/secrets.env</string>
+    <key>JQ_RUNNER_STATE_FILE</key>
+    <string>$JQSIME_HOME/runner_state.json</string>
+    <key>JQ_LOCAL_QUEUE_DIR</key>
+    <string>$JQSIME_HOME/local_queue</string>
     <key>PYTHONUNBUFFERED</key>
     <string>1</string>
     <key>PATH</key>
     <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>
-  <key>StartInterval</key>
-  <integer>30</integer>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
   <key>RunAtLoad</key>
   <true/>
   <key>StandardOutPath</key>
   <string>$LOG_DIR/runner.log</string>
   <key>StandardErrorPath</key>
   <string>$LOG_DIR/runner.err.log</string>
+</dict>
+</plist>
+EOF
+
+HUB_PLIST="$HOME/Library/LaunchAgents/com.quant.jqsim-local-hub.plist"
+LOCAL_HUB_PORT="${LOCAL_HUB_PORT:-8787}"
+cat > "$HUB_PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.quant.jqsim-local-hub</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$VENV_DIR/bin/python</string>
+    <string>$REPO_DIR/runner/local_hub.py</string>
+    <string>--host</string>
+    <string>0.0.0.0</string>
+    <string>--port</string>
+    <string>$LOCAL_HUB_PORT</string>
+    <string>--repo-root</string>
+    <string>$REPO_DIR</string>
+    <string>--data-dir</string>
+    <string>$DATA_DIR</string>
+    <string>--state-file</string>
+    <string>$JQSIME_HOME/runner_state.json</string>
+    <string>--local-queue-dir</string>
+    <string>$JQSIME_HOME/local_queue</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>$REPO_DIR</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>JQ_DATA_DIR</key>
+    <string>$DATA_DIR</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>$LOG_DIR/local_hub.log</string>
+  <key>StandardErrorPath</key>
+  <string>$LOG_DIR/local_hub.err.log</string>
 </dict>
 </plist>
 EOF
@@ -184,15 +257,20 @@ EOF
 
 launchctl unload "$PLIST_PATH" >/dev/null 2>&1 || true
 launchctl load "$PLIST_PATH"
+launchctl unload "$HUB_PLIST" >/dev/null 2>&1 || true
+launchctl load "$HUB_PLIST"
 launchctl unload "$SYNC_PLIST" >/dev/null 2>&1 || true
 launchctl load "$SYNC_PLIST"
-echo "✅ launchd 常驻服务与每日 16:45 四门对账增量同步器已启动。"
+echo "✅ 三项常驻服务已启动：极速 Runner (--loop 3) + Local Hub (:$LOCAL_HUB_PORT) + 每日 16:45 追更。"
 
-echo "=== 8. 立即执行首轮扫描 ==="
-"$VENV_DIR/bin/python" "$REPO_DIR/runner/mac_runner.py" \
-  --once \
-  --watch-branch "$WATCH_BRANCH" \
-  --results-branch "$RESULTS_BRANCH" \
-  --data-dir "$DATA_DIR"
-
-echo "🎉 部署完成！实时日志命令: tail -f $LOG_DIR/runner.log $LOG_DIR/daily_sync.log"
+echo "=== 9. 健康自检 ==="
+sleep 2
+LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo '127.0.0.1')"
+if curl -sSf "http://127.0.0.1:$LOCAL_HUB_PORT/api/overview" >/dev/null 2>&1; then
+  echo "✅ Local Hub 5ms 极速直连已就绪:"
+  echo "   本机打开:   http://127.0.0.1:$LOCAL_HUB_PORT"
+  echo "   家里Wi-Fi:  http://$LAN_IP:$LOCAL_HUB_PORT"
+else
+  echo "⚠️ Local Hub 正在启动中，请稍候查看日志: tail -n 30 $LOG_DIR/local_hub.err.log"
+fi
+echo "🎉 部署完成！实时日志: tail -f $LOG_DIR/runner.log $LOG_DIR/local_hub.log"

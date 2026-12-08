@@ -99,6 +99,37 @@ export async function detail(db: D1Database, id: string) {
     ? { job: jobRecord(j), run: runRecord(r), live: liveRecord(l) }
     : null;
 }
+export async function detailMany(db: D1Database, ids: string[]) {
+  if (!ids.length) return [];
+  const unique = Array.from(new Set(ids));
+  const jobsMap = new Map<string, Row>();
+  const runsMap = new Map<string, Row>();
+  const liveMap = new Map<string, Row>();
+  const CHUNK = 80;
+  for (let i = 0; i < unique.length; i += CHUNK) {
+    const slice = unique.slice(i, i + CHUNK);
+    const ph = slice.map(() => "?").join(",");
+    const [jr, rr, lr] = await Promise.all([
+      db.prepare(`SELECT * FROM jobs WHERE job_id IN (${ph})`).bind(...slice).all<Row>(),
+      db.prepare(`SELECT * FROM runs WHERE job_id IN (${ph})`).bind(...slice).all<Row>(),
+      db.prepare(`SELECT * FROM job_live WHERE job_id IN (${ph})`).bind(...slice).all<Row>(),
+    ]);
+    for (const row of jr.results) jobsMap.set(String(row.job_id), row);
+    for (const row of rr.results) runsMap.set(String(row.job_id), row);
+    for (const row of lr.results) liveMap.set(String(row.job_id), row);
+  }
+  const out = [];
+  for (const id of ids) {
+    const j = jobsMap.get(id);
+    if (!j) continue;
+    out.push({
+      job: jobRecord(j),
+      run: runRecord(runsMap.get(id) ?? null),
+      live: liveRecord(liveMap.get(id) ?? null),
+    });
+  }
+  return out;
+}
 export function saveRun(db: D1Database, r: RunSummary, gateOnJob = false) {
   const fields: Row = {
     job_id: r.job_id,

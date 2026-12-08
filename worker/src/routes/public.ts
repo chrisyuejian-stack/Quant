@@ -3,7 +3,7 @@ import { z } from "zod";
 import { humanAuth } from "../middleware/auth";
 import { type Env, type Row, artifacts, now, terminal } from "../types";
 import { body, id, specSchema, fail, artifactName } from "../validation";
-import { liveRecord, requireJob, detail, insertJob } from "../services/db";
+import { liveRecord, requireJob, detail, detailMany, insertJob } from "../services/db";
 import { GitHub, strategies } from "../services/github";
 import { REFERENCE_CATALOG, getReferenceSeries } from "../services/reference";
 import { syncGitHub } from "../services/sync";
@@ -87,13 +87,19 @@ publicRoutes.get("/overview", async (c) => {
     counts[row.status] = row.n;
     counts.total += row.n;
   }
+  const recentIds = recent.results.map((r) => String(r.job_id));
+  const batchIds = active
+    ? Array.from(new Set([String(active.job_id), ...recentIds]))
+    : recentIds;
+  const details = await detailMany(db, batchIds);
+  const byId = new Map(details.map((d) => [d.job.job_id, d]));
   return c.json({
     runner: runnerStatus,
     stats: counts,
-    active_job: active ? await detail(db, active.job_id) : null,
-    recent_jobs: await Promise.all(
-      recent.results.map((r) => detail(db, r.job_id)),
-    ),
+    active_job: active ? (byId.get(String(active.job_id)) ?? null) : null,
+    recent_jobs: recentIds
+      .map((jid) => byId.get(jid))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x)),
   });
 });
 publicRoutes.get("/jobs", async (c) => {
@@ -135,8 +141,9 @@ publicRoutes.get("/jobs", async (c) => {
       .first<Row>(),
   ]);
   return c.json({
-    items: await Promise.all(
-      rows.results.map((r) => detail(c.env.DB, r.job_id)),
+    items: await detailMany(
+      c.env.DB,
+      rows.results.map((r) => String(r.job_id)),
     ),
     total: total!.n,
   });

@@ -9,6 +9,7 @@ Mac mini -> Cloudflare Worker HTTP 客户端与非阻塞实时进度上报器（
 - ProgressReporter 使用独立守护线程 + 有界队列 + 1.5s 超时丢弃，绝不阻塞回测主循环
 - R2 产物上传支持 3 次指数退避重试
 """
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import queue
@@ -85,6 +86,8 @@ class CFClient:
             runner_id or os.environ.get('RUNNER_ID') or self.hostname or 'mac-mini-main'
         )
         self._ssl_ctx = _build_ssl_context()
+        self.last_pending_jobs: List[dict] = []
+        self.last_commands: List[dict] = []
 
     @property
     def enabled(self) -> bool:
@@ -149,16 +152,16 @@ class CFClient:
         _, resp = self._request('POST', path, body_bytes=data, timeout=timeout, retries=retries)
         return resp
 
-    def heartbeat(
+    def heartbeat_ex(
         self,
         status: str = 'idle',
         current_job_id: Optional[str] = None,
         code_sha: Optional[str] = None,
         data_summary: Optional[dict] = None,
         timeout: float = 5.0,
-    ) -> List[dict]:
+    ) -> Tuple[List[dict], List[dict]]:
         if not self.enabled:
-            return []
+            return [], []
         payload = {
             'runner_id': self.runner_id,
             'hostname': self.hostname[:200],
@@ -168,9 +171,33 @@ class CFClient:
             'data_summary': data_summary or {},
         }
         resp = self._post_json('/api/runner/heartbeat', payload, timeout=timeout, retries=3)
-        if isinstance(resp, dict) and isinstance(resp.get('commands'), list):
-            return resp['commands']
-        return []
+        cmds: List[dict] = []
+        pending: List[dict] = []
+        if isinstance(resp, dict):
+            if isinstance(resp.get('commands'), list):
+                cmds = resp['commands']
+            if isinstance(resp.get('pending_jobs'), list):
+                pending = resp['pending_jobs']
+        self.last_commands = cmds
+        self.last_pending_jobs = pending
+        return cmds, pending
+
+    def heartbeat(
+        self,
+        status: str = 'idle',
+        current_job_id: Optional[str] = None,
+        code_sha: Optional[str] = None,
+        data_summary: Optional[dict] = None,
+        timeout: float = 5.0,
+    ) -> List[dict]:
+        cmds, _ = self.heartbeat_ex(
+            status=status,
+            current_job_id=current_job_id,
+            code_sha=code_sha,
+            data_summary=data_summary,
+            timeout=timeout,
+        )
+        return cmds
 
     def claim_job(self, job_id: str, host: str, pid: int, code_sha: str, spec: dict) -> dict:
         if not self.enabled:
@@ -237,6 +264,43 @@ class CFClient:
                 time.sleep(min(1.0, 0.4 * (2 ** attempt), max(0.0, deadline - time.monotonic() - 0.2)))
         return False
 
+    def upload_artifacts_parallel(
+        self,
+        job_id: str,
+        items: List[Tuple[str, str]],
+        max_workers: int = 4,
+        timeout: float = 12.0,
+        retries: int = 2,
+        max_wall_sec: float = 18.0,
+    ) -> Tuple[List[str], List[str]]:
+        """Upload multiple artifacts concurrently; preserves caller order for returned lists."""
+        if not self.enabled or not items:
+            return [], [name for name, _ in items]
+        workers = max(1, min(int(max_workers), len(items)))
+        results: Dict[str, bool] = {}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = {
+                pool.submit(
+                    self.upload_artifact,
+                    job_id,
+                    name,
+                    fpath,
+                    timeout,
+                    retries,
+                    max_wall_sec,
+                ): name
+                for name, fpath in items
+            }
+            for fut in as_completed(futs):
+                name = futs[fut]
+                try:
+                    results[name] = bool(fut.result())
+                except Exception:
+                    results[name] = False
+        uploaded = [name for name, _ in items if results.get(name)]
+        missing = [name for name, _ in items if not results.get(name)]
+        return uploaded, missing
+
     def complete_job(
         self,
         job_id: str,
@@ -278,8 +342,8 @@ class CFClient:
 
 class HeartbeatDaemon:
     """
-    独立 15 秒定时心跳守护线程，覆盖回测执行、Git 推送与 R2 产物上传全过程，
-    避免上传阶段断心跳导致控制台误判离线或丢失取消指令。
+    独立定时心跳守护线程，与 GitHub 同步完全解耦，覆盖空闲待命、回测执行、Git 推送与 R2 上传全过程，
+    保证 Mac mini 永不因 GitHub 网络抖动误判离线，并实时拉取 Cloudflare 待执行队列与取消指令。
     """
 
     def __init__(
@@ -291,43 +355,87 @@ class HeartbeatDaemon:
         interval_sec: float = 15.0,
         timeout_sec: float = 4.0,
         on_cancel=None,
+        immediate: bool = False,
     ):
         self.client = client
+        self._lock = threading.Lock()
         self.job_id = job_id
         self.code_sha = code_sha
         self.data_summary = data_summary or {}
         self.interval_sec = max(0.05, float(interval_sec))
         self.timeout_sec = float(timeout_sec)
         self.on_cancel = on_cancel
+        self.immediate = bool(immediate)
+        self.last_commands: List[dict] = []
+        self.last_pending_jobs: List[dict] = []
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
+
+    def update_state(
+        self,
+        job_id: Optional[str] = None,
+        code_sha: Optional[str] = None,
+        data_summary: Optional[dict] = None,
+        on_cancel=None,
+        clear_job: bool = False,
+    ):
+        with self._lock:
+            if clear_job:
+                self.job_id = None
+                self.on_cancel = None
+            elif job_id is not None:
+                self.job_id = job_id
+            if code_sha is not None:
+                self.code_sha = code_sha
+            if data_summary is not None:
+                self.data_summary = dict(data_summary)
+            if on_cancel is not None:
+                self.on_cancel = on_cancel
+
+    def get_snapshot(self) -> Tuple[List[dict], List[dict]]:
+        with self._lock:
+            return list(self.last_commands), list(self.last_pending_jobs)
+
+    def pulse_once(self) -> Tuple[List[dict], List[dict]]:
+        with self._lock:
+            jid = self.job_id
+            sha = self.code_sha
+            ds = dict(self.data_summary)
+            cb = self.on_cancel
+        try:
+            cmds, pending = self.client.heartbeat_ex(
+                status='running' if jid else 'idle',
+                current_job_id=jid,
+                code_sha=sha,
+                data_summary=ds,
+                timeout=self.timeout_sec,
+            )
+            with self._lock:
+                self.last_commands = cmds
+                self.last_pending_jobs = pending
+            if jid and cb:
+                for cmd in cmds:
+                    if cmd.get('type') == 'cancel' and cmd.get('job_id') == jid:
+                        cb(cmd)
+            return cmds, pending
+        except Exception:
+            return [], []
 
     def start(self):
         if not self.client.enabled:
             return
         self._thread = threading.Thread(
             target=self._run,
-            name=f'cf-heartbeat-{self.job_id or "idle"}',
+            name=f'cf-heartbeat-{self.job_id or "daemon"}',
             daemon=True,
         )
         self._thread.start()
 
     def _run(self):
+        if self.immediate and not self._stop_event.is_set():
+            self.pulse_once()
         while not self._stop_event.wait(self.interval_sec):
-            try:
-                cmds = self.client.heartbeat(
-                    status='running' if self.job_id else 'idle',
-                    current_job_id=self.job_id,
-                    code_sha=self.code_sha,
-                    data_summary=self.data_summary,
-                    timeout=self.timeout_sec,
-                )
-                if self.job_id and self.on_cancel:
-                    for cmd in cmds:
-                        if cmd.get('type') == 'cancel' and cmd.get('job_id') == self.job_id:
-                            self.on_cancel(cmd)
-            except Exception:
-                pass
+            self.pulse_once()
 
     def stop(self, join_timeout: float = 2.0):
         self._stop_event.set()

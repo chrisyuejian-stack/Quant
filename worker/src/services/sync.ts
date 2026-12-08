@@ -107,10 +107,13 @@ export async function syncGitHub(env: Bindings) {
     const existing = await env.DB.prepare("SELECT * FROM runs WHERE job_id=?")
       .bind(id)
       .first<Row>();
+    const healsStuckNonTerminal =
+      terminal(merged.status) && !terminal(job.status);
     if (
       existing &&
       existing.updated_at > updated &&
-      !(terminal(merged.status) && existing.status === merged.status)
+      !(terminal(merged.status) && existing.status === merged.status) &&
+      !healsStuckNonTerminal
     )
       continue;
     const r: RunSummary = {
@@ -138,8 +141,8 @@ export async function syncGitHub(env: Bindings) {
     await env.DB.batch([
       saveRun(env.DB, r),
       env.DB.prepare(
-        `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued') AND NOT (cancel_requested=1 AND ? NOT IN ('done','failed','cancelled'))`,
-      ).bind(r.status, r.updated_at, id, r.updated_at, r.status),
+        `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued' OR (? IN ('done','failed','cancelled') AND status NOT IN ('done','failed','cancelled'))) AND NOT (cancel_requested=1 AND ? NOT IN ('done','failed','cancelled'))`,
+      ).bind(r.status, r.updated_at, id, r.updated_at, r.status, r.status),
       ...(terminal(r.status)
         ? [
             env.DB.prepare(

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_d12_core_phase3_reit_em_quads",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "1436db2",
+  "updated_at": "2026-12-09T05:44:33Z",
+  "finished_at": "2026-12-09T05:44:33Z",
+  "elapsed_seconds": 4.7,
+  "total_return_pct": 124.86,
+  "max_drawdown_pct": -4.52
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_d4_core_crisis_vol_midmonth_brake",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8e72375",
+  "updated_at": "2026-12-09T04:46:47Z",
+  "finished_at": "2026-12-09T04:46:47Z",
+  "elapsed_seconds": 3.56,
+  "total_return_pct": 125.2,
+  "max_drawdown_pct": -5.41
+}

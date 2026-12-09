@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w23_d7_d6_rateladder_emclean_synth",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "02f1c19",
+  "updated_at": "2026-12-09T17:30:21Z",
+  "finished_at": "2026-12-09T17:30:21Z",
+  "elapsed_seconds": 6.35,
+  "total_return_pct": 105.12,
+  "max_drawdown_pct": -2.59
+}

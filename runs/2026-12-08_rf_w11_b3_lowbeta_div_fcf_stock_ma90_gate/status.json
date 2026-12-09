@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_b3_lowbeta_div_fcf_stock_ma90_gate",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "a18bd24",
+  "updated_at": "2026-12-09T02:18:43Z",
+  "finished_at": "2026-12-09T02:18:43Z",
+  "elapsed_seconds": 3.05,
+  "total_return_pct": 58.3,
+  "max_drawdown_pct": -4.55
+}

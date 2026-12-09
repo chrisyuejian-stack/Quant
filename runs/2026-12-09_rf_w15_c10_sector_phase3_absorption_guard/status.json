@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_c10_sector_phase3_absorption_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "2283ce8",
+  "updated_at": "2026-12-09T05:42:00Z",
+  "finished_at": "2026-12-09T05:42:00Z",
+  "elapsed_seconds": 15.32,
+  "total_return_pct": 168.5,
+  "max_drawdown_pct": -8.03
+}

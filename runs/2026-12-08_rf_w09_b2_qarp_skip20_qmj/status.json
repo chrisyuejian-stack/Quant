@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_b2_qarp_skip20_qmj",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "4a34f0a",
+  "updated_at": "2026-12-09T00:20:52Z",
+  "finished_at": "2026-12-09T00:20:52Z",
+  "elapsed_seconds": 4.79,
+  "total_return_pct": 47.73,
+  "max_drawdown_pct": -15.54
+}

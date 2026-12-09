@@ -2159,3 +2159,754 @@ table.data-table th.num {
 }
 
 
+
+/* =========================================================
+   MOBILE + IPAD TABLET POLISH, ASSIGN TIMESTAMPS & A/B SLOT PICKER
+   ========================================================= */
+html,
+body,
+.app-shell {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.main-content,
+.panel,
+.stack-v {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Smooth horizontal scroll container for multi-pill bars on narrow screens */
+.workspace-bar-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.workspace-bar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.workspace-bar-scroll .track-workspace-bar,
+.workspace-bar-scroll .blender-mode-bar {
+  display: inline-flex !important;
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: min(100%, max-content);
+}
+
+/* Assign time chip & Detail timeline strip */
+.assign-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.detail-badges-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-timeline-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(39, 57, 84, 0.7);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.detail-timeline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.detail-timeline-item strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Upgraded Mobile & iPad Card Header (slug never crushed by badges) */
+.mobile-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.mobile-card-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mobile-card-strat {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== A/B Compare Visual Slot Dock & Smart Candidate Browser ===== */
+.compare-slot-dock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.compare-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(16, 25, 39, 0.92) 0%, rgba(10, 16, 27, 0.96) 100%);
+  border: 1px solid var(--border-strong);
+  border-left-width: 3px;
+  text-align: left;
+  color: var(--text-primary);
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.compare-slot-card.is-empty {
+  border-style: dashed;
+  border-left-width: 1px;
+  background: rgba(8, 13, 21, 0.75);
+  cursor: pointer;
+  justify-content: space-between;
+  min-height: 98px;
+}
+
+.compare-slot-card.is-empty:hover,
+.compare-slot-card.is-picking {
+  border-color: var(--brand-bright);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.compare-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compare-slot-letter {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.compare-slot-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.compare-slot-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.compare-slot-mini-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--brand-bright);
+  background: var(--brand-soft);
+}
+
+.compare-slot-mini-btn.is-del:hover {
+  color: var(--neg);
+  border-color: var(--neg-border);
+  background: var(--neg-bg);
+}
+
+.compare-slot-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-slot-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.compare-slot-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(26, 38, 57, 0.9);
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.compare-slot-empty-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 6px 0 2px;
+}
+
+.compare-slot-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 98px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: rgba(8, 13, 21, 0.55);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.compare-slot-add:hover,
+.compare-slot-add.is-picking {
+  border-color: var(--brand-bright);
+  color: var(--brand-bright);
+  background: var(--brand-soft);
+}
+
+.compare-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.compare-quick-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.compare-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+}
+
+.compare-picking-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid var(--brand-border);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.compare-browser-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.compare-search-grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.compare-search-input {
+  width: 100%;
+  padding-left: 30px !important;
+  padding-right: 28px !important;
+}
+
+.compare-select-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.compare-browser-meta {
+  font-size: 11.5px;
+}
+
+.compare-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.compare-cand-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(11, 17, 27, 0.9);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.compare-cand-row:hover:not(:disabled) {
+  border-color: var(--brand-border);
+  background: rgba(16, 25, 39, 0.98);
+}
+
+.compare-cand-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.compare-cand-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.compare-cand-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.compare-cand-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.compare-cand-slug {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.compare-cand-notes {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-cand-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+}
+
+.compare-cand-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.compare-cand-ret {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.compare-cand-sub-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.compare-empty-prompt {
+  padding: 18px 14px;
+  text-align: center;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+}
+
+/* =========================================================
+   IPAD / TABLET LAYER (<= 1080px): 2-Column Card Grid & Clean TopBar
+   ========================================================= */
+@media (max-width: 1080px) {
+  .desktop-table-wrap {
+    display: none !important;
+  }
+
+  .mobile-job-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg-canvas);
+  }
+
+  .mobile-job-card {
+    padding: 13px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(180deg, #0e1624 0%, #0a101b 100%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .mobile-job-card.is-selected {
+    border-color: var(--brand-bright);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+  }
+
+  .mobile-card-slug {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--brand-bright);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .mobile-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .mobile-card-notes {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mobile-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+
+  .mobile-metric-val {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .mobile-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .mobile-card-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 7px;
+    margin-top: auto;
+  }
+
+  .mobile-card-actions .btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  /* Compact runner pill on tablet to prevent TopBar crowding */
+  .runner-label-full {
+    display: none;
+  }
+
+  .runner-label-short {
+    display: inline;
+  }
+
+  .topbar-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .topbar-right {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .queue-panel-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .queue-filter-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .queue-search-wrap {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  .queue-search-input {
+    width: 100%;
+  }
+
+  /* Floating compare action bar on iPad (above bottom nav when <=900px, bottom right/center otherwise) */
+  .mobile-compare-fab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 38;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(14, 22, 36, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--brand-border);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Smooth scrollable sub-tabs on iPad & Phone (never clip when 6-7 tabs exist!) */
+  .sub-tabs {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--bg-subtle);
+  }
+
+  .sub-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sub-tab {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    min-height: 36px;
+    font-size: 12px;
+    border-bottom: none;
+    border-radius: 6px;
+    border: 1px solid transparent;
+  }
+
+  .sub-tab.active {
+    background: var(--bg-elevated);
+    border-color: var(--brand-border);
+    color: var(--brand-bright);
+  }
+}
+
+@media (max-width: 900px) {
+  /* Bottom nav is active at <= 900px: avoid duplicate 新建回测 button in TopBar and lift FAB above bottom nav */
+  #btn-new-backtest {
+    display: none !important;
+  }
+
+  .mobile-compare-fab {
+    left: 12px;
+    right: 12px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 768px) {
+  .mobile-job-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .mobile-card-actions .btn {
+    min-height: 40px;
+    font-size: 12.5px;
+  }
+
+  /* Override earlier rigid 3-col grid so 6 workspace pills scroll smoothly with zero text clipping */
+  .track-workspace-bar {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .track-workspace-bar .track-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .workspace-bar-scroll .track-workspace-bar {
+    display: inline-flex !important;
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+
+  .workspace-bar-scroll .track-pill {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+
+  .blender-slider-row > span:first-child {
+    min-width: 0 !important;
+    flex: 1 1 100%;
+  }
+
+  .compare-slot-dock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-slot-add {
+    min-height: 48px;
+    flex-direction: row;
+  }
+
+  .compare-quick-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .compare-quick-bar > .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .compare-select-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .compare-select-pair .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .compare-cand-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .compare-cand-metrics {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(26, 38, 57, 0.85);
+  }
+
+  .detail-timeline-strip {
+    gap: 5px 10px;
+    font-size: 11px;
+  }
+
+  .detail-timeline-item {
+    white-space: normal;
+  }
+}

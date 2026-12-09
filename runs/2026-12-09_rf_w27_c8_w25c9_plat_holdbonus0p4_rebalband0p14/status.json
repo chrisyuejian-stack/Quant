@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w27_c8_w25c9_plat_holdbonus0p4_rebalband0p14",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "24d8e18",
+  "updated_at": "2026-12-09T21:21:28Z",
+  "finished_at": "2026-12-09T21:21:28Z",
+  "elapsed_seconds": 34.42,
+  "total_return_pct": 197.22,
+  "max_drawdown_pct": -6.56
+}

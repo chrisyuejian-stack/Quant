@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w12_b3_ablation_lowbeta_ma90_short_cash_only",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "df7082e",
+  "updated_at": "2026-12-09T03:18:33Z",
+  "finished_at": "2026-12-09T03:18:33Z",
+  "elapsed_seconds": 3.38,
+  "total_return_pct": 46.85,
+  "max_drawdown_pct": -17.28
+}

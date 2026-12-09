@@ -396,7 +396,7 @@ export interface StrategyItem {
   path: string;
   label: string;
   version?: string;
-  track?: 'track1' | 'track2';
+  track?: 'track1' | 'track2' | 'live_core' | 'factory' | 'vault';
   idea_group?: string;
   category?: string;
   description?: string;

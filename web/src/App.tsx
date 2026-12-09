@@ -67,7 +67,7 @@ export function App() {
 
   const refreshDonePool = useCallback(async () => {
     try {
-      const doneRes = await getJobs({ status: 'done', limit: 200, offset: 0 });
+      const doneRes = await getJobs({ status: 'done', limit: 500, offset: 0 });
       setDonePool(doneRes);
       setKnownAuthors((prev) => {
         const s = new Set(prev);

@@ -117,6 +117,16 @@ publicRoutes.get("/jobs", async (c) => {
     where.push("strategy LIKE 'track1_live/%'");
   } else if (track === "track2") {
     where.push("strategy LIKE 'track2_research/%'");
+  } else if (track === "live_core") {
+    where.push(
+      "(strategy NOT LIKE 'track2_research/factory/%' AND job_id NOT LIKE '%_rf_w%')",
+    );
+  } else if (track === "factory") {
+    where.push(
+      "(strategy LIKE 'track2_research/factory/%' OR job_id LIKE '%_rf_w%')",
+    );
+  } else if (track === "vault") {
+    where.push("job_id LIKE '%_rf_vault_%'");
   }
   if (c.req.query("q")) {
     where.push(
@@ -126,7 +136,7 @@ publicRoutes.get("/jobs", async (c) => {
     params.push(q, q, q);
   }
   const sql = where.length ? " WHERE " + where.join(" AND ") : "";
-  const limit = integer(c.req.query("limit"), 50, 200),
+  const limit = integer(c.req.query("limit"), 50, 500),
     offset = integer(c.req.query("offset"), 0, 1000000);
   const [rows, total] = await Promise.all([
     c.env.DB.prepare(

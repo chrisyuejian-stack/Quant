@@ -168,22 +168,23 @@ class DataStore:
         return tuple(sig)
 
     def _load_certified_manifest_shas(self) -> set:
-        """Return SHA256 digests certified by warehouse_manifest.json (schema_version >= 2 merged real factors)."""
+        """Return SHA256 digests certified by warehouse_manifest.json / phase3_manifest.json (schema_version >= 2)."""
         certified = set()
         for base in (self.data_dir, self.fallback_dir):
             if not base:
                 continue
-            mpath = os.path.join(base, 'warehouse_manifest.json')
-            if os.path.isfile(mpath):
-                try:
-                    with open(mpath, 'r', encoding='utf-8') as f:
-                        obj = json.load(f)
-                    if isinstance(obj, dict) and int(obj.get('schema_version', 0)) >= 2:
-                        for meta in (obj.get('files') or {}).values():
-                            if isinstance(meta, dict) and meta.get('sha256'):
-                                certified.add(str(meta['sha256']))
-                except Exception:
-                    pass
+            for mname in ('warehouse_manifest.json', 'phase3_manifest.json'):
+                mpath = os.path.join(base, mname)
+                if os.path.isfile(mpath):
+                    try:
+                        with open(mpath, 'r', encoding='utf-8') as f:
+                            obj = json.load(f)
+                        if isinstance(obj, dict) and int(obj.get('schema_version', 0)) >= 2:
+                            for meta in (obj.get('files') or {}).values():
+                                if isinstance(meta, dict) and meta.get('sha256'):
+                                    certified.add(str(meta['sha256']))
+                    except Exception:
+                        pass
         return certified
 
     def close(self):
@@ -226,6 +227,11 @@ class DataStore:
         if not p:
             raise FileNotFoundError(f'Missing securities.csv[.gz] in {self.data_dir} or {self.fallback_dir}')
         df = _read_table(p)
+        p3 = self._find_file('securities_phase3')
+        if p3:
+            df3 = _read_table(p3)
+            if not df3.empty:
+                df = pd.concat([df, df3], ignore_index=True).drop_duplicates(subset=['code'], keep='first')
         df['start_date'] = pd.to_datetime(df['start_date']).dt.date
         df['end_date'] = pd.to_datetime(df['end_date']).dt.date
         self.securities_df = df.set_index('code')
@@ -329,7 +335,7 @@ class DataStore:
 
     def _load_etf_nav(self):
         frames = []
-        for stem in ('etf_nav_daily', 'etf_nav_auto_daily'):
+        for stem in ('etf_nav_daily', 'etf_phase3_nav_daily', 'etf_nav_auto_daily'):
             p = self._find_file(stem)
             if p:
                 df = _read_table(p, dtype={'time': str, 'code': str})
@@ -474,34 +480,33 @@ class DataStore:
     # ------------------------------------------------------------------
     def _load_price_panels(self):
         jq_px_files = []
-        etf_file = self._find_file('px_index_etf')
-        if etf_file:
-            jq_px_files.append(etf_file)
-        alloc_etf_file = self._find_file('px_alloc_etf')
-        if alloc_etf_file:
-            jq_px_files.append(alloc_etf_file)
+        for stem in ('px_index_etf', 'px_alloc_etf', 'px_phase3_etf'):
+            fpath = self._find_file(stem)
+            if fpath:
+                jq_px_files.append(fpath)
         jq_px_files.extend(self._find_year_files('px_stock'))
 
         auto_px_file = self._find_file('px_auto_daily')
         px_files = list(jq_px_files) + ([auto_px_file] if auto_px_file else [])
 
         factor_files = self._find_year_files('px_factor')
-        etf_factor = self._find_file('px_index_etf_factor')
-        if etf_factor:
-            factor_files.append(etf_factor)
-        alloc_factor = self._find_file('px_alloc_etf_factor')
-        if alloc_factor:
-            factor_files.append(alloc_factor)
+        for fstem in ('px_index_etf_factor', 'px_alloc_etf_factor', 'px_phase3_etf_factor'):
+            ff = self._find_file(fstem)
+            if ff:
+                factor_files.append(ff)
 
         manifest_files = [
             p for p in [
                 os.path.join(self.data_dir, 'warehouse_manifest.json'),
                 os.path.join(self.fallback_dir, 'warehouse_manifest.json'),
+                os.path.join(self.data_dir, 'phase3_manifest.json'),
+                os.path.join(self.fallback_dir, 'phase3_manifest.json'),
             ]
             if p and os.path.isfile(p)
         ]
         sec_f = self._find_file('securities')
-        all_src = px_files + factor_files + manifest_files + ([sec_f] if sec_f else [])
+        sec_p3 = self._find_file('securities_phase3')
+        all_src = px_files + factor_files + manifest_files + [x for x in (sec_f, sec_p3) if x]
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')
         sig = self._cache_signature(all_src)
 

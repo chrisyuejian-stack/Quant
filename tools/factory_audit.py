@@ -845,16 +845,40 @@ def _write_brief(rows: list[dict[str, Any]], track_counts: dict[str, int]) -> No
 
     lines.append('')
     latest_rows = [r for r in rows if r['wave'] == latest_wave]
-    lines.append(f'## 最新已收割波次 `{latest_wave}` 摘要（{len(latest_rows)} 项）')
+    lines.append(f'## 最新已收割波次 `{latest_wave}` 摘要（共 {len(latest_rows)} 项）')
     if latest_rows:
+        if len(latest_rows) <= 20:
+            shown_latest = latest_rows
+            omitted_n = 0
+        else:
+            # Keep top 4 by Sharpe per active track + any failed/killed rows (hard cap <= 20 rows)
+            picked: list[dict[str, Any]] = []
+            seen_ids: set[str] = set()
+            for tr in ('E', 'A', 'C', 'D'):
+                tr_rows = sorted(
+                    [r for r in latest_rows if r['track'] == tr and not r['verdict'].startswith('❌')],
+                    key=lambda x: (-float(x['sharpe_rf0']), -float(x['calmar'])),
+                )
+                for r in tr_rows[:4]:
+                    picked.append(r)
+                    seen_ids.add(r['run_id'])
+            for r in latest_rows:
+                if r['verdict'].startswith('❌') and r['run_id'] not in seen_ids and len(picked) < 20:
+                    picked.append(r)
+                    seen_ids.add(r['run_id'])
+            shown_latest = picked
+            omitted_n = len(latest_rows) - len(shown_latest)
         lines.append('| Run ID | 赛道 | 结论 | 年化 | MaxDD | Calmar | Sharpe | 验证(`23~25`) | ΔSharpe |')
         lines.append('|---|---|---|---:|---:|---:|---:|---:|---:|')
-        for r in latest_rows:
+        for r in shown_latest:
             ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.4f}"
             lines.append(
                 f"| `{r['run_id']}` | {r['track']} | {r['verdict']} | {r['cagr_pct']:+.2f}% | {r['max_dd_pct']:.2f}% | "
                 f"{r['calmar']:.3f} | {r['sharpe_rf0']:.3f} | {r['val_ret_pct']:+.1f}% | {ds} |"
             )
+        if omitted_n > 0:
+            n_fail = sum(1 for r in latest_rows if r['verdict'].startswith('❌'))
+            lines.append(f'> _已折叠其余 {omitted_n} 项压测/变体（本波总计失败/淘汰 {n_fail} 项；如需单个明细请用 `rg <run_id> docs/research_factory/registry.csv`）。_')
     else:
         lines.append('_暂无已收割波次。_')
 

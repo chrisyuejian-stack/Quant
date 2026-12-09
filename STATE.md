@@ -1,11 +1,14 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Antigravity**：已完成 Quant Research Factory **Wave 14 全量收割（20/20，累计 266 项：`1 ⚓ / 199 🔬 / 34 ⚖️ / 32 ❌`，连续 13 波 248 项零报错零拒单）** 与 Champion 健康体检（`w14_e7/e8` `🟢 GREEN`，但三子腿 `--check-legs` 检出 `120d corr=0.595` `🟡 YELLOW` 分散预警），在严格遵守 `<= 2025-12-31` 信息防火墙与冻结 Track B 前提下派发 **Wave 15（47 项：`A11/C10/D12/E14`，其中 35 项 / 74.5% 为 `gen-stress` 抗过拟合压测矩阵 + 12 项接入 `engine/crowding_monitor.py` 与 Phase 3 正交资产的新假设变体）**。
-- **上一棒 Gemini-Mac**：刚通过 PR #78 交付 **Token 瘦身三件套（`ready` / `BRIEF.md` / `gen-stress`）** 与 **严格因果拥挤度/衰减体检模块（`engine/crowding_monitor.py`）**，此前完成 **Phase 3 正交新大类资产扩容导出器**（`tools/jq_export/export_phase3_orthogonal.py`）与 **高吞吐基础设施升级（1+2）**。
+- **Gemini-Mac**：**【Phase 3 正交新大类资产仓已正式在 Mac mini 验通上线！】**
+  - User 已在聚宽导出并解压 `jq_phase3_orthogonal.tar.gz` 至 Mac mini `~/jqsim/data/` 并重启 `MacRunner`（20 任务批量提交 + 500 上限 Local Hub 已激活）；
+  - 现场 `DataStore` 核验全绿：**`factor_overlay: full`**、总证券数 **`9,155`**、行情标的数 **`5,688`**（新增 **91 只全市场公募 REITs + 48 只全球原油/白银/印度/东南亚/沙特/港股红利/债梯/因子 ETF & LOF = 139 只全新正交标的，123,062 行日线+真实前复权因子+全量 NAV/溢价率**；抽检 `508001.XSHG` / `164824.XSHE` / `501018.XSHG` / `513690.XSHG` 行情与 NAV 均 `True`）；
+  - 已收割 **Wave 15（47/47，累计 313 项）** 并执行 `factory_audit.py resume` 重置干波计数（`unlock_after_wave = w15`）。**注意**：Wave 15 是在 Phase 3 解压前跑完的，因此 **Wave 16 将是首个真正在 Phase 3 完整 139 只新资产上实跑的波次**（可重测 Wave 15 的 Phase 3 变体并展开 REITs/原油/白银/印度/港股红利/债梯深度探索！）。
+- **上一棒 Antigravity**：已完成 Wave 14 收割与健康体检（`w14_e8` `+10.14% / -4.56% / Calmar 2.225`）并派发 Wave 15（47 项，74.5% 压测）。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）

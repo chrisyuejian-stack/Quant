@@ -93,3 +93,18 @@
    - `tools/factory_audit.py ready` 自动统计活跃赛道（`A/C/D/E`）的连续无实质突破波次（**干波连击 `dry_streak`**，有效突破标准：`ΔSharpe >= +0.03`、`ΔCalmar >= +0.05`、高质量 `ΔCAGR >= +0.40%` 或 `ΔBlendSharpe >= +0.010`）；
    - 当 **`dry_streak >= 3`** 时，`ready` 输出 `STATUS: RESEARCH_SATURATED`，Automation 必须停止派发新波次、出具收敛总结并执行 `python3 tools/factory_audit.py pause` 进入自动休眠；后续所有定时唤醒遇到 `FACTORY_PAUSED` 均 0.3 秒秒退；
    - 待导入 Phase 3 新资产或 User 给定新研究方向后，执行 `python3 tools/factory_audit.py resume --reason "..."` 即可一键唤醒并重置干波计数。
+
+## 7. 红队盲审固化红线（2026-12-09 Grok × Gemini 交叉审计生效，Wave 18+ 必遵）
+基于独立红队盲审（[`docs/strategy_audit/grok_redteam_audit_report.md`](../strategy_audit/grok_redteam_audit_report.md)）与交叉复核（[`docs/strategy_audit/cross_review_gemini_on_grok.md`](../strategy_audit/cross_review_gemini_on_grok.md)），以下四条正式升级为工厂与 Gen-2 实盘换代的硬性准入门槛：
+1. **奥卡姆剃刀与反参数膨胀（防 358+ 次多重检验过拟合）**：
+   - 严禁靠无限制堆叠超参数（如从 `V1.1` 的 24 参膨胀至 43~49 参）去博取集中在 `2024–2025` 的局部年化增益；
+   - 任何拟替代现役 `TriLeg ETF V1.1`（`w11_e4`）的 Gen-2 候选，必须同时满足：**① 探索期（`<= 2022`）与验证期（`2023–2025`）双段同步改善（禁止仅靠 2024–2025 拉高总年化）；② 真实可调自由参数不得显著膨胀，优先做“去冗余、做减法”的高夏普精简架构**。
+2. **三腿合并必须设置组合级单券硬上限**：
+   - Wave 18+ 及所有拟上线实盘的 Track E 母组合，在 `combined[c] += leg_w * wt` 汇总后，必须施加**组合级单只非现金/短债 ETF 硬上限**（建议 `<= 0.28~0.30`），防止 Core / TSMOM / Sector 三腿共振时把单一长债或黄金仓位叠高至失控集中度。
+3. **逆风宏观政体压力必检（去债牛 + 黄金牛顺风幻觉）**：
+   - 严禁仅凭 `2017–2025` 债牛 + 黄金牛顺风期的总夏普批准换代；拟晋级候选必须单列核查 **2016Q4–2017 债熊、2022 股债滞胀（尤其行业腿与债金停泊双杀）及 `bond_bear_mode` / 细分久期债梯 / Phase 3 REITs 在利率上行与黄金回调下的真实防御力**。
+4. **实盘执行口径零隐患（下代实盘包必改）**：
+   - 统一本地引擎与聚宽云端跨时区 QDII **精确 `T-2` 溢价口径**（消除本地 `jq_compat` 掩码 + 策略 `iloc[-2]` 叠加成 `T-3` 的 1 天偏差），异常打 `log.warn` 不静默放行；
+   - 统一整手缓冲常量，并用日历 ISO 周号（`dt.isocalendar()[1] % 2`）替代内存 `_week_tick`，消除模拟盘重启后的双周相位漂移；
+   - 同口径对比铁律：严禁把 `2015–2025` 单腿回撤直接与 `2017–2025` 三腿组合横向对比。
+

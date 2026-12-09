@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_c9_sector_base19_linear_taper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "108a500",
+  "updated_at": "2026-12-09T06:23:39Z",
+  "finished_at": "2026-12-09T06:23:39Z",
+  "elapsed_seconds": 6.58,
+  "total_return_pct": 183.29,
+  "max_drawdown_pct": -9.68
+}

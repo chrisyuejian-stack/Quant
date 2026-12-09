@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_d8_core_global_polar_cb_quads",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "108a500",
+  "updated_at": "2026-12-09T06:25:36Z",
+  "finished_at": "2026-12-09T06:25:36Z",
+  "elapsed_seconds": 4.9,
+  "total_return_pct": 77.24,
+  "max_drawdown_pct": -9.4
+}

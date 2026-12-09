@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_e10_trileg_w14e8_sector_crowding",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "108a500",
+  "updated_at": "2026-12-09T06:26:17Z",
+  "finished_at": "2026-12-09T06:26:17Z",
+  "elapsed_seconds": 12.05,
+  "total_return_pct": 134.06,
+  "max_drawdown_pct": -4.58
+}

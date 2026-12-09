@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_d9_core_or_ar_soft_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "108a500",
+  "updated_at": "2026-12-09T06:25:52Z",
+  "finished_at": "2026-12-09T06:25:52Z",
+  "elapsed_seconds": 4.86,
+  "total_return_pct": 127.34,
+  "max_drawdown_pct": -2.87
+}

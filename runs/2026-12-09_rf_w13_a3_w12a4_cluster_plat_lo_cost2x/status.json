@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_a3_w12a4_cluster_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "7d429c1",
+  "updated_at": "2026-12-09T04:44:54Z",
+  "finished_at": "2026-12-09T04:44:54Z",
+  "elapsed_seconds": 3.03,
+  "total_return_pct": 93.45,
+  "max_drawdown_pct": -4.53
+}

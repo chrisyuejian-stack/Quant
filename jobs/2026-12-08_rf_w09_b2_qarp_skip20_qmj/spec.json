@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w09_b2_qarp_skip20_qmj",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v9.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "qarp_skip20_qmj",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "short_only",
+    "hold_num": 8,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "vol_window": 60,
+    "mom_window": 120,
+    "skip_recent_days": 20,
+    "equity_vol_target": 0.06,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.25
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track B] 纯选股Alpha升级:Skip-1M中期动量+QMJ(1/PCF+ROA-低杠杆)+纯短融对比w06_b3 [2026封存]"
+}

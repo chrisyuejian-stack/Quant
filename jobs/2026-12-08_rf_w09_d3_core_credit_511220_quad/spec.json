@@ -1,0 +1,29 @@
+{
+  "job_id": "2026-12-08_rf_w09_d3_core_credit_511220_quad",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v9.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "max_credit_bond_weight": 0.16,
+    "max_total_bond_weight": 0.38,
+    "abs_band": 0.05,
+    "rel_band": 0.15,
+    "include_commodity_quad": true,
+    "include_credit_quad": true
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track D] w08_d2新增信用城投511220低波票息象限(利率<=30%/信用<=16%/总债<=38%) [2026封存]"
+}

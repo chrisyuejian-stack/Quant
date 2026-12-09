@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w09_b3_qarp_treasury_park_shield",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v9.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "alpha_family": "qarp_cashcow",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "treasury_blend",
+    "hold_num": 8,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "vol_window": 60,
+    "mom_window": 120,
+    "skip_recent_days": 0,
+    "equity_vol_target": 0.06,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.25
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track B] w06_b3单变量升级:58%闲置现金按511260>MA60停泊国债避风港冲击正ΔSharpe [2026封存]"
+}

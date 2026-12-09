@@ -1,0 +1,391 @@
+# -*- coding: utf-8 -*-
+"""
+Quant Research Factory — Track C: 行业 ETF 风险控制轮动 v9（国债停泊双翼高原2x / sqrt_slot+国债停泊耦合 / 债金全天候危机停泊）
+========================================================================================================================================
+经济学假设（Economic Hypothesis）：
+  Wave 8 在 Track C 实现重大突破：
+    1. **`w08_c4_hrp_treasury_park_shield`**（`lw_ewma20 HRP` + 闲置资金在 `511260 > MA60` 时 50% 停泊国债）创 Track C 历史新高：
+       **`+11.66% CAGR / -11.92% DD / Calmar 0.979 / Sharpe 1.315 / 探索 +58.3% / 验证 +69.7% / 20% ΔSharpe +0.0603`**！
+    2. **`w08_c3_hrp_sqrt_slot_fix24`**（单因子 `sqrt_slot`）成功修复 `w07_c2` 2024 踏空（`2024 +15.0%`, `Sharpe 1.229`, `ΔSharpe +0.0420`）。
+  v9 在严格无未来函数下检验四项进化假设：
+    1. **`w08_c4`（`treasury_blend`）`-20%` 严紧高原 + `2x` 成本复核（`w09_c1`）**；
+    2. **`w08_c4`（`treasury_blend`）`+20%` 宽松高原 + `2x` 成本复核（`w09_c2`）**：补齐新王 `w08_c4` 双翼参数高原；
+    3. **`sqrt_slot` + `treasury_blend` 强强耦合（`w09_c3`）**：当 `sqrt_slot` 在弱势窄幅市场主动压缩行业槽位时，释放出更多闲置资金并顺势由
+       `511260 > MA60` 趋势停泊承接，目标同时兼得更低回撤与更高夏普；
+    4. **全天候抗通胀危机避风港（`shield_park_mode='allweather_blend'`, `w09_c4`）**：针对 2022 滞胀期股债双杀（`w08_c4` 仍亏 `-8.3%`）
+       的结构痛点，当 `511260 > MA60` 停泊 `40%` 闲置资金于国债、同时当黄金 `518880 > MA60` 停泊 `20%` 闲置资金于黄金（其余留存 `511360` 短融），
+       在通缩熊市（2018/2020/2023–24）吃债牛收益，在滞胀熊市（2022）吃黄金避险收益。
+
+严格防未来函数设计：
+  - 所有行业、沪深 300、`511260` 与 `518880` 收盘价均严格通过 `attribute_history(..., df=True)` 取 T-1 截断数据。
+"""
+import builtins as _builtins
+import numpy as np
+import pandas as pd
+
+try:
+    from jqdata import *  # noqa: F401,F403
+except ImportError:
+    pass
+
+sum = _builtins.sum
+min = _builtins.min
+max = _builtins.max
+abs = _builtins.abs
+round = _builtins.round
+
+from models.allocation import hierarchical_risk_parity_hrp, ledoit_wolf_cov
+
+
+__QUANT_META__ = {
+    'name': 'Track C: 行业 ETF 风险控制轮动 v9',
+    'category': 'factory_track_c',
+    'description': '行业ETF轮动 v9：treasury_blend双翼高原2x、sqrt_slot+国债停泊耦合、国债+黄金全天候危机避风港',
+    'benchmark': '000300.XSHG',
+    'price_mode': 'open',
+}
+
+SECTOR_POOL = [
+    '512800.XSHG',  # 银行
+    '159928.XSHE',  # 消费
+    '512480.XSHG',  # 半导体
+    '159995.XSHE',  # 芯片
+    '515880.XSHG',  # 通信
+    '159992.XSHE',  # 创新药
+    '512010.XSHG',  # 医药
+    '512170.XSHG',  # 医疗
+    '512660.XSHG',  # 军工
+    '515790.XSHG',  # 光伏
+    '515030.XSHG',  # 新能车
+    '512400.XSHG',  # 有色金属
+    '515220.XSHG',  # 煤炭
+    '159611.XSHE',  # 电力
+    '512880.XSHG',  # 证券
+    '512980.XSHG',  # 传媒
+    '512690.XSHG',  # 酒
+    '512200.XSHG',  # 房地产
+    '510880.XSHG',  # 红利
+]
+
+SHIELD_CANDIDATES = ['511360.XSHG', '511880.XSHG']
+TREASURY_CODE = '511260.XSHG'
+GOLD_CODE = '518880.XSHG'
+
+
+def initialize(context):
+    set_benchmark('000300.XSHG')
+    set_option('use_real_price', True)
+    set_option('avoid_future_data', True)
+    log.set_level('order', 'error')
+
+    g.rot_mode = 'decorr_excess_sharpe'
+    g.alloc_mode = 'hrp'
+    g.hrp_cov_mode = 'lw_ewma20'
+    g.mkt_shield_mode = 'binary'
+    g.breadth_mode = 'none'              # 'none' | 'sqrt_slot'
+    g.shield_park_mode = 'treasury_blend'  # 'short_only' | 'treasury_blend' | 'allweather_blend'
+    g.lookback_win = 60
+    g.lookback_win2 = 120
+    g.top_k = 3
+    g.rebalance_weeks = 2
+    g.abs_ma_window = 72
+    g.vol_scale_target = 0.16
+    g.port_vol_cap = 0.08
+    g.cov_mode = 'ewma20'
+    g.decorr_penalty = 0.20
+    g.mkt_ma_window = 120
+    g.mkt_bear_cap = 0.50
+    g.cost_stress_mult = 1.0
+    g._week_tick = 0
+
+    g.asset_groups = {
+        '行业轮动': list(SECTOR_POOL),
+        '短债国债金避风港': [TREASURY_CODE, GOLD_CODE] + SHIELD_CANDIDATES,
+    }
+
+    _apply_cost_settings()
+    run_weekly(on_weekly, weekday=1, time='open')
+
+
+def process_initialize(context):
+    _apply_cost_settings()
+
+
+def _apply_cost_settings():
+    mult = max(0.1, float(getattr(g, 'cost_stress_mult', 1.0)))
+    set_slippage(PriceRelatedSlippage(0.001 * mult), type='fund')
+    set_order_cost(
+        OrderCost(
+            open_tax=0,
+            close_tax=0,
+            open_commission=0.0001 * mult,
+            close_commission=0.0001 * mult,
+            min_commission=0.1 * mult,
+        ),
+        type='fund',
+    )
+
+
+def _is_tradable(cur, code):
+    try:
+        u = cur[code]
+        return (not u.paused) and bool(u.last_price) and np.isfinite(u.last_price) and float(u.last_price) > 0
+    except Exception:
+        return False
+
+
+def _ewma_cov_ann(mat, halflife=20.0):
+    t, _ = mat.shape
+    alpha = 1.0 - np.exp(-np.log(2.0) / max(1.0, float(halflife)))
+    w = (1.0 - alpha) ** np.arange(t - 1, -1, -1, dtype=float)
+    w /= w.sum()
+    mu = np.sum(mat * w[:, None], axis=0, keepdims=True)
+    xc = mat - mu
+    cov = (xc * w[:, None]).T @ xc
+    return cov * 244.0
+
+
+def _solve_sector_hrp_weights(rets_df, hrp_cov_mode='lw_ewma20'):
+    """True covariance-based HRP allocation across selected sector ETFs (LW or LW+EWMA20)."""
+    cols = list(rets_df.columns)
+    if not cols:
+        return {}
+    if len(cols) == 1:
+        return {cols[0]: 1.0}
+    cov_lw = ledoit_wolf_cov(rets_df.values, annualize=244.0)
+    if str(hrp_cov_mode).lower() == 'lw_ewma20' and len(rets_df) >= 12:
+        cov_ew = _ewma_cov_ann(rets_df.values, halflife=20.0)
+        cov_mat = 0.5 * cov_lw + 0.5 * cov_ew
+    else:
+        cov_mat = cov_lw
+    w_arr = hierarchical_risk_parity_hrp(cov_mat, is_cov=True)
+    return {c: float(w) for c, w in zip(cols, w_arr)}
+
+
+def _calc_breadth_mult(n_cands, top_k, breadth_mode='none'):
+    if str(breadth_mode).lower() == 'sqrt_slot':
+        return float(np.sqrt(min(1.0, max(0, n_cands) / max(1.0, float(top_k)))))
+    return 1.0
+
+
+def _resolve_park_allocation(rem, park_mode, treasury_ok, gold_ok, treasury_min_lot_ok, gold_min_lot_ok):
+    """Pure allocation splitter for idle defensive cash across 511260 (MA60), 518880 (MA60), and 511360."""
+    pmode = str(park_mode).lower()
+    t_share = 0.0
+    g_share = 0.0
+    if rem <= 0.10:
+        return 0.0, 0.0, rem
+    if pmode == 'treasury_blend':
+        if treasury_ok and treasury_min_lot_ok:
+            t_share = rem * 0.50
+    elif pmode == 'allweather_blend':
+        if treasury_ok and treasury_min_lot_ok:
+            t_share = rem * 0.40
+        if gold_ok and gold_min_lot_ok:
+            g_share = rem * 0.20
+    s_share = max(0.0, rem - t_share - g_share)
+    return t_share, g_share, s_share
+
+
+def _is_above_ma60(code):
+    df = attribute_history(code, 65, '1d', ['close'], skip_paused=True, df=True)
+    if df is not None and len(df) >= 60:
+        c = df['close'].dropna().astype(float)
+        if len(c) >= 60:
+            return bool(float(c.iloc[-1]) > float(c.iloc[-60:].mean()))
+    return False
+
+
+def on_weekly(context):
+    g._week_tick = int(getattr(g, '_week_tick', 0)) + 1
+    every_n = max(1, int(getattr(g, 'rebalance_weeks', 2)))
+    if (g._week_tick - 1) % every_n != 0:
+        return
+
+    mode = str(getattr(g, 'rot_mode', 'decorr_excess_sharpe')).lower()
+    alloc_mode = str(getattr(g, 'alloc_mode', 'hrp')).lower()
+    hrp_cov_mode = str(getattr(g, 'hrp_cov_mode', 'lw_ewma20')).lower()
+    breadth_mode = str(getattr(g, 'breadth_mode', 'none')).lower()
+    park_mode = str(getattr(g, 'shield_park_mode', 'treasury_blend')).lower()
+    lb1 = max(20, int(getattr(g, 'lookback_win', 60)))
+    lb2 = int(getattr(g, 'lookback_win2', 120) or 0)
+    ma_win = max(20, int(getattr(g, 'abs_ma_window', 72)))
+    top_k = max(1, int(getattr(g, 'top_k', 3)))
+    mkt_ma = int(getattr(g, 'mkt_ma_window', 120))
+    need_bars = max(lb1 + 10, lb2 + 10, ma_win + 10, 75)
+    cur = get_current_data()
+
+    mkt_ret_lb1 = 0.0
+    mkt_ret_lb2 = 0.0
+    regime_cap = 1.0
+    bear_floor = float(getattr(g, 'mkt_bear_cap', 0.50))
+    mdf = attribute_history('000300.XSHG', max(mkt_ma + 5, lb1 + 10, lb2 + 10), '1d', ['close'], skip_paused=True, df=True)
+    if mdf is not None and not mdf.empty:
+        mc = mdf['close'].dropna().astype(float)
+        if len(mc) > lb1 and mc.iloc[-1 - lb1] > 0:
+            mkt_ret_lb1 = float(mc.iloc[-1] / mc.iloc[-1 - lb1] - 1.0)
+        if lb2 > 0 and len(mc) > lb2 and mc.iloc[-1 - lb2] > 0:
+            mkt_ret_lb2 = float(mc.iloc[-1] / mc.iloc[-1 - lb2] - 1.0)
+        if mkt_ma > 0 and len(mc) >= mkt_ma and float(mc.iloc[-1]) < float(mc.iloc[-mkt_ma:].mean()):
+            regime_cap = bear_floor
+
+    rows = []
+    rets_40_map = {}
+    rets_60_map = {}
+    for c in SECTOR_POOL:
+        if not _is_tradable(cur, c):
+            continue
+        df = attribute_history(c, need_bars, '1d', ['close'], skip_paused=True, df=True)
+        if df is None or len(df) < max(lb1 + 2, ma_win + 2):
+            continue
+        closes = df['close'].dropna().astype(float)
+        if len(closes) < max(lb1 + 2, ma_win + 2) or closes.iloc[-1] <= 0:
+            continue
+        rets = closes.pct_change().dropna()
+        vol_lb1 = max(float(rets.iloc[-lb1:].std() * np.sqrt(252.0)), 0.05)
+        vol_20 = max(float(rets.iloc[-20:].std() * np.sqrt(252.0)), 0.05)
+        ret_lb1 = float(closes.iloc[-1] / closes.iloc[-1 - lb1] - 1.0)
+        ex_sh1 = (ret_lb1 - 0.5 * mkt_ret_lb1) / vol_lb1
+        if lb2 > 0 and len(closes) > lb2 and closes.iloc[-1 - lb2] > 0:
+            vol_lb2 = max(float(rets.iloc[-lb2:].std() * np.sqrt(252.0)), 0.05)
+            ret_lb2 = float(closes.iloc[-1] / closes.iloc[-1 - lb2] - 1.0)
+            ex_sh2 = (ret_lb2 - 0.5 * mkt_ret_lb2) / vol_lb2
+            ex_sh = 0.5 * (ex_sh1 + ex_sh2)
+        else:
+            ex_sh = ex_sh1
+
+        ma_val = float(closes.iloc[-ma_win:].mean())
+        above_ma = bool(closes.iloc[-1] > ma_val)
+
+        rets_40_map[c] = rets.iloc[-40:]
+        rets_60_map[c] = rets.iloc[-60:]
+        rows.append({'code': c, 'score': ex_sh, 'vol_20': vol_20, 'above_ma': above_ma})
+
+    if not rows:
+        return
+    fdf = pd.DataFrame(rows).set_index('code')
+    pool = fdf[(fdf['above_ma']) & (fdf['score'] > 0.0)].sort_values('score', ascending=False)
+
+    if mode == 'decorr_excess_sharpe' and len(pool) > 1:
+        pen = float(getattr(g, 'decorr_penalty', 0.20))
+        r60_df = pd.DataFrame({c: rets_60_map[c] for c in pool.index if c in rets_60_map}).dropna()
+        corr_df = r60_df.corr() if len(r60_df) >= 20 else pd.DataFrame()
+        picked = []
+        rem_codes = list(pool.index)
+        while rem_codes and len(picked) < top_k:
+            if not picked or corr_df.empty:
+                best = rem_codes[0]
+            else:
+                best = None
+                best_val = -1e9
+                for c in rem_codes:
+                    base_sc = float(pool.loc[c, 'score'])
+                    if c in corr_df.index:
+                        max_c = max(float(corr_df.loc[c, p]) for p in picked if p in corr_df.columns) if any(p in corr_df.columns for p in picked) else 0.0
+                    else:
+                        max_c = 0.0
+                    adj = base_sc - pen * max(0.0, max_c)
+                    if adj > best_val:
+                        best_val = adj
+                        best = c
+            picked.append(best)
+            rem_codes.remove(best)
+        cands = pool.loc[picked]
+    else:
+        cands = pool.head(top_k)
+
+    target_w = {}
+    vol_cap = float(getattr(g, 'vol_scale_target', 0.16))
+    breadth_mult = _calc_breadth_mult(len(cands), top_k, breadth_mode=breadth_mode)
+
+    if not cands.empty:
+        if alloc_mode == 'hrp' and len(cands) >= 2:
+            r60_sub = pd.DataFrame({c: rets_60_map[c] for c in cands.index if c in rets_60_map}).dropna()
+            if len(r60_sub) >= 20:
+                base_w = pd.Series(_solve_sector_hrp_weights(r60_sub, hrp_cov_mode=hrp_cov_mode))
+            else:
+                iv = 1.0 / cands['vol_20'].clip(lower=0.08)
+                base_w = iv / iv.sum()
+        else:
+            iv = 1.0 / cands['vol_20'].clip(lower=0.08)
+            base_w = iv / iv.sum()
+
+        for c, bw in base_w.items():
+            v20 = float(cands.loc[c, 'vol_20'])
+            scale = min(1.0, vol_cap / v20) if vol_cap > 0 else 1.0
+            target_w[c] = float(bw) * scale * regime_cap * breadth_mult
+
+    port_vol_cap = float(getattr(g, 'port_vol_cap', 0.08) or 0.0)
+    cov_mode = str(getattr(g, 'cov_mode', 'ewma20')).lower()
+    if port_vol_cap > 0.0 and target_w:
+        pick_codes = [c for c in target_w if c in rets_40_map]
+        if pick_codes:
+            rmat = pd.DataFrame({c: rets_40_map[c] for c in pick_codes}).dropna()
+            if cov_mode != 'ewma20':
+                rmat = rmat.iloc[-20:]
+            if len(rmat) >= 12:
+                w_vec = np.array([target_w[c] for c in pick_codes], dtype=float)
+                if cov_mode == 'ewma20':
+                    cov_ann = _ewma_cov_ann(rmat.values, halflife=20.0)
+                else:
+                    cov_ann = np.cov(rmat.values, rowvar=False) * 244.0
+                pvar = float(w_vec @ cov_ann @ w_vec) if cov_ann.ndim == 2 else float(cov_ann) * float(w_vec[0] ** 2)
+                pvol = float(np.sqrt(max(pvar, 1e-10)))
+                if pvol > port_vol_cap:
+                    sc = port_vol_cap / pvol
+                    target_w = {c: v * sc for c, v in target_w.items()}
+
+    tot_r = sum(target_w.values())
+    if tot_r > 0.985:
+        sc = 0.985 / tot_r
+        target_w = {c: v * sc for c, v in target_w.items()}
+
+    total_val = float(context.portfolio.total_value)
+    if total_val <= 0:
+        return
+
+    invested = sum(target_w.values())
+    rem = max(0.0, 0.985 - invested)
+    shield = None
+    for sc in SHIELD_CANDIDATES:
+        if _is_tradable(cur, sc):
+            shield = sc
+            break
+
+    if rem > 0.01:
+        t_trad = _is_tradable(cur, TREASURY_CODE)
+        g_trad = _is_tradable(cur, GOLD_CODE)
+        t_ok = t_trad and _is_above_ma60(TREASURY_CODE) if park_mode in ('treasury_blend', 'allweather_blend') else False
+        g_ok = g_trad and _is_above_ma60(GOLD_CODE) if park_mode == 'allweather_blend' else False
+        t_share_frac = 0.40 if park_mode == 'allweather_blend' else 0.50
+        t_lot_ok = t_trad and (total_val * rem * t_share_frac >= float(cur[TREASURY_CODE].last_price) * 102.0)
+        g_lot_ok = g_trad and (total_val * rem * 0.20 >= float(cur[GOLD_CODE].last_price) * 102.0)
+        t_share, g_share, s_share = _resolve_park_allocation(rem, park_mode, t_ok, g_ok, t_lot_ok, g_lot_ok)
+        if t_share > 0.01:
+            target_w[TREASURY_CODE] = target_w.get(TREASURY_CODE, 0.0) + t_share
+        if g_share > 0.01:
+            target_w[GOLD_CODE] = target_w.get(GOLD_CODE, 0.0) + g_share
+        if shield and s_share > 0.01:
+            target_w[shield] = target_w.get(shield, 0.0) + s_share
+
+    for c, pos in list(context.portfolio.positions.items()):
+        if pos.total_amount <= 0:
+            continue
+        tw = float(target_w.get(c, 0.0))
+        cw = float(pos.value) / total_val
+        if tw == 0.0 or (cw - tw) > 0.03:
+            if _is_tradable(cur, c):
+                order_target_value(c, tw * total_val)
+
+    for c, tw in sorted(target_w.items(), key=lambda kv: kv[1]):
+        if not _is_tradable(cur, c):
+            continue
+        cw = float(context.portfolio.positions[c].value) / total_val if c in context.portfolio.positions else 0.0
+        if (tw - cw) > 0.03:
+            avail = float(context.portfolio.available_cash)
+            cur_v = float(context.portfolio.positions[c].value) if c in context.portfolio.positions else 0.0
+            want = tw * total_val * 0.995 - cur_v
+            if want > 1000.0 and avail > 1000.0:
+                order_target_value(c, cur_v + min(want, avail * 0.99))
+
+    record(equity_wt=round(invested * 100.0, 2), regime_cap=round(regime_cap * 100.0, 1), picks=len(cands))

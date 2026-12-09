@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_e4_trileg_d2_a3_c4_100k_scale",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8d98b73",
+  "updated_at": "2026-12-09T00:23:26Z",
+  "finished_at": "2026-12-09T00:23:26Z",
+  "elapsed_seconds": 7.28,
+  "total_return_pct": 100.35,
+  "max_drawdown_pct": -4.53
+}

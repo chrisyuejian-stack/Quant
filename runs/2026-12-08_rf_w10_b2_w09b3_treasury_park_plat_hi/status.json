@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w10_b2_w09b3_treasury_park_plat_hi",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "790324a",
+  "updated_at": "2026-12-09T01:26:29Z",
+  "finished_at": "2026-12-09T01:26:29Z",
+  "elapsed_seconds": 4.14,
+  "total_return_pct": 77.61,
+  "max_drawdown_pct": -12.91
+}

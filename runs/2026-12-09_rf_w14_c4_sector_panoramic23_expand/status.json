@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w14_c4_sector_panoramic23_expand",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f1c1c64",
+  "updated_at": "2026-12-09T05:19:33Z",
+  "finished_at": "2026-12-09T05:19:33Z",
+  "elapsed_seconds": 4.59,
+  "total_return_pct": 169.92,
+  "max_drawdown_pct": -9.41
+}

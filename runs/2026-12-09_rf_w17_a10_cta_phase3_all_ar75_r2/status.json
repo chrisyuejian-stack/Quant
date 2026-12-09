@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_a10_cta_phase3_all_ar75_r2",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "d9cc6c5",
+  "updated_at": "2026-12-09T11:08:33Z",
+  "finished_at": "2026-12-09T11:08:33Z",
+  "elapsed_seconds": 12.51,
+  "total_return_pct": 69.94,
+  "max_drawdown_pct": -3.37
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_c4_sector_fast_ma30_taper_dyn_bond",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "25919a4",
+  "updated_at": "2026-12-09T02:19:50Z",
+  "finished_at": "2026-12-09T02:19:50Z",
+  "elapsed_seconds": 4.16,
+  "total_return_pct": 201.92,
+  "max_drawdown_pct": -10.19
+}

@@ -157,3 +157,95 @@ def test_trileg_v1_jq_matches_w11_e4_bit_for_bit_and_prefix_invariant(tmp_path):
 
     trunc_errors = prefix_truncation_audit(TRILEG_JQ)
     assert not trunc_errors, f'Prefix-truncation lookahead detected: {trunc_errors}'
+
+
+TRILEG_JQ_V11 = ROOT / 'track2_research' / 'ideas' / '006_trileg_etf_live' / 'trileg_etf_v1.1_jq_standalone.py'
+
+
+def test_trileg_v11_jq_static_and_sublot_suppression():
+    src = TRILEG_JQ_V11.read_text(encoding='utf-8')
+    assert 'from models.' not in src
+    assert 'import models' not in src
+    assert 'sum = _builtins.sum' in src
+    errors = static_audit_file(TRILEG_JQ_V11)
+    assert not errors, f'Static audit failed for v1.1: {errors}'
+
+    mod = _load_module(TRILEG_JQ_V11, 'trileg_v11_sublot_unit')
+    mod.g = SimpleNamespace(
+        w_core=0.35, w_tsmom=0.45, w_sector=0.20,
+        core_targets={'511260.XSHG': 0.50, '518880.XSHG': 0.40},
+        tsmom_targets={'511360.XSHG': 0.06},  # 0.45 * 0.06 * 250k = 6,750 (< 1 lot of 511360 @ 114 = 11,400)
+        sector_targets={},
+    )
+    orders = []
+    mod.order_target_value = lambda c, v: orders.append((c, round(v, 2)))
+    mod.record = lambda **kw: None
+
+    cur = {
+        '511260.XSHG': SimpleNamespace(paused=False, last_price=135.0),
+        '511360.XSHG': SimpleNamespace(paused=False, last_price=114.0),
+        '518880.XSHG': SimpleNamespace(paused=False, last_price=8.0),
+        '511880.XSHG': SimpleNamespace(paused=False, last_price=100.0),
+        '510300.XSHG': SimpleNamespace(paused=False, last_price=5.0),
+    }
+    # 511260 target=0.35*0.50*250k=43750; cur=54000 (400 sh) -> partial sell diff=10250 < 13500 (1 lot) -> suppressed
+    pos_511260 = SimpleNamespace(value=54000.0, total_amount=400)
+    pos_exit = SimpleNamespace(value=1000.0, total_amount=200)
+    ctx = SimpleNamespace(
+        portfolio=SimpleNamespace(
+            total_value=250000.0,
+            available_cash=195000.0,
+            positions={'511260.XSHG': pos_511260, '510300.XSHG': pos_exit},
+        )
+    )
+    mod._sync_master_portfolio(ctx, cur)
+    codes_ordered = [c for c, _ in orders]
+    assert '510300.XSHG' in codes_ordered       # full exit executes
+    assert '511260.XSHG' not in codes_ordered   # sub-lot partial sell suppressed
+    assert '511360.XSHG' not in codes_ordered   # sub-lot buy suppressed
+    assert '518880.XSHG' in codes_ordered       # normal >=100 share buy executes
+
+
+def test_trileg_v11_jq_matches_v1_bit_for_bit_and_midweek_init(tmp_path):
+    if not (DATA_DIR / 'trade_days.csv').exists() and not (DATA_DIR / 'trade_days.csv.gz').exists():
+        pytest.skip('repo sample data/jq not present')
+
+    s_v1 = run_backtest(
+        strategy_path=str(TRILEG_JQ),
+        start_date='2023-01-03',
+        end_date='2023-06-30',
+        initial_cash=250000.0,
+        data_dir=str(DATA_DIR),
+        out_dir=str(tmp_path / 'v1'),
+        params_override={},
+    )
+    s_v11 = run_backtest(
+        strategy_path=str(TRILEG_JQ_V11),
+        start_date='2023-01-03',
+        end_date='2023-06-30',
+        initial_cash=250000.0,
+        data_dir=str(DATA_DIR),
+        out_dir=str(tmp_path / 'v11'),
+        params_override={},
+    )
+    assert s_v11['trades']['error_count'] == 0
+    assert s_v11['total_return_pct'] == pytest.approx(s_v1['total_return_pct'], abs=1e-6)
+    assert s_v11['max_drawdown_pct'] == pytest.approx(s_v1['max_drawdown_pct'], abs=1e-6)
+    assert s_v11['trades']['count'] == s_v1['trades']['count']
+
+    # Mid-week start (Wednesday 2023-01-11): must build portfolio on Day 1 instead of staying in 0 trades
+    s_mid = run_backtest(
+        strategy_path=str(TRILEG_JQ_V11),
+        start_date='2023-01-11',
+        end_date='2023-01-13',
+        initial_cash=250000.0,
+        data_dir=str(DATA_DIR),
+        out_dir=str(tmp_path / 'v11_mid'),
+        params_override={},
+    )
+    assert s_mid['trades']['error_count'] == 0
+    assert s_mid['trades']['count'] > 0
+
+    trunc_errors = prefix_truncation_audit(TRILEG_JQ_V11)
+    assert not trunc_errors, f'Prefix-truncation lookahead detected in v1.1: {trunc_errors}'
+

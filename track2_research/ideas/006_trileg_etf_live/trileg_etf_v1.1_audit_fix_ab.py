@@ -1,18 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-全 ETF 三腿正交母组合实盘单文件 v1.1（冻结冠军 `w11_e4` · 聚宽模拟盘/实盘静音直贴版）
-v1.1 实盘/模拟盘升级说明（策略逻辑与信号 0 改动，与 v1 逐比特等价）：
-  - 已完成聚宽云端 2023~2026-08 双端对账（聚宽 +39.38%/-4.09% vs Mac +38.46%/-4.11%，876 日相关系数 0.999261）；
-  - 下单前增加 100 股整手预检，彻底消除聚宽对百元债券 ETF（511260/511360）发出的 168 条无害 `<100股` ERROR 噪音日志；
-  - 新增首日自动建仓守卫（run_daily 仅在未初始化时触发一次），支持任意交易日（年中/周中）启动模拟盘当日 09:30 立即建仓。
+[实验 A/B 工程对照版 — 未完成全景验收，不得直接上线]
+来源：基于冻结版 `trileg_etf_v1.1_jq_standalone.py`（策略参数 0 改动），仅验证 GPT PR #99/#101 指出的工程修复：
+  1. 统一日期索引对齐 `_align_returns_matrix` 同时覆盖 TSMOM ERC 与目标波动率缩放（锁定 60 日窗口，彻底删除位置错拼回退）；
+  2. 跨时区 QDII 精确中国交易日 T-2 截断 + 失败 `log.warn`；
+  3. 方向性涨跌停过滤（买查 high_limit*0.999、卖查 low_limit*1.001，属保守执行边界，非零行为改变）；
+  4. `record()` 记录下单时刻账户可见持仓占比（非目标权重）。
 ================================================================================
-冻结来源：Quant Research Factory Generation-1 终极冠军 `w11_e4`（`35% Core信用全天候 + 45% TSMOM双速信用商品 + 20% 18行业HRP全天候停泊`）
-实证成绩（Mac mini 离线全景仓，25 万初始资金，0 报错 0 拒单，0 个股纯 ETF）：
-  - 9 年研发闭窗（2017-01-03 ~ 2025-12-31）：+115.26%（年化 +8.93%）、MaxDD -4.15%、Calmar 2.154、Sharpe(0) 2.178、9/9 全自然年正收益、费用 ¥1,681
-  - 10 万小资金真账户（2017-01-03 ~ 2025-12-31）：+109.64%（年化 +8.61%）、MaxDD -4.11%、Calmar 2.094、Sharpe(0) 2.147、9/9 全自然年正收益、费用 ¥639
-  - 封存 2026 盲测箱（Sealed Vault，同期沪深300 -13.73%）：
-      * 10 年连续切入（2017/01/03 ~ 2026/12/07）：+124.79%（年化 +8.55%）、MaxDD -4.15%、Calmar 2.060、Sharpe(4%) 1.040、10/10 全自然年正收益（2026 +4.43% / -3.84% DD）
-      * 2026 全新 25 万建仓盲考（2026/01/05 ~ 2026/12/07）：+3.57%（超额 +20.06%）、MaxDD -4.07%、费用 ¥132
+注意：本文件尚未取代冻结实盘版 `trileg_etf_v1.1_jq_standalone.py`，所有实证表现以实际重跑结果为准。
 
 经济学假设（Economic Hypothesis）：
   1. 压舱石腿（35% Core 五象限 + 抗通胀商品 + 城投信用债 HRP）：以 LW + EWMA30 混合协方差执行分层风险平价，
@@ -778,6 +773,39 @@ def _solve_sector_hrp_weights(rets_df, hrp_cov_mode='lw_ewma20'):
     return {c: float(w) for c, w in zip(cols, w_arr)}
 
 
+def _align_returns_matrix(rets_map, codes, window=60, min_common=20):
+    """按真实日期索引严格对齐收益矩阵（绝不做无日期交集的位置拼接）。
+
+    返回 `(mat, common_days)`；若日期交集不足 `min_common`，返回 `(None, common_days)`，
+    交由调用方走保守的对角/满相关安全降级路径并记录告警。
+    """
+    series_dict = {}
+    for c in codes:
+        s = rets_map.get(c)
+        if s is None or len(s) == 0:
+            return None, 0
+        if not isinstance(s, pd.Series):
+            return None, 0
+        series_dict[c] = s.dropna()
+    aligned = pd.DataFrame(series_dict).dropna(how='any')
+    n_common = int(len(aligned))
+    if n_common < min_common:
+        return None, n_common
+    return aligned.iloc[-window:].to_numpy(dtype=float), min(n_common, window)
+
+
+def _diagonal_cov_ann(rets_map, codes, window=60, annualize=244.0):
+    """日期交集不足时的保守对角协方差（各自取最近 window 日自身方差，不做跨期错位协方差）。"""
+    vars_ann = []
+    for c in codes:
+        s = rets_map[c].dropna().iloc[-window:]
+        v = float(np.var(s.to_numpy(dtype=float), ddof=1)) * annualize if len(s) >= 2 else (0.20 ** 2)
+        if not np.isfinite(v) or v <= 1e-8:
+            v = 0.20 ** 2
+        vars_ann.append(v)
+    return np.diag(vars_ann)
+
+
 def _solve_tsmom_erc_weights(rets_map, scores, cn_tilt, max_single):
     act_codes = [c for c, sc in scores.items() if sc > 0.0 and c in rets_map]
     if not act_codes:
@@ -785,20 +813,56 @@ def _solve_tsmom_erc_weights(rets_map, scores, cn_tilt, max_single):
     if len(act_codes) == 1:
         c0 = act_codes[0]
         return {c0: min(max_single, float(scores[c0]))}
-    # GPT 审计修复：按真实日期索引严格对齐收益矩阵，避免 skip_paused=True 导致的协方差日期错位
-    aligned = pd.DataFrame({c: rets_map[c] for c in act_codes}).dropna()
-    if len(aligned) >= 20:
-        mat = aligned.iloc[-60:].to_numpy(dtype=float)
+    mat, n_common = _align_returns_matrix(rets_map, act_codes, window=60, min_common=20)
+    if mat is not None:
+        cov_ann = _ledoit_wolf_cov(mat, annualize=244.0)
     else:
-        min_len = min(len(rets_map[c]) for c in act_codes)
-        mat = np.column_stack([np.asarray(rets_map[c])[-min_len:] for c in act_codes])
-    cov_ann = _ledoit_wolf_cov(mat, annualize=244.0)
+        try:
+            log.warn(f'[tsmom_erc] 共同交易日不足({n_common}<20)，安全降级为对角方差ERC: {act_codes}')
+        except Exception:
+            pass
+        cov_ann = _diagonal_cov_ann(rets_map, act_codes, window=60, annualize=244.0)
     budgets = []
     for c in act_codes:
         mult = cn_tilt if c in CN_EQUITY_CODES else 1.0
         budgets.append(max(1e-4, float(scores[c]) * mult))
     w_erc = _risk_parity_erc(cov_ann, risk_budget=budgets)
     return {c: min(max_single, float(w)) for c, w in zip(act_codes, w_erc)}
+
+
+def _scale_tsmom_target_vol(tgt, rets_map, tv_ann, window=60, min_common=20):
+    """使用与 ERC 相同的严格日期对齐 60 日窗口计算组合年化波动率并缩放；
+    若共同交易日不足，按最保守的完全正相关上界 `sum(w_i * sigma_i)` 估算波动并告警。
+    """
+    if tv_ann <= 0.0 or not tgt:
+        return dict(tgt)
+    codes = list(tgt.keys())
+    wv = np.array([tgt[c] for c in codes], dtype=float)
+    if len(codes) == 1:
+        s0 = rets_map[codes[0]].dropna().iloc[-window:]
+        sd = float(np.std(s0.to_numpy(dtype=float), ddof=1)) * np.sqrt(252.0) if len(s0) >= 2 else 0.20
+        pvol = float(max(abs(wv[0]) * sd, 1e-5))
+    else:
+        mat, n_common = _align_returns_matrix(rets_map, codes, window=window, min_common=min_common)
+        if mat is not None:
+            cov_ann = np.cov(mat, rowvar=False) * 252.0
+            pvar = float(wv @ cov_ann @ wv) if cov_ann.ndim == 2 else float(cov_ann) * float(wv[0] ** 2)
+            pvol = float(np.sqrt(max(pvar, 1e-10)))
+        else:
+            try:
+                log.warn(f'[tsmom_tvol] 共同交易日不足({n_common}<{min_common})，采用完全正相关保守波动上界: {codes}')
+            except Exception:
+                pass
+            sigmas = []
+            for c in codes:
+                sc = rets_map[c].dropna().iloc[-window:]
+                sd = float(np.std(sc.to_numpy(dtype=float), ddof=1)) * np.sqrt(252.0) if len(sc) >= 2 else 0.20
+                sigmas.append(sd if np.isfinite(sd) and sd > 1e-5 else 0.20)
+            pvol = float(max(np.dot(np.abs(wv), np.array(sigmas, dtype=float)), 1e-5))
+    if pvol > tv_ann:
+        sc_v = tv_ann / pvol
+        return {c: v * sc_v for c, v in tgt.items()}
+    return dict(tgt)
 
 
 def _cap_core_bonds(tgt, max_rate=0.30, max_credit=0.16, max_total=0.38):
@@ -1092,15 +1156,7 @@ def _compute_tsmom_targets(context, cur):
 
     tv_ann = float(getattr(g, 'tsmom_target_vol', 0.075) or 0.0)
     if tv_ann > 0.0 and tgt:
-        codes = list(tgt.keys())
-        mat = np.column_stack([rets_map[c] for c in codes])
-        cov_ann = np.cov(mat, rowvar=False) * 252.0
-        wv = np.array([tgt[c] for c in codes], dtype=float)
-        pvar = float(wv @ cov_ann @ wv) if cov_ann.ndim == 2 else float(cov_ann) * float(wv[0] ** 2)
-        pvol = float(np.sqrt(max(pvar, 1e-10)))
-        if pvol > tv_ann:
-            sc_v = tv_ann / pvol
-            tgt = {c: v * sc_v for c, v in tgt.items()}
+        tgt = _scale_tsmom_target_vol(tgt, rets_map, tv_ann, window=60, min_common=20)
 
     tot_r = sum(tgt.values())
     if tot_r > 0.98:

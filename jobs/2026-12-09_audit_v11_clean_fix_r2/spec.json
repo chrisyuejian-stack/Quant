@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-09_audit_v11_clean_fix_r2",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_audit_fix_ab.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "notes": "[GPT Audit #2 r2] 修复target_vol对齐崩溃+删位置错拼回退后的 V1.1 零改参工程修复 A/B (2017-2025, 25万)",
+  "created_at": "2026-12-09T15:12:00Z"
+}

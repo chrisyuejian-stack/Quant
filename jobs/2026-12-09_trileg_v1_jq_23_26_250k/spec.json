@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-09_trileg_v1_jq_23_26_250k",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[TriLeg V1 聚宽对账主窗] 冻结冠军 w11_e4 独立单文件 2023-01-03~2026-08-14 (25万) 供聚宽云端双端核验"
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w12_c4_sector_downside_semicov_hrp",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f0abc40",
+  "updated_at": "2026-12-09T03:19:31Z",
+  "finished_at": "2026-12-09T03:19:31Z",
+  "elapsed_seconds": 4.2,
+  "total_return_pct": 201.94,
+  "max_drawdown_pct": -10.15
+}

@@ -1364,7 +1364,7 @@ def main() -> int:
     p_gs.add_argument('--grid', default=None, help='1D param grid: key=v1,v2,v3')
     p_gs.add_argument('--grid2', default=None, help='Optional 2nd param grid for 2D plateau: key2=u1,u2,u3')
     p_gs.add_argument('--costs', default=None, help='Comma-separated cost multipliers, e.g. 1.0,2.0,3.0')
-    p_gs.add_argument('--cost-param', default='cost_mult', help='Param key name for --costs')
+    p_gs.add_argument('--cost-param', default='cost_stress_mult', help='Param key name for --costs')
     p_gs.add_argument('--cashes', default=None, help='Comma-separated initial cash values, e.g. 100000,250000,1000000')
     p_gs.add_argument('--starts', default=None, help='Comma-separated start dates, e.g. 2015-01-05,2017-01-03,2018-01-02')
     p_gs.add_argument('--start-date', default='2017-01-03')

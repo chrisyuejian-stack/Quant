@@ -1,15 +1,15 @@
 {
-  "job_id": "2026-12-09_rf_w17_a2_w15a10_targetvolann0p08",
+  "job_id": "2026-12-09_rf_w17_a10_cta_phase3_all_ar75_r2",
   "author": "Antigravity",
-  "created_at": "2026-12-09T08:04:34Z",
-  "strategy": "track2_research/factory/track_a_tsmom_cta_v15.py",
+  "created_at": "2026-12-09T11:05:06Z",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v17.py",
   "start_date": "2015-01-05",
   "end_date": "2025-12-31",
-  "initial_cash": 250000.0,
+  "initial_cash": 250000,
   "benchmark": "000300.XSHG",
   "price_mode": "open",
   "params_override": {
-    "universe_mode": "comm13_split_cb",
+    "universe_mode": "comm16_phase3_reit",
     "bond_bucket_mode": "best_bond_single",
     "bond_hurdle_mode": "excess_short_bond",
     "bond_hurdle_win": 48,
@@ -26,11 +26,15 @@
     "select_top_k": 5,
     "ortho_cn_tilt": 0.2,
     "concentrate_alpha": 0.5,
-    "target_vol_ann": 0.08,
+    "target_vol_ann": 0.095,
     "max_single_weight": 0.26,
     "rebal_band": 0.025,
-    "crowding_mode": "turnover_taper",
-    "absorption_guard": true
+    "crowding_mode": "linear_taper",
+    "absorption_guard": true,
+    "max_reit_slots": 1,
+    "crowding_penalty": 0.55,
+    "ar_hard_thresh": 0.75,
+    "ar_vol_scale": 0.8
   },
-  "notes": "[Factory W17] w15_a10 Phase3落地后真实成本与波动率高原闭环 | 1D高原 target_vol_ann=0.08"
+  "notes": "[Factory W17] Track A v17: 全Phase3池适配N=16+上调ar_hard_thresh=0.75+linear_taper"
 }

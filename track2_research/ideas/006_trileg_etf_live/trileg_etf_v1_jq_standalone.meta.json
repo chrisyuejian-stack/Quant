@@ -1,0 +1,38 @@
+{
+  "label": "全ETF三腿母组合 v1 (冻结w11_e4·聚宽单文件)",
+  "version": "TriLeg-v1",
+  "category": "trileg_etf_live",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "description": "零外部依赖聚宽直贴单文件 v1（冻结 Generation-1 2026 盲测总冠军 w11_e4）：35% Core 信用全天候 HRP + 45% TSMOM 双速信用商品 ERC + 20% 18 行业 HRP 动态国债黄金停泊，0 个股纯 ETF，10/10 全自然年正收益（2017~2026 +124.79% / -4.15% DD / Calmar 2.060）。",
+  "params": [
+    {
+      "name": "w_core",
+      "label": "Core 压舱石权重",
+      "type": "number",
+      "default": 0.35,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "name": "w_tsmom",
+      "label": "TSMOM 趋势腿权重",
+      "type": "number",
+      "default": 0.45,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "name": "w_sector",
+      "label": "18 行业轮动腿权重",
+      "type": "number",
+      "default": 0.20,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    }
+  ]
+}

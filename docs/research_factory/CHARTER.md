@@ -78,3 +78,13 @@
      3. Wave 13+ 重点转向：**`w12_e4` 重型压测闭环、Phase 3 正交新大类（REITs / 全球能源白银新兴市场）、跨资产宏观政体状态机与 Black-Litterman / HERC / CVaR 高阶配置**；
      4. 经过 Generation-1 开箱之后，`2026` 对已暴露过结果的架构不再具备“纯首次盲测”效力——Generation-2 若要上线，需依托**聚宽模拟盘实时样本外跟踪（2027+）**或事前未接触 `2026` 诊断的全新正交架构，并在终审时显式标注“Generation-2（非首次开箱）”。
 
+
+## 6. 省 Token 运作规范与因子有效期/拥挤度治理（2026-12-09 新增）
+1. **Token 瘦身三件套（Automation 必遵）**：
+   - **1 秒门卫秒退**：每轮定时会话第一条命令必须执行 `python3 tools/factory_audit.py ready`，若仍为 `WAITING_MAC_MINI` 则立即退出，零读盘零浪费；
+   - **极简启动包**：每次 `harvest` 自动生成 `< 8 KB` 的 `docs/research_factory/BRIEF.md`，Automation 开局**只读 `BRIEF.md` + `STATE.md`**，严禁全量读取 `registry.csv`（140+ KB）或 `LEADERBOARD.md`（70+ KB）；
+   - **脚本化重型压测生成**：优先使用 `python3 tools/factory_audit.py gen-stress` 一键生成二维参数高原、1x/2x/3x 费用、多资金尺度与多起点 `spec.json`；精简版 Automation 提示词见 `docs/research_factory/AUTOMATION_PROMPT.md`（推荐 2~3 小时节拍）。
+2. **因子有效期（半衰期）与拥挤度体检（`engine/crowding_monitor.py` & `factory_audit.py health`）**：
+   - 任何拟晋级 Champion 或实盘模拟盘策略，需定期运行 `python3 tools/factory_audit.py health <run_ids...> [--check-legs]` 核查 **1Y/2Y/3Y 滚动 Sharpe、年化衰减斜率、CUSUM 下行漂移、回撤余量与跨腿 Absorption Ratio**；
+   - **个人资金实盘红绿灯节拍**：月度只对账不改代码；季度看红绿灯（黄灯：`1Y Sharpe < 0.30` 或回撤破历史 1.5x 或 120d 跨腿相关性 `> 0.55`；红灯：回撤破历史 2.0x 或 1Y/2Y 双失速）；6~12 个月才评估大版本换代。
+   - Wave 14+ 鼓励在策略内部直接调用 `engine/crowding_monitor.py` 提供的严格因果 `compute_turnover_crowding_pct`（成交额占比拥挤分位）与 `compute_cross_asset_absorption`（跨资产吸收率守卫），作为系统性拥挤去杠杆保护。

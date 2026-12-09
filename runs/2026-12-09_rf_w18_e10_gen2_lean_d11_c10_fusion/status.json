@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_e10_gen2_lean_d11_c10_fusion",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "e4a40a5",
+  "updated_at": "2026-12-09T12:02:15Z",
+  "finished_at": "2026-12-09T12:02:15Z",
+  "elapsed_seconds": 12.46,
+  "total_return_pct": 101.65,
+  "max_drawdown_pct": -4.36
+}

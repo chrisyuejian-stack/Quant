@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_d16_core_reit_ladder_bondbear_on",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "e4a40a5",
+  "updated_at": "2026-12-09T11:59:56Z",
+  "finished_at": "2026-12-09T11:59:56Z",
+  "elapsed_seconds": 5.06,
+  "total_return_pct": 110.52,
+  "max_drawdown_pct": -2.65
+}

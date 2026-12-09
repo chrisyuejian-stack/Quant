@@ -1,0 +1,33 @@
+{
+  "job_id": "2026-12-08_rf_w12_d3_reinvest50_volcap46_commcap",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v12.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.26,
+    "max_credit_bond_weight": 0.14,
+    "max_total_bond_weight": 0.34,
+    "max_gold_comm_weight": 0.28,
+    "excess_reinvest_frac": 0.5,
+    "target_vol_ann": 0.046,
+    "abs_band": 0.05,
+    "rel_band": 0.15,
+    "include_commodity_quad": true,
+    "include_credit_quad": true,
+    "bond_sleeve_mode": "dual_quad"
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track D] 黄金商品封顶28%+事前4.6%控波抑制2020-03左尾冲击Calmar>=1.85/Shp>=2.0 [2026封存]"
+}

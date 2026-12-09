@@ -1,0 +1,29 @@
+{
+  "job_id": "2026-12-08_rf_w12_b3_ablation_lowbeta_ma90_short_cash_only",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v12.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "lowbeta_div_fcf",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "short_only",
+    "stock_trend_gate": "ma90",
+    "gate_budget_mode": "target_vol_direct",
+    "stock_gate_win": 90,
+    "hold_num": 10,
+    "rebalance_weeks": 6,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 60,
+    "mom_window": 120,
+    "equity_vol_target": 0.08,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.35
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track B] 去债金伪装纯短融归因消融(short_only+target_vol_direct)检验独立股票Alpha [2026封存]"
+}

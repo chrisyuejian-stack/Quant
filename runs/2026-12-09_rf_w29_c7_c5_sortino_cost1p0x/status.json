@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w29_c7_c5_sortino_cost1p0x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "62a87f6",
+  "updated_at": "2026-12-09T23:22:54Z",
+  "finished_at": "2026-12-09T23:22:54Z",
+  "elapsed_seconds": 34.4,
+  "total_return_pct": 143.73,
+  "max_drawdown_pct": -7.12
+}

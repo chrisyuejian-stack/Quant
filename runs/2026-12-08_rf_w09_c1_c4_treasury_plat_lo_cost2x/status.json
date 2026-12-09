@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_c1_c4_treasury_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "946bff6",
+  "updated_at": "2026-12-09T00:21:24Z",
+  "finished_at": "2026-12-09T00:21:24Z",
+  "elapsed_seconds": 3.85,
+  "total_return_pct": 114.17,
+  "max_drawdown_pct": -9.9
+}

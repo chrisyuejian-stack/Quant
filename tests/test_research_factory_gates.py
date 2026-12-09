@@ -1588,3 +1588,68 @@ def test_wave20_v19_guards():
     assert abs(capped['518880.XSHG'] - 0.28) < 1e-9
     assert abs(capped['511360.XSHG'] - 0.22) < 1e-9
 
+
+def test_wave21_v20_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(2121)
+
+    # Track A v20: clean Phase 3 universe excludes noisy crude/silver LOFs & soft_taper interpolates smoothly
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v20.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v20_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    clean_a = {c for _, cs in mod_a.UNIVERSE_NON_BOND_PHASE3_CLEAN for c in cs}
+    assert {'159518.XSHE', '513730.XSHG', '520830.XSHG', '513880.XSHG'}.issubset(clean_a)
+    assert '501018.XSHG' not in clean_a and '161226.XSHE' not in clean_a
+    n_d = 340
+    dates_a = pd.bdate_range('2022-01-03', periods=n_d)
+    common = rng.normal(0.0, 0.012, size=n_d)
+    hist_a = {f'A{i}.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_d))), index=dates_a) for i in range(4)}
+    sc_soft, ar_a, _ = mod_a._compute_causal_absorption_scale(hist_a, mode='soft_taper', ar_soft_lo=0.66, hard_ar=0.78, vol_scale=0.78)
+    assert ar_a > 0.78 and abs(sc_soft - 0.78) < 1e-9
+
+    # Track C v20: clean EM pool excludes 501018/161226 & retains T-2 premium coverage
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v20.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v20_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    em_c = set(mod_c.SECTOR_POOL_EM_CLEAN)
+    assert em_c == {'164824.XSHE', '513880.XSHG', '159509.XSHE', '159518.XSHE'}
+    assert em_c.issubset(mod_c.PREMIUM_GUARD_CODES)
+
+    # Track D v20: extended Phase 3 T-2 guard & callable rebalance_core_v20
+    p_d = FACTORY_DIR / 'track_d_core_next_v20.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v20_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    assert {'513880.XSHG', '159518.XSHE'}.issubset(mod_d.PREMIUM_GUARD_CODES)
+    assert '159518' in mod_d.CROSS_TZ_QDII_PREFIXES
+    assert callable(mod_d.rebalance_core_v20)
+
+    # Track E v20: TSMOM_BUCKETS_PHASE3_CLEAN + Nikkei cluster + ar_defensive_shift shifts Sector -> Core
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v20.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v20_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    assert '513880.XSHG' in mod_e.FX_QDII_CODES
+    clean_e = {c for _, cs in mod_e.TSMOM_BUCKETS_PHASE3_CLEAN for c in cs}
+    assert {'159518.XSHE', '513730.XSHG', '520830.XSHG', '513880.XSHG'}.issubset(clean_e)
+    assert '501018.XSHG' not in clean_e and '161226.XSHE' not in clean_e
+
+    class _G:
+        leg_ar_z_win = 252
+        leg_corr_thresh = 0.65
+        leg_ar_z_thresh = 1.35
+        leg_ar_level_thresh = 0.85
+
+    mod_e.g = _G()
+    recs = [(dt, float(c + rng.normal(0.0, 0.001)), float(c + rng.normal(0.0, 0.001)), float(c + rng.normal(0.0, 0.001))) for dt, c in zip(dates_a[:90], common[:90])]
+    wc, wt, ws = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='ar_defensive_shift', max_shift=0.07)
+    assert abs(wc - 0.42) < 1e-9 and abs(wt - 0.40) < 1e-9 and abs(ws - 0.18) < 1e-9

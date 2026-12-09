@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w14_a2_cta_split_cb_cluster_caps",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "730384a",
+  "updated_at": "2026-12-09T05:18:23Z",
+  "finished_at": "2026-12-09T05:18:23Z",
+  "elapsed_seconds": 3.54,
+  "total_return_pct": 144.11,
+  "max_drawdown_pct": -5.72
+}

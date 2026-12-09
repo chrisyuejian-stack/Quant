@@ -1,0 +1,185 @@
+{
+  "total_return_pct": 135.49,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 79.73,
+  "annualized_return_pct": 8.13,
+  "max_drawdown_pct": -6.34,
+  "max_drawdown_date": "2016-01-28",
+  "calmar_ratio": 1.283,
+  "max_underwater_days": 383,
+  "sharpe_rf0": 1.613,
+  "sharpe_rf04": 0.8,
+  "final_value": 588725.0,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 4.71,
+      "benchmark_pct": 5.58,
+      "excess_pct": -0.88,
+      "max_dd_pct": -5.87
+    },
+    "2016": {
+      "strategy_pct": 4.16,
+      "benchmark_pct": -11.28,
+      "excess_pct": 15.45,
+      "max_dd_pct": -3.37
+    },
+    "2017": {
+      "strategy_pct": 10.11,
+      "benchmark_pct": 21.77,
+      "excess_pct": -11.67,
+      "max_dd_pct": -1.93
+    },
+    "2018": {
+      "strategy_pct": 0.81,
+      "benchmark_pct": -25.31,
+      "excess_pct": 26.12,
+      "max_dd_pct": -4.72
+    },
+    "2019": {
+      "strategy_pct": 6.73,
+      "benchmark_pct": 36.07,
+      "excess_pct": -29.34,
+      "max_dd_pct": -1.92
+    },
+    "2020": {
+      "strategy_pct": 12.85,
+      "benchmark_pct": 27.21,
+      "excess_pct": -14.36,
+      "max_dd_pct": -5.64
+    },
+    "2021": {
+      "strategy_pct": 10.22,
+      "benchmark_pct": -5.2,
+      "excess_pct": 15.42,
+      "max_dd_pct": -4.2
+    },
+    "2022": {
+      "strategy_pct": 1.67,
+      "benchmark_pct": -21.63,
+      "excess_pct": 23.3,
+      "max_dd_pct": -3.21
+    },
+    "2023": {
+      "strategy_pct": 6.69,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.06,
+      "max_dd_pct": -2.74
+    },
+    "2024": {
+      "strategy_pct": 13.89,
+      "benchmark_pct": 14.68,
+      "excess_pct": -0.79,
+      "max_dd_pct": -2.84
+    },
+    "2025": {
+      "strategy_pct": 18.61,
+      "benchmark_pct": 17.66,
+      "excess_pct": 0.94,
+      "max_dd_pct": -2.0
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 17.62,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.84
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 22.53,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.0
+    }
+  },
+  "trades": {
+    "count": 592,
+    "total_fee": 1935.1,
+    "realized_pnl": 298556.0,
+    "buy_count": 298,
+    "sell_count": 294,
+    "error_count": 0,
+    "warn_count": 2
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v9.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "best_bond_single",
+    "max_bond_slots": 0,
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.26,
+    "rebal_band": 0.025
+  },
+  "elapsed_seconds": 2.69,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债信用": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511220.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v9",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w09_a3_best_bond_dual_speed_blend",
+  "code_sha": "f7d4dda",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

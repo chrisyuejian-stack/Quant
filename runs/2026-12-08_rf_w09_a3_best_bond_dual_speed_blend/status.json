@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_a3_best_bond_dual_speed_blend",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f7d4dda",
+  "updated_at": "2026-12-09T00:20:21Z",
+  "finished_at": "2026-12-09T00:20:21Z",
+  "elapsed_seconds": 2.69,
+  "total_return_pct": 135.49,
+  "max_drawdown_pct": -6.34
+}

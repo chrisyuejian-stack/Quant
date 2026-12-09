@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w26_e18_w25e15_plat_sectorholdbonus0p45_sector",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "276afbf",
+  "updated_at": "2026-12-09T20:36:18Z",
+  "finished_at": "2026-12-09T20:36:18Z",
+  "elapsed_seconds": 38.37,
+  "total_return_pct": 110.97,
+  "max_drawdown_pct": -4.43
+}

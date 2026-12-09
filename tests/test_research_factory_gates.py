@@ -989,5 +989,86 @@ def test_wave11_v11_and_track_e_v10_guards():
     assert abs(tw_e - 0.20) < 1e-6 and abs(gw_e - 0.10) < 1e-6 and abs(sw_e - 0.20) < 1e-6
 
 
+def test_wave12_v12_and_track_e_v11_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1212)
+
+    # Track A v12: cross-asset cluster slot caps prevent equity/commodity crowding inside top_k=5
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v12.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v12_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    cands = ['510300.XSHG', '510500.XSHG', '510880.XSHG', '515080.XSHG', '511090.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG']
+    ranks = {c: 10.0 - i for i, c in enumerate(cands)}
+    picked = mod_a._pick_top_k_with_cluster_caps(
+        cands, ranks, top_k=5, max_bond_slots=1, max_cn_slots=2, max_comm_slots=2, max_fx_slots=2
+    )
+    assert len(picked) == 5
+    assert len(picked & mod_a.CN_EQUITY_CODES) == 2
+    assert len(picked & mod_a.BOND_CODE_SET) == 1
+    assert '518880.XSHG' in picked and '513500.XSHG' in picked
+
+    # Track B v12: target_vol_direct avoids double shrinkage vs double_shrink
+    p_b = FACTORY_DIR / 'track_b_ortho_alpha_v12.py'
+    spec_b = importlib.util.spec_from_file_location('track_b_v12_mod', str(p_b))
+    mod_b = importlib.util.module_from_spec(spec_b)
+    assert spec_b and spec_b.loader
+    spec_b.loader.exec_module(mod_b)
+    b_dbl = mod_b._resolve_gated_budget(0.40, 0.60, gate_mode='ma90', budget_mode='double_shrink')
+    b_dir = mod_b._resolve_gated_budget(0.40, 0.60, gate_mode='ma90', budget_mode='target_vol_direct')
+    assert abs(b_dbl - 0.24) < 1e-9 and abs(b_dir - 0.40) < 1e-9
+    assert mod_b._resolve_gated_budget(0.40, 0.0, gate_mode='ma90', budget_mode='target_vol_direct') == 0.0
+
+    # Track C v12: lw_downside20 HRP prefers positive-skew asset over equal-variance negative-skew asset
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v12.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v12_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    pos_skew = np.where(np.arange(60) % 10 == 0, 0.04, -0.004)
+    neg_skew = -pos_skew
+    skew_df = pd.DataFrame({'POS.XSHG': pos_skew, 'NEG.XSHG': neg_skew})
+    w_skew = mod_c._solve_sector_hrp_weights(skew_df, hrp_cov_mode='lw_downside20')
+    assert w_skew['POS.XSHG'] > w_skew['NEG.XSHG']
+
+    # Track D v12: true HRP is_cov=True + gold/commodity sleeve cap
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    p_d = FACTORY_DIR / 'track_d_core_next_v12.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v12_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v12 HRP degenerated: {w_d}'
+    tw_gc = {'518880.XSHG': 0.24, '159985.XSHE': 0.14, '510300.XSHG': 0.20}
+    freed_gc = mod_d._cap_gold_comm_sleeve(tw_gc, max_gold_comm=0.28)
+    assert abs(freed_gc - 0.10) < 1e-6
+    assert abs(tw_gc['518880.XSHG'] + tw_gc['159985.XSHE'] - 0.28) < 1e-6
+
+    # Track E v11: true Core HRP + core excess reinvest + fast MA30 taper
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v11.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v11_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v11 Core HRP degenerated: {w_e}'
+    tw_e = {'510300.XSHG': 0.20, '518880.XSHG': 0.20, '511260.XSHG': 0.30}
+    sh_norm = mod_e._reinvest_core_excess(dict(tw_e), 0.20, reinvest_frac=0.50, corr_triggered=False)
+    sh_cris = mod_e._reinvest_core_excess(dict(tw_e), 0.20, reinvest_frac=0.50, corr_triggered=True)
+    assert abs(sh_norm - 0.10) < 1e-6 and abs(sh_cris - 0.20) < 1e-6
+    assert mod_e._calc_fast_exit_mult(pd.Series(np.linspace(12.0, 9.0, 40)), fast_ma_win=30) == 0.50
+    assert mod_e._calc_fast_exit_mult(pd.Series(np.linspace(9.0, 12.0, 40)), fast_ma_win=30) == 1.0
+
+
+
 
 

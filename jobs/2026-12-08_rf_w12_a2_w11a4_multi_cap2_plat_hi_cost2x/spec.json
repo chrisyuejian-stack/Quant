@@ -1,0 +1,30 @@
+{
+  "job_id": "2026-12-08_rf_w12_a2_w11a4_multi_cap2_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v12.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "multi_bucket",
+    "bond_hurdle_mode": "excess_short_bond",
+    "bond_hurdle_win": 72,
+    "max_bond_slots": 2,
+    "trend_windows": "32,72,144,288",
+    "vol_mode": "downside_ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 6,
+    "ortho_cn_tilt": 0.42,
+    "concentrate_alpha": 0.58,
+    "target_vol_ann": 0.088,
+    "max_single_weight": 0.31,
+    "rebal_band": 0.03,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track A] w11_a4(multi_bucket cap2+短债超额+下行半波)+20%宽松高原+2x成本 [2026封存]"
+}

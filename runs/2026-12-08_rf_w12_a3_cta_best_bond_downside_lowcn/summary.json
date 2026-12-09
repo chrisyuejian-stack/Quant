@@ -1,0 +1,187 @@
+{
+  "total_return_pct": 150.96,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 91.54,
+  "annualized_return_pct": 8.76,
+  "max_drawdown_pct": -5.95,
+  "max_drawdown_date": "2022-01-27",
+  "calmar_ratio": 1.472,
+  "max_underwater_days": 294,
+  "sharpe_rf0": 1.576,
+  "sharpe_rf04": 0.838,
+  "final_value": 627396.25,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 4.83,
+      "benchmark_pct": 5.58,
+      "excess_pct": -0.76,
+      "max_dd_pct": -4.75
+    },
+    "2016": {
+      "strategy_pct": 5.08,
+      "benchmark_pct": -11.28,
+      "excess_pct": 16.36,
+      "max_dd_pct": -3.05
+    },
+    "2017": {
+      "strategy_pct": 11.75,
+      "benchmark_pct": 21.77,
+      "excess_pct": -10.02,
+      "max_dd_pct": -2.76
+    },
+    "2018": {
+      "strategy_pct": 2.94,
+      "benchmark_pct": -25.31,
+      "excess_pct": 28.25,
+      "max_dd_pct": -4.37
+    },
+    "2019": {
+      "strategy_pct": 5.63,
+      "benchmark_pct": 36.07,
+      "excess_pct": -30.44,
+      "max_dd_pct": -3.72
+    },
+    "2020": {
+      "strategy_pct": 14.82,
+      "benchmark_pct": 27.21,
+      "excess_pct": -12.39,
+      "max_dd_pct": -5.82
+    },
+    "2021": {
+      "strategy_pct": 9.49,
+      "benchmark_pct": -5.2,
+      "excess_pct": 14.69,
+      "max_dd_pct": -4.78
+    },
+    "2022": {
+      "strategy_pct": 4.04,
+      "benchmark_pct": -21.63,
+      "excess_pct": 25.68,
+      "max_dd_pct": -3.53
+    },
+    "2023": {
+      "strategy_pct": 6.61,
+      "benchmark_pct": -11.38,
+      "excess_pct": 17.99,
+      "max_dd_pct": -3.07
+    },
+    "2024": {
+      "strategy_pct": 12.38,
+      "benchmark_pct": 14.68,
+      "excess_pct": -2.31,
+      "max_dd_pct": -3.37
+    },
+    "2025": {
+      "strategy_pct": 19.65,
+      "benchmark_pct": 17.66,
+      "excess_pct": 1.98,
+      "max_dd_pct": -2.23
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 16.21,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -3.37
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 23.35,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.23
+    }
+  },
+  "trades": {
+    "count": 626,
+    "total_fee": 2363.05,
+    "realized_pnl": 345597.19,
+    "buy_count": 312,
+    "sell_count": 314,
+    "error_count": 0,
+    "warn_count": 2
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_a_tsmom_cta_v12.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "best_bond_single",
+    "bond_hurdle_mode": "excess_short_bond",
+    "bond_hurdle_win": 48,
+    "max_bond_slots": 0,
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "downside_ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.2,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.26,
+    "rebal_band": 0.025
+  },
+  "elapsed_seconds": 2.83,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股趋势": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "159915.XSHE",
+      "510880.XSHG",
+      "515080.XSHG"
+    ],
+    "国债信用": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511220.XSHG"
+    ],
+    "商品黄金": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE"
+    ],
+    "海外趋势": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track A: 跨资产时序动量 CTA-Lite v12",
+    "category": "factory_track_a"
+  },
+  "job_id": "2026-12-08_rf_w12_a3_cta_best_bond_downside_lowcn",
+  "code_sha": "ec1433e",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

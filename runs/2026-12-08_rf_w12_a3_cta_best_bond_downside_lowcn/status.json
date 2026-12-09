@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w12_a3_cta_best_bond_downside_lowcn",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "ec1433e",
+  "updated_at": "2026-12-09T03:17:40Z",
+  "finished_at": "2026-12-09T03:17:40Z",
+  "elapsed_seconds": 2.83,
+  "total_return_pct": 150.96,
+  "max_drawdown_pct": -5.95
+}

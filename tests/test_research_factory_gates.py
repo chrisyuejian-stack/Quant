@@ -1331,3 +1331,62 @@ def test_wave15_v15_and_track_e_v14_guards():
         0.26,
     )
     assert w_ts['511260.XSHG'] > w_ts['510300.XSHG']
+
+
+def test_wave16_v16_and_track_e_v15_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1616)
+    dates = pd.bdate_range('2022-01-03', periods=280)
+    m_steady = pd.Series(rng.uniform(1e8, 1.1e8, size=280), index=dates)
+    m_surge = pd.Series(np.concatenate([rng.uniform(1e8, 1.1e8, size=250), np.full(30, 8e8)]), index=dates)
+
+    # Track A v16: linear_taper smoothly tapers surging asset and warehouse global universe includes 513080/513530
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v16.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v16_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    mults_a = mod_a._compute_causal_crowding_mults({'A.XSHG': m_steady, 'B.XSHG': m_surge}, mode='linear_taper', hist_win=252, min_periods=60, lo_pct=80.0, hi_pct=100.0, penalty=0.55)
+    assert mults_a['A.XSHG'] > mults_a['B.XSHG'] and abs(mults_a['B.XSHG'] - 0.55) < 0.08
+    wg_codes = {c for _, cands in mod_a.UNIVERSE_NON_BOND_WAREHOUSE_GLOBAL for c in cands}
+    assert {'513080.XSHG', '513530.XSHG', '508056.XSHG'}.issubset(wg_codes)
+
+    # Track C v16: linear_taper returns smooth multipliers and ortho_hk pool excludes 562500/588000
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v16.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v16_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    sc_m, wt_m = mod_c._compute_sector_crowding_mults({'A.XSHG': m_steady, 'B.XSHG': m_surge}, mode='linear_taper', hist_win=252, min_periods=60, lo_pct=80.0, hi_pct=100.0, score_floor=0.55, wt_floor=0.60)
+    assert sc_m['B.XSHG'] < 0.65 and wt_m['B.XSHG'] < 0.70 and sc_m['A.XSHG'] > sc_m['B.XSHG']
+    assert '562500.XSHG' not in mod_c.SECTOR_POOL_ORTHO_HK and '513530.XSHG' in mod_c.SECTOR_POOL_ORTHO_HK
+
+    # Track D v16: hrp_cvar_ulcer_tilt & soft OR-gate absorption trim
+    p_d = FACTORY_DIR / 'track_d_core_next_v16.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v16_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(rng.normal(0.0, vols, size=(86, 6)), columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'])
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, alloc_mode='hrp_cvar_ulcer_tilt', cvar_tilt_alpha=0.45)
+    assert w_d[3] > 2.5 * w_d[0]
+
+    # Track E v15: inv_corr_ar_tilt shifts weight toward less-correlated leg
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v15.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v15_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    d_leg = pd.bdate_range('2023-01-03', periods=80)
+    f_common = rng.normal(0.0, 0.01, size=80)
+    recs = [
+        (dt_i, f_common[i] + rng.normal(0, 0.002), rng.normal(0, 0.008), f_common[i] + rng.normal(0, 0.002))
+        for i, dt_i in enumerate(d_leg)
+    ]
+    wc, wt, ws = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='inv_corr_ar_tilt', strength=0.35, max_shift=0.10)
+    assert abs(wc + wt + ws - 1.0) < 1e-9 and wt > 0.40
+

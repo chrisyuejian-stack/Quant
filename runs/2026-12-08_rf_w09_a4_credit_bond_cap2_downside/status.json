@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_a4_credit_bond_cap2_downside",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c627f9b",
+  "updated_at": "2026-12-09T00:20:30Z",
+  "finished_at": "2026-12-09T00:20:30Z",
+  "elapsed_seconds": 2.86,
+  "total_return_pct": 116.03,
+  "max_drawdown_pct": -5.89
+}

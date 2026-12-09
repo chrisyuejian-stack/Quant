@@ -213,40 +213,60 @@ def _load_job_spec(run_id: str) -> dict[str, Any]:
     return {}
 
 
+_PREFER_TRANSPORT: str | None = None
+
+
 def _fetch_curve_daily_returns(run_id: str) -> dict[str, float] | None:
     import time
+    global _PREFER_TRANSPORT
     url = f'{R2_BASE}/{run_id}/artifacts/curve.json'
     raw_text = None
-    for attempt in range(2):
+
+    def _try_curl(extra_flags: list[str]) -> str | None:
+        try:
+            res = subprocess.run(
+                ['curl', *extra_flags, '-sS', '--connect-timeout', '3', '-m', '10', '-H', 'Accept: application/json', url],
+                capture_output=True,
+                text=True,
+                timeout=12,
+            )
+            if res.returncode == 0 and res.stdout.strip().startswith('{'):
+                return res.stdout
+        except Exception:
+            pass
+        return None
+
+    def _try_urllib() -> str | None:
         try:
             req = urllib.request.Request(
                 url,
                 headers={'User-Agent': 'curl/8.5.0', 'Accept': 'application/json'},
             )
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with urllib.request.urlopen(req, timeout=6) as r:
                 txt = r.read().decode('utf-8')
                 if txt.strip().startswith('{'):
-                    raw_text = txt
-                    break
+                    return txt
         except Exception:
             pass
+        return None
+
+    order = ['curl4', 'curl', 'urllib'] if _PREFER_TRANSPORT != 'urllib' else ['urllib', 'curl', 'curl4']
+    for attempt in range(2):
+        for mode in order:
+            if mode == 'curl4':
+                raw_text = _try_curl(['-4'])
+            elif mode == 'curl':
+                raw_text = _try_curl([])
+            else:
+                raw_text = _try_urllib()
+            if raw_text is not None:
+                if _PREFER_TRANSPORT is None:
+                    _PREFER_TRANSPORT = mode
+                break
+        if raw_text is not None:
+            break
         if attempt < 1:
             time.sleep(0.25)
-
-    if raw_text is None:
-        for extra in ([], ['-4']):
-            try:
-                res = subprocess.run(
-                    ['curl', *extra, '-sS', '--connect-timeout', '4', '-m', '10', '-H', 'Accept: application/json', url],
-                    capture_output=True,
-                    text=True,
-                    timeout=12,
-                )
-                if res.returncode == 0 and res.stdout.strip().startswith('{'):
-                    raw_text = res.stdout
-                    break
-            except Exception:
-                pass
 
     try:
         if raw_text is None:
@@ -385,9 +405,29 @@ def _grade_row(track: str, row: dict[str, Any], n_track_trials: int) -> str:
     return '⚖️ HOLD'
 
 
-def harvest() -> None:
+def _load_cached_r2_metrics() -> dict[str, tuple[float, float]]:
+    cached: dict[str, tuple[float, float]] = {}
+    if not REGISTRY_PATH.exists():
+        return cached
+    try:
+        with REGISTRY_PATH.open('r', encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                rid = str(r.get('run_id') or '').strip()
+                c_raw = str(r.get('corr_v2') or '').strip()
+                d_raw = str(r.get('blend_d_sharpe') or '').strip()
+                if rid and c_raw and d_raw:
+                    try:
+                        cached[rid] = (float(c_raw), float(d_raw))
+                    except ValueError:
+                        pass
+    except Exception:
+        pass
+    return cached
+
+
+def harvest(refresh_r2: bool = False) -> None:
     run_ids = _git_list_factory_runs()
-    bench_rets = _fetch_curve_daily_returns(BENCHMARK_ANCHOR_17_25_ID) or _fetch_curve_daily_returns(BENCHMARK_RUN_ID)
+    cached_r2 = {} if refresh_r2 else _load_cached_r2_metrics()
 
     rows: list[dict[str, Any]] = []
     track_counts: dict[str, int] = defaultdict(int)
@@ -402,12 +442,18 @@ def harvest() -> None:
         track_counts[track] += 1
         raw_items.append((rid, wave, track, s, st))
 
+    fetch_ids = [
+        rid for rid, _, _, s, _ in raw_items
+        if s and rid != BENCHMARK_ANCHOR_17_25_ID and rid not in cached_r2
+    ]
+    bench_rets = None
     curve_map: dict[str, dict[str, float] | None] = {}
-    if bench_rets is not None:
-        fetch_ids = [rid for rid, _, _, s, _ in raw_items if s and rid != BENCHMARK_ANCHOR_17_25_ID]
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            for rid, rets in zip(fetch_ids, pool.map(_fetch_curve_daily_returns, fetch_ids)):
-                curve_map[rid] = rets
+    if fetch_ids:
+        bench_rets = _fetch_curve_daily_returns(BENCHMARK_ANCHOR_17_25_ID) or _fetch_curve_daily_returns(BENCHMARK_RUN_ID)
+        if bench_rets is not None:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                for rid, rets in zip(fetch_ids, pool.map(_fetch_curve_daily_returns, fetch_ids)):
+                    curve_map[rid] = rets
 
     for rid, wave, track, s, st in raw_items:
         spec = _load_job_spec(rid)
@@ -455,12 +501,13 @@ def harvest() -> None:
 
         corr = None
         d_shp = None
-        if bench_rets is not None and rid != BENCHMARK_ANCHOR_17_25_ID:
-            cand_rets = curve_map.get(rid)
-            if cand_rets:
-                bm = _blend_metrics(bench_rets, cand_rets, w_cand=0.20)
+        if rid != BENCHMARK_ANCHOR_17_25_ID:
+            if bench_rets is not None and rid in curve_map and curve_map[rid]:
+                bm = _blend_metrics(bench_rets, curve_map[rid], w_cand=0.20)
                 if bm:
                     corr, d_shp, _ = bm
+            if corr is None and rid in cached_r2:
+                corr, d_shp = cached_r2[rid]
 
         strat_str = str(s.get('strategy') or spec.get('strategy') or '')
         if '/Quant/' in strat_str:
@@ -570,7 +617,8 @@ def main() -> int:
     p_aud.add_argument('files', nargs='+')
     p_aud.add_argument('--params', default='{}', help='JSON params_override for dynamic test')
 
-    sub.add_parser('harvest', help='Harvest origin/runner-results factory runs into registry & leaderboard')
+    p_harv = sub.add_parser('harvest', help='Harvest origin/runner-results factory runs into registry & leaderboard')
+    p_harv.add_argument('--refresh-r2', action='store_true', help='Re-fetch all R2 curves ignoring registry.csv cache')
 
     args = ap.parse_args()
     if args.cmd == 'audit-code':
@@ -595,7 +643,7 @@ def main() -> int:
                 print('  [PREFIX-TRUNCATION PASS] 100% bit-for-bit invariant across [Q1] vs [Q1+Q2]')
         return 1 if failed else 0
     if args.cmd == 'harvest':
-        harvest()
+        harvest(refresh_r2=bool(getattr(args, 'refresh_r2', False)))
         return 0
     return 0
 

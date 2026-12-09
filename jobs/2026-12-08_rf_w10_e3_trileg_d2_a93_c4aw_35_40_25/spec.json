@@ -1,0 +1,33 @@
+{
+  "job_id": "2026-12-08_rf_w10_e3_trileg_d2_a93_c4aw_35_40_25",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v9.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.35,
+    "w_tsmom": 0.4,
+    "w_sector": 0.25,
+    "core_include_commodity_quad": true,
+    "core_include_credit_quad": false,
+    "core_corr_guard_mode": "downside_days",
+    "core_corr_exclude_commodities": true,
+    "core_corr_thresh": 0.3,
+    "core_corr_trim": 0.3,
+    "tsmom_universe_mode": "comm11_credit",
+    "tsmom_bond_bucket_mode": "best_bond_single",
+    "tsmom_trend_windows": "24,60,120,240",
+    "tsmom_trend_mode": "dual_speed_agree",
+    "tsmom_concentrate_alpha": 0.5,
+    "tsmom_target_vol": 0.075,
+    "tsmom_select_top_k": 5,
+    "sector_hrp_cov_mode": "lw_ewma20",
+    "sector_breadth_mode": "none",
+    "sector_shield_park_mode": "allweather_blend"
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave10 Track E] 35%d2+40%w09_a3单槽双速+25%w09_c4全天候(R2预测+9.30%/-5.05%/Calmar 1.84) [2026封存]"
+}

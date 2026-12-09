@@ -794,3 +794,99 @@ def test_wave9_v9_and_track_e_v8_guards():
     assert sc_agree >= sc_cont > 0.0
 
 
+def test_wave10_v10_and_track_e_v9_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1010)
+
+    # Track A v10: excess_short_bond hurdle drops bonds trailing cash proxy 511880
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v10.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v10_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    dates_a = pd.bdate_range('2023-01-03', periods=200)
+    cash_s = pd.Series(100.0 * np.exp(np.cumsum(np.full(200, 0.0002))), index=dates_a)
+    weak_bonds = {
+        '511260.XSHG': pd.Series(100.0 * np.exp(np.cumsum(np.full(200, 0.00005))), index=dates_a),
+        '511090.XSHG': pd.Series(100.0 * np.exp(np.cumsum(np.full(200, -0.0001))), index=dates_a),
+    }
+    assert mod_a._select_best_bond_from_series(weak_bonds, [24, 60, 120, 240], 60, 'ewma30', 'dual_speed_agree', cash_closes=cash_s, hurdle_mode='excess_short_bond') is None
+    strong_bonds = dict(weak_bonds)
+    strong_bonds['511220.XSHG'] = pd.Series(100.0 * np.exp(np.cumsum(np.full(200, 0.0005))), index=dates_a)
+    assert mod_a._select_best_bond_from_series(strong_bonds, [24, 60, 120, 240], 60, 'ewma30', 'dual_speed_agree', cash_closes=cash_s, hurdle_mode='excess_short_bond') == '511220.XSHG'
+
+    # Track B v10: qarp_cashcow, qarp_div_cf, rev20_lowturn_cashcow
+    p_b = FACTORY_DIR / 'track_b_ortho_alpha_v10.py'
+    spec_b = importlib.util.spec_from_file_location('track_b_v10_mod', str(p_b))
+    mod_b = importlib.util.module_from_spec(spec_b)
+    assert spec_b and spec_b.loader
+    spec_b.loader.exec_module(mod_b)
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=160)
+    rets_b = rng.normal(0.0005, 0.02, size=(160, len(codes) + 1))
+    piv = pd.DataFrame(10.0 * np.exp(np.cumsum(rets_b, axis=0)), index=dates, columns=codes + ['000300.XSHG'])
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(45, 400, len(codes)),
+        'pe_ratio': rng.uniform(8, 32, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'pcf_ratio': rng.uniform(5.0, 30.0, len(codes)),
+        'dividend_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(8.0, 25.0, len(codes)),
+        'roa': rng.uniform(3.0, 15.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'debt_to_assets': rng.uniform(20.0, 70.0, len(codes)),
+    })
+    for fam in ('qarp_cashcow', 'qarp_div_cf', 'rev20_lowturn_cashcow'):
+        scores = mod_b._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+
+    # Track C v10: dynamic 10Y/30Y bond park picks strongest MA60+ trend and returns None in bear
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v10.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v10_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    dates_c = pd.bdate_range('2023-01-03', periods=70)
+    bmap_c = {
+        '511260.XSHG': pd.Series(100.0 * np.exp(np.cumsum(np.full(70, 0.0002))), index=dates_c),
+        '511090.XSHG': pd.Series(100.0 * np.exp(np.cumsum(np.full(70, 0.0009))), index=dates_c),
+    }
+    assert mod_c._pick_bond_park_from_series(bmap_c) == '511090.XSHG'
+    bmap_bear = {'511260.XSHG': pd.Series(np.linspace(105.0, 95.0, 70), index=dates_c)}
+    assert mod_c._pick_bond_park_from_series(bmap_bear) is None
+
+    # Track D v10: rate_credit_switch switches to 511220 below MA90 + true HRP guard
+    p_d = FACTORY_DIR / 'track_d_core_next_v10.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v10_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v10 HRP degenerated: {w_d}'
+    assert mod_d._select_bond_cands_by_trend(pd.Series(np.linspace(105.0, 95.0, 100)), switch_ma=90)[0] == '511220.XSHG'
+    assert mod_d._select_bond_cands_by_trend(pd.Series(np.linspace(95.0, 105.0, 100)), switch_ma=90)[0] == '511260.XSHG'
+
+    # Track E v9: true HRP + Sector lw_ewma20 HRP + allweather_blend idle park
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v9.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v9_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v9 Core HRP degenerated: {w_e}'
+    tw, gw, sw = mod_e._resolve_sector_park(0.50, 'allweather_blend', True, True)
+    assert abs(tw - 0.20) < 1e-6 and abs(gw - 0.10) < 1e-6 and abs(sw - 0.20) < 1e-6
+
+
+

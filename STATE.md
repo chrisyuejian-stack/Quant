@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-08 [Antigravity]
 
 ## 当前主导
-- **Antigravity**：已完成 **Quant Research Factory Wave 8（19/19，累计 151 项）** 全量收割、R2 日频相关性与 2,185 日拼装复盘（零报错零拒单，全数对齐），并进化设计、全门禁通过及派发 **Wave 9（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**。
+- **Antigravity**：已完成 **Quant Research Factory Wave 9（19/19，累计 170 项）** 全量收割、R2 日频相关性与 2,185 日拼装复盘（零报错零拒单，全数对齐），归档 **`docs/research_factory/reports/wave_09_report.md`（Wave 7–9 阶段战报）**，并进化设计、全门禁通过及派发 **Wave 10（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -16,22 +16,22 @@
 
 ## 进行中
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）已永久冻结**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔、债熊左尾腰斩），等待聚宽云端恢复后对账上模拟盘。
-- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 8 收割（19/19，累计 151 项）并派发 Wave 9（19 项）**：
-  - **Wave 8 四大核心里程碑**：① **Track A `w07_a3`（`comm11_credit`）通过双翼高原+`2x`成本闭环**（`w08_a1` `-20%+2x`: **`+6.06% / -2.76% MaxDD / Calmar 2.197 / Sharpe 1.954 / 11/11 正年 / corr_v2 0.368 / ΔSharpe +0.1906`**；`w08_a2` `+20%+2x`: `+7.27% / -5.03% / Sharpe 1.790`），且 **`w08_a3`（`dual_speed_agree + tv=0.075`）创全库最高 `20% ΔSharpe = +0.1983`**（`corr_v2=0.382`, `23-25: 0.212`），`w08_a4`（`best_bond_single`）达 `+7.88% / 11/11 正年`；② **Track C `w08_c4`（`lw_ewma20 HRP` + `MA60` `511260` 国债闲置停泊）创赛道新纪录**：**`+11.66% / -11.92% DD / Calmar 0.979 / Sharpe 1.315 / 探索 +58.3% / 验证 +69.7% / ΔSharpe +0.0603`**，且 `w08_c3`（`sqrt_slot`）成功修复 `w07_c2` 2024 踏空（`2024 +15.0%`, `Sharpe 1.229`, `ΔSharpe +0.0420`）；③ **Track D `w08_d2` 修复商品稀释相关性缺陷**，实现 **`+6.69% / -4.18% DD / Calmar 1.600 / Sharpe 1.917 / 11/11 正年 (2022 +1.3%) / ΔSharpe +0.1005`**；④ **Track E `w08_e1/e2` 将全 ETF MaxDD 压至 `-4.63%/-4.72%`（`Calmar 1.709/1.706`, `Sharpe 2.096/2.105`）**，R2 2,185 日拼装证实将 `w08_d2 + w08_a3 + w08_c4` 按 `35/45/20` 耦合可达 **`+8.34% / -4.91% DD / Calmar 1.700 / Sharpe 2.172 / 9/9 全正年 (2022 +0.06%)`**。
-  - **Track B 淘汰与诊断（Wave 8 3 项淘汰）**：正式淘汰 **`w08_b4`（`defensive_bab_cf` 无动量价值陷阱 `uw=1204d / Calmar 0.300 / corr 0.601` ❌）**、**`w08_b3`（`res_mom_qarp` 短窗剥离噪声 `DD -16.38% / Calmar 0.384` ❌）** 与 **`w08_b1`（`48/96d+2x` 成本费用 `¥11,356` / `Calmar 0.343` ❌）**，诊断出 `w06_b3`（`0.918`）58% 闲置资金仅吃短融且 `120d` 未剔除 20d 短期反转；Track D 淘汰 `lw_downside_ewma30`（`w08_d3` `+6.04%` 过度偏债降收益）。
-  - **Wave 9 派发重点（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**：Track A 对 `w08_a3`/`w08_a4` 补齐 `±20%+2x` 高原并测 `best_bond+dual_speed` 与 `max_bond_slots=2+downside`；Track B 测试 `w06_b3` 双月频降费抗 `2x`、`Skip-1M 动量+QMJ(1/PCF+ROA-低杠杆)`、闲置资金 `MA60` 国债停泊与 PIT 股东净利增速；Track C 对 `w08_c4` 跑 `±20%+2x` 双翼高原并耦合 `sqrt_slot` 及 `511260+518880` 全天候避风港；Track D 对 `w08_d2` 跑 `±20%+2x` 双翼高原并测 `511220` 城投债独立象限；Track E v8 将 `w08_d2 + w08_a3/a4 + w08_c4` 全冠军耦合直测 `35/45/20`、`35/40/25`、`2x` 成本与 `10万` 压测，冲击 **`9/9` 全正年与 `Sharpe >= 2.15`**。
+- 2026-12-08 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 9 全量收割（19/19，累计 170 项）、归档 `docs/research_factory/reports/wave_09_report.md` 并派发 Wave 10（19 项）**：
+  - **Wave 9 四大核心里程碑**：① **Track E `w09_e1`（`35% d2 + 45% a3 + 20% c4`）首次在 0 个股全 ETF 真账户实现 `9/9` 全自然年正收益**：**`+104.84% / +8.33% CAGR / -4.57% MaxDD / Calmar 1.822 / Sharpe 2.185 / corr_v2 0.725 / ΔSharpe +0.1467 / 费用 ¥1,446.2`**，且在 **10 万小资金（`w09_e4`）**达 **`+8.07% / -4.53% / Sharpe 2.150 / 9/9 正年`**、在 `-17% + 2x` 成本（`w09_e3`）保 **`+7.27% / -4.54% / Sharpe 2.026`**；② **Track C `w09_c4`（`511260+518880` `allweather_blend` 停泊）创赛道新王**：**`+196.57% / +12.90% CAGR / -11.47% DD / Calmar 1.124 / Sharpe 1.416 / 探索 +61.21% / 验证 +83.96% / ΔSharpe +0.0821`**（`w09_c2` 验证过慢窗口 `abs_ma=84, mkt_ma=132` 致 `-16.30% DD` 踏空，锁定 `abs_ma<=78, mkt_ma<=126` 响应边界）；③ **Track D `w09_d3`（`511220` 城投债独立象限）刷新全库风控天花板**：**`+5.01% / -2.57% DD / Calmar 1.949 / Sharpe 2.345 / 11/11 正年 / ΔSharpe +0.1169`**（同时暴露 `38%` 总债上限略稀释收益），且 `w09_d2`（`+20%+2x`）保持 **`Sharpe 2.049 / -3.76% DD`**；④ **Track A `w09_a1`（`-20%+2x` `Sharpe 1.842 / -3.27% DD`）、`w09_a3`（`+8.13% / ΔSharpe +0.1844`）与 `w09_a4`（`+7.28% / 2022 +3.16%`）多点突破**；同时诚实记录 `w09_b3`（`Sharpe 0.967`）主要靠 `511260` 闲置停泊（`ΔSharpe -0.0267`）并正式淘汰 `w09_b1/b2/b4`（Wave 7–9 累计 8 项 Track B 淘汰）。
+  - **R2 2,185 日实盘拼装预期**：`35% w08_d2 + 45% w08_a3 + 20% w09_c4`（`w10_e2`）理论可达 **`+8.58% / -4.95% / Calmar 1.735 / Sharpe 2.176 / 9/9 正年`**，`35% w08_d2 + 40% w09_a3 + 25% w09_c4`（`w10_e3`）冲击 **`CAGR +9.30% / -5.05% / Calmar 1.839 / Sharpe 2.061`**，`50% V2 + 50% w09_e1` 达 **`+8.61% / -5.34% / Sharpe 1.962`**。
+  - **Wave 10 派发重点（19 项，A4/B4/C4/D3/E4，全部截止 `2025-12-31`）**：Track A 补齐 `w08_a3` `+20%+2x` 右翼并测 `w09_a3/a4` `-20%+2x` 及债券专属 `511880` 超额 carry 门槛；Track B 测 `w09_b3` `±15%` 压力复核、`qarp_div_cf + allweather` 与 `CSI500+1000 (>=35亿)` 20d 反转低换手现金牛冲击正 `ΔSharpe`；Track C 测 `w09_c4` `±18%/+12%+2x` 响应边界内高原、`sqrt_slot+allweather` 与 `10Y/30Y` 动态国债停泊；Track D 测 `w09_d3` `±20%+2x` 双翼高原与 `511260<MA90` 单槽切换 `511220`（保 `30%` 债上限不稀释）；Track E v9 补齐 `w09_e1` `+18%+2x` 右翼并直跑升级 `w09_c4`/`w09_a3`/`w09_d3` 的三腿全 ETF 耦合。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 9（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
-  - Track A TSMOM v9（4 项：`rf_w09_a1..a4`, `w08_a3`/`w08_a4` ±20%+2x 高原 / `best_bond+dual_speed` / `max_bond_slots=2+downside`, `2015~2025`）
-  - Track B 正交 A 股 Alpha v9（4 项：`rf_w09_b1..b4`, `w06_b3` 双月频2x / `Skip-1M+QMJ` / `MA60` 国债停泊 / `PIT净利增速+Skip-1M`, `2017~2025`）
-  - Track C 行业 ETF 风控轮动 v9（4 项：`rf_w09_c1..c4`, `w08_c4` ±20%+2x 双翼高原 / `sqrt_slot+treasury_blend` / `511260+518880` 全天候避风港, `2017~2025`）
-  - Track D Core 压舱石深化 v9（3 项：`rf_w09_d1..d3`, `w08_d2` ±20%+2x 双翼高原 / `511220` 城投债票息象限, `2015~2025`）
-  - Track E 全 ETF 三腿耦合 v8（4 项：`rf_w09_e1..e4`, `w08_d2+w08_a3/a4+w08_c4` `35/45/20`、`35/40/25`、`2x` 成本与 `10万` 压测, `2017~2025`）
+- **Quant Research Factory Wave 10（19 项任务，全部截止 `2025-12-31`，待 Mac mini 执行）**：
+  - Track A TSMOM v10（4 项：`rf_w10_a1..a4`, `w08_a3` +20%+2x / `w09_a3/a4` -20%+2x / `excess_short_bond`, `2015~2025`）
+  - Track B 正交 A 股 Alpha v10（4 项：`rf_w10_b1..b4`, `w09_b3` ±15% / `qarp_div_cf+allweather` / `CSI500+1000 rev20_lowturn_cashcow`, `2017~2025`）
+  - Track C 行业 ETF 风控轮动 v10（4 项：`rf_w10_c1..c4`, `w09_c4` -18%/+12%+2x / `sqrt_slot+allweather` / `allweather_dyn_bond`, `2017~2025`）
+  - Track D Core 压舱石深化 v10（3 项：`rf_w10_d1..d3`, `w09_d3` ±20%+2x / `rate_credit_switch(MA90)`, `2015~2025`）
+  - Track E 全 ETF 三腿耦合 v9（4 项：`rf_w10_e1..e4`, `w09_e1` +18%+2x / `d2+a3/a93/d3 + w09_c4 allweather`, `2017~2025`）
 
 ## 接下来的队列（按优先级）
-1. **[待 User 审阅批准：对 `w06_e2` 一次性解封 `2026` 盲测箱]** `w06_e2`（`40/35/25` 全 ETF）已完整通过 `w07_e1/e2`（`±20%+2x` 成本 `Sharpe 1.860~1.881`, `MaxDD -5.49%~-6.07%`）与 `w07_e3`（`10万` 资金 `+8.68% / -5.88% / Sharpe 2.015`），建议 User 审阅批准后单开一次 `vault` 终审对比 `w06_e2`、`50% V2 + 50% w06_e2` 与 `BENCHMARK_V2`。
-2. **[Quant Research Factory Wave 9 收割与《Wave 7–9 阶段性战报》归档]** 等待 Mac mini 完成 Wave 9（19 项，累计 170 项）后执行 `python3 tools/factory_audit.py harvest`，输出 **`docs/research_factory/reports/wave_09_report.md`**，并检验 `w09_e1`（`35/45/20`）是否成为首个真账户 **`9/9` 全正年 & `Sharpe >= 2.15` & `MaxDD >= -5.0%`** 的全 ETF 母组合。
+1. **[待 User 审阅批准：对 `w06_e2` 与 `w09_e1` 一次性解封 `2026` 盲测箱]** `w06_e2`（`40/35/25`, `+8.95% / -5.93% / Sharpe 2.034`）已完整通过双翼高原+`2x` 成本与 `10万` 铁闸；`w09_e1`（`35/45/20`, `9/9 正年 / Sharpe 2.185 / -4.57% DD`）已过 `10万` 与 `-17%+2x`，待 Wave 10 `w10_e1`（`+18%+2x`）落地即双翼齐备，建议由 User 审阅批准后单开一次 `vault` 终审对比 `w06_e2`、`w09_e1`、`50% V2 + 50% w09_e1` 与 `BENCHMARK_V2`。
+2. **[Quant Research Factory Wave 10 收割与多 AI 交叉审阅]** 等待 Mac mini 完成 Wave 10（19 项，累计 189 项）后执行 `python3 tools/factory_audit.py harvest`，检验 `w09_e1`/`w09_d3`/`w09_c4` 双翼闭环与 `w10_e2/e3/e4` 全天候三腿实盘收益，并请 `Grok` / `Codex` / 双 `Gemini` 交叉审阅 `docs/research_factory/reports/wave_09_report.md`。
 3. **[聚宽云端对账与模拟盘上线]** 待聚宽回测节点恢复后，User 在聚宽粘贴 `core_satellite_v2_jq_standalone.py`（`main` @ `3dbff69`）跑 `2023-01-03 ~ 2026-08-14`（`25万`），与 Mac mini 基准 **`+62.27% / -4.36% / 700 笔`** 对账并检查 pickle 体积后挂模拟盘。
 
 

@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w10_b4_midsmall_rev20_lowturn_cashcow",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v10.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "mid_small_500_1000",
+    "alpha_family": "rev20_lowturn_cashcow",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "treasury_blend",
+    "hold_num": 15,
+    "rebalance_weeks": 4,
+    "buffer_rank_mult": 2.0,
+    "vol_window": 60,
+    "rev_window": 20,
+    "equity_vol_target": 0.06,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.3
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave10 Track B] CSI500+1000中盘(>=35亿)20日反转+低换手+现金流(15股分散+国债停泊)冲低相关 [2026封存]"
+}

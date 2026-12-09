@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w22_d6_w21d8_plat_crowdingpctthres85p0",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "dd2ab40",
+  "updated_at": "2026-12-09T16:22:57Z",
+  "finished_at": "2026-12-09T16:22:57Z",
+  "elapsed_seconds": 6.11,
+  "total_return_pct": 106.6,
+  "max_drawdown_pct": -2.45
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w22_d8_d9core_em_includeemcleanquTrue",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "dd2ab40",
+  "updated_at": "2026-12-09T16:23:24Z",
+  "finished_at": "2026-12-09T16:23:24Z",
+  "elapsed_seconds": 5.91,
+  "total_return_pct": 100.85,
+  "max_drawdown_pct": -2.64
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w22_e12_e10_em_sectorpoolmodebase19divreitemc",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "dd2ab40",
+  "updated_at": "2026-12-09T16:25:00Z",
+  "finished_at": "2026-12-09T16:25:00Z",
+  "elapsed_seconds": 20.68,
+  "total_return_pct": 120.1,
+  "max_drawdown_pct": -4.74
+}

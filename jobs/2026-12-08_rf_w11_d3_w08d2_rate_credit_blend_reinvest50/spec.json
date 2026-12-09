@@ -1,0 +1,31 @@
+{
+  "job_id": "2026-12-08_rf_w11_d3_w08d2_rate_credit_blend_reinvest50",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v11.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 60,
+    "ewma_weight": 0.5,
+    "ewma_halflife": 30.0,
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.3,
+    "corr_trim_frac": 0.3,
+    "max_long_bond_weight": 0.3,
+    "excess_reinvest_frac": 0.5,
+    "target_vol_ann": 0.0,
+    "abs_band": 0.05,
+    "rel_band": 0.15,
+    "include_commodity_quad": true,
+    "include_credit_quad": false,
+    "bond_sleeve_mode": "rate_credit_blend",
+    "bond_switch_ma": 90
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave11 Track D] w08_d2+511260/511220平滑倾斜(70/30 vs 35/65)+50%再投入(修正w10_d3二元切换) [2026封存]"
+}

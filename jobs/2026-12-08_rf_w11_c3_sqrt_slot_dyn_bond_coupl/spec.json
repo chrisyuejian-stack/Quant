@@ -1,0 +1,32 @@
+{
+  "job_id": "2026-12-08_rf_w11_c3_sqrt_slot_dyn_bond_coupl",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v11.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "alloc_mode": "hrp",
+    "hrp_cov_mode": "lw_ewma20",
+    "mkt_shield_mode": "binary",
+    "breadth_mode": "sqrt_slot",
+    "shield_park_mode": "allweather_dyn_bond",
+    "decorr_penalty": 0.2,
+    "lookback_win": 60,
+    "lookback_win2": 120,
+    "abs_ma_window": 72,
+    "fast_exit_ma": 0,
+    "top_k": 3,
+    "vol_scale_target": 0.16,
+    "port_vol_cap": 0.08,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5,
+    "rebal_band": 0.04
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave11 Track C] w10_c3(sqrt_slot 8/9正年)+w10_c4(10Y/30Y动态债+band0.04)双冠军耦合 [2026封存]"
+}

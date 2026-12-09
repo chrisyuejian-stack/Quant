@@ -8,7 +8,8 @@
   - `003_macro_erp_all_weather`：6 项消融全部跑输纯 `HRP v4`，**已证伪并否决**；
   - `004_core_satellite_live`：**一体化实盘单文件 v2（`core_satellite_v2_jq_standalone.py`）正式定稿**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%`、10 年 `+115.38%/-7.27%` 9/10 正、债熊左尾腰斩），待聚宽云端恢复后跑 23~26 双端对账即上模拟盘；
   - `005_bond_bear_stress_and_duration`：**已完成并移交 `B4 长债硬顶30%→短融511360` 至 `004` v2**；
-  - `factory`（**Quant Research Factory**）：累计完成 **Wave 1–12 共 227 项**（`1 ⚓ / 165 🔬 / 29 ⚖️ / 32 ❌`，连续 11 波 209 项零报错零拒单），归档 `docs/research_factory/reports/wave_{03,06,09,12}_report.md`；**`w12_e4`（`35% d111 + 45% a104 + 20% c114`）以 `+9.81% / -4.53% / Calmar 2.168 / Sharpe(4%) 1.212 / 9/9 正年` 刷新全库天花板**，**`w11_e4` 全数通关双翼+`2x`+10万铁闸**；**Track B 经 `w12_b3/b4` 去债金消融终裁后正式冻结**；经 User 批准已派发 **Generation-1 `2026` 盲测箱终审（7 项：`2026-12-09_rf_vault_01..07`）**，并在 `CHARTER.md` 第 5 节确立 Generation-2 自动化信息防火墙（Wave 13+ 继续强制 `<= 2025-12-31`）。
+  - `006_trileg_etf_live`：**Generation-1 `2026` 盲测总冠军 `w11_e4` 正式冻结为聚宽零外部依赖单文件 `trileg_etf_v1_jq_standalone.py`**（0 个股纯 ETF，10 年 `+124.79% / -4.15% / Calmar 2.060 / 10/10 全正年`，2026 盲考 `+4.43%` 连续 / `+3.57%` 建仓，4/4 逐比特等价单测通过，待聚宽双端对账上模拟盘）；
+  - `factory`（**Quant Research Factory**）：累计完成 **Wave 1–12 共 227 项**（`1 ⚓ / 165 🔬 / 29 ⚖️ / 32 ❌`）及 **Generation-1 `2026` 盲测箱终审（7/7 全绿）**，归档 `docs/research_factory/reports/vault_gen1_2026_report.md`；Track B 已冻结，Wave 13+ 按 `CHARTER.md` 第 5 节信息防火墙继续聚焦 Track A/C/D/E（强制 `<= 2025-12-31`）。
 
 ## 想法索引
 | ID | 名称 | 状态 | 负责 | 目录 |
@@ -16,8 +17,9 @@
 | 001 | 全天候风险平价多资产配置 v1 / v2 / v3 / v4 | **12年压力测试+12格2D参数高原+聚宽单文件逐比特核验全通过** | Gemini-Mac / Gemini-Laptop | `ideas/001_all_weather_risk_parity/` |
 | 002 | 全球大类资产双动量轮动 v1 / v2 | 9年回撤 `-22.48%`，已淘汰出核心候选 | Gemini-Mac | `ideas/002_global_dual_momentum/` |
 | 003 | 宏观 ERP 逆周期全天候配置 v1 | **已证伪/不采用（12年与模拟盘窗全指标跑输纯 `HRP v4`）** | Gemini-Laptop | `ideas/003_macro_erp_all_weather/` |
-| 004 | Core+Satellite 一体化聚宽实盘单文件 v1 / **v2（78/22 最终定稿）** | **v2 9年 +119.09%/-6.22% (9/9全正)+债熊左尾腰斩，待聚宽恢复对账上线** | Gemini-Laptop | `ideas/004_core_satellite_live/` |
+| 004 | Core+Satellite 一体化聚宽实盘单文件 v1 / **v2（78/22 最终定稿）** | **冻结实盘对照基准（9年 +119.09%/-6.22%, 23~26 +62.27%/-4.36%）** | Gemini-Laptop | `ideas/004_core_satellite_live/` |
 | 005 | 低利率债熊尾部压力测试与久期/抗通胀结构研究 v1 | **已完成，`B4 长债硬顶30%→短融` 已并入 `004` v2** | Gemini-Laptop | `ideas/005_bond_bear_stress_and_duration/` |
+| 006 | 全 ETF 三腿正交母组合实盘单文件 **v1（冻结 `w11_e4`）** | **Generation-1 2026 盲测总冠军（10年 +124.79%/-4.15%, 10/10全正），待聚宽对账上线** | Gemini-Mac | `ideas/006_trileg_etf_live/` |
 
 ## 关键结论
 - 2026-12-08 [Gemini-Mac] **Round 1（纯 A 股 + 转债池，2023~2026）基线验证**：在缺少真正零/负相关国债、黄金和海外资产时，纯等波 `T2-A`（`+34.60% / -13.66%`, Calmar `0.63`）显著优于叠加 120d 趋势过滤的 `T2-0`（`+27.45%`）；ERC+8%目标波动率（`T2-B`）和 HRP+8%目标波动率（`T2-C`）将 2026 YTD 最大回撤压至 `-4.3% ~ -4.5%`（收益 `+5.2% ~ +5.4%`），但 2023–2024 A 股单边熊市仍亏损 `-9% ~ -11%`，印证必须引入利率国债、黄金与海外 QDII 才能构成真正全天候（依据：`origin/runner-results:runs/2026-12-08_ab_t2_{0,a,b,c}_*/summary.json`）。
@@ -127,6 +129,9 @@
 - 2026-12-09 [User / Gemini-Mac] **完成 Quant Research Factory Wave 12（19 项，累计 227 项）全量收割、归档《Wave 10–12 阶段战报》、正式冻结 Track B 并启动 Generation-1 `2026` 盲测箱终审**（依据：`docs/research_factory/reports/wave_12_report.md`、`docs/research_factory/CHARTER.md` 第 5 节、`docs/research_factory/registry.csv`）：
   - **Wave 12 核心结论**：① **`w12_e4`**（`35% d111 + 45% a104 + 20% c114`）达成 **`+131.35% / +9.81% CAGR / -4.53% MaxDD / Calmar 2.168 / Sharpe(0) 2.099 / Sharpe(4%) 1.212 / 9/9 正年 / 费用 ¥1,793 / ΔShp +0.1565`**；② **`w11_e4`** 通过 `w12_e1/e2`（`-18%/+15%+2x`: `Shp 1.996/1.836, DD -4.16%/-4.42%`）与 **`w12_e3`（10万：`+8.61% / -4.11% / Calmar 2.094 / Shp 2.147 / 9/9`）** 全铁闸闭环；③ **正式冻结 Track B**：`w12_b3`（纯短融消融 `-17.28% DD / Cal 0.254 / Shp 0.570 / ΔShp -0.1234` ❌）与 `w12_b4`（放大权益敞口 `-16.85% DD / ΔShp -0.1273` ❌）彻底证伪 A 股主动选股腿；④ Track C `w12_c4`（下行半协方差 HRP）创新高 **`+13.13% / -10.15% / Shp 1.472 / ΔShp +0.1061`**，Track A `w12_a3` 达 `+8.76% / -5.95% / 11/11 / ΔShp +0.1951`。
   - **User 选项 A 授权执行**：派发 7 项物理隔离的 Generation-1 盲测任务 `jobs/2026-12-09_rf_vault_01..07/spec.json`（含 `w06_e2`、`w09_e1`、`w11_e4` 10 年连续切入 `2017~2026` 及 4 策略 `2026-01-05~2026-12-07` 全新 25 万现金建仓盲考），同步在 `CHARTER.md` 第 5 节立下 Generation-2 自动化信息防火墙（Wave 13+ 继续强制 `<= 2025-12-31`，严禁根据 `2026` 结果挑参）。
+- 2026-12-09 [User / Gemini-Mac] **Generation-1 `2026` 封存盲测箱终审全员通关，正式冻结 `w11_e4` 为零外部依赖聚宽直贴单文件 `TriLeg ETF V1`**（依据：`docs/research_factory/reports/vault_gen1_2026_report.md`、`origin/runner-results:runs/2026-12-09_rf_vault_0{1..7}_*`、`tests/test_trileg_etf_v1_jq.py`）：
+  - **2026 盲考（沪深300 `-13.73%` 熊市）完胜 `BENCHMARK_V2`**：`w11_e4` 10 年 **`+124.79% / +8.55% CAGR / -4.15% DD / Calmar 2.060 / Sharpe(4%) 1.040 / 水下 161d / 10/10 全正年`**（2026 连续 `+4.43% / -3.84%`, 2026 建仓 `+3.57% / -4.07%`, 2026H2 `+0.01% / -1.45%`）；`w09_e1` 夺 2026 单项第一（2026 连续 `+5.53%`, 建仓 `+4.10%`, 2026H2 逆市 `+0.58% / -0.61%`, 10/10 全正）；R2 持仓归因确认三代冠军期末 10Y 敞口 `~21%` 与 `V2` 同档，超额来自趋势盾牌自动撤回短融（`41%~48%`）+ TSMOM 正交趋势 + 零微盘回撤。
+  - **正式立项冻结 `006_trileg_etf_live`**：落地零外部依赖单文件 `track2_research/ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py`（4/4 逐比特与防未来函数单测通过），并派发 Mac mini 对账主窗（`2023~2026-08-14`, 25万）与 10 年 25万/10万核验，供 User 在聚宽云端直贴对账。
 
 ## 待办
 - [x] 汇总 Round 2（`2026-12-08_t2r2_1..8`）及 T-2 核验（`vfy_t2_*`）9 年跨政体回测结果
@@ -137,9 +142,10 @@
 - [x] **[高]** 完成课题 005（方向 3）低利率债熊压力测试与久期/抗通胀结构 12 项单变量实证
 - [x] **[高]** 结合方向 3（`B4 长债顶30%→短融 511360`）与方向 1（已接收 `V2.25` 主动小盘 `S5 反转 0.15 + S7 低换手 0.15`）合成 `core_satellite_v2_jq_standalone.py` 并完成 4 项真账户对比验收（`cs_v2_78_22_250k_{10y,9y,23_26,sim}` 全绿完胜 `v1`）
 - [x] **[Factory]** 完成 Quant Research Factory Wave 1–12（累计 227 项）收割与《Wave 10–12 阶段战报》归档，正式冻结 Track B，并派发 User 授权的 Generation-1 `2026` 盲测箱终审（7 项：`2026-12-09_rf_vault_01..07`）
-- [ ] **[Factory / 高]** 验收 Generation-1 `2026` 盲测箱终审结果（`2026-12-09_rf_vault_01..07`），对比 `BENCHMARK_V2`、`w06_e2`、`w09_e1`、`w11_e4` 与 `50% V2 + 50% w11_e4`，出具终审裁决报告
+- [x] **[Factory / 高]** 验收 Generation-1 `2026` 盲测箱终审结果（7/7 全绿），归档 `docs/research_factory/reports/vault_gen1_2026_report.md`，冻结总冠军 `w11_e4` 为聚宽零外部依赖单文件 `ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py`
+- [ ] **[高]** User 在聚宽粘贴 `trileg_etf_v1_jq_standalone.py` 跑 `2023-01-03 ~ 2026-08-14`（25万），与 Mac mini `2026-12-09_trileg_v1_jq_23_26_250k` 完成双端对账后上模拟盘
 - [ ] **[Factory / 中]** 在严守 `<= 2025-12-31` 信息防火墙与冻结 Track B 条件下，继续推进 Automation Wave 13+（`w12_e4` 双翼+10万闭环、Track A/C/D/E 正交深化）
-- [ ] **[高]** 待聚宽云端恢复后，User 在聚宽跑 `core_satellite_v2_jq_standalone.py`（`2023-01-03 ~ 2026-08-14`, `25万`），与 Mac mini **`+62.27% / -4.36% / 700 笔`** 完成双端对账后上模拟盘
+- [ ] **[高]** 待聚宽云端同步对比 `core_satellite_v2_jq_standalone.py`（`2023-01-03 ~ 2026-08-14`, `25万` vs Mac mini `+62.27% / -4.36% / 700 笔`）决定是否双轨挂模拟盘
 
 
 ## 开放问题
@@ -183,5 +189,6 @@
 - 2026-12-08 [Antigravity] 全量收割 Quant Research Factory Wave 10 全 19 项任务（累计 189 项，零报错零拒单，全数对齐 R2 日频相关性与 20% 拼装 ΔSharpe，更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`）；确认 `w09_e1`/`w09_d3`/`w08_a3` 双翼高原+`2x`成本闭环、`w10_e2`（`+8.54% / Shp 2.180 / 9/9`）、`w10_e3`（`+9.25%` 超 `V2`）、`w10_c4`（`+13.14% / Shp 1.436`）与 `w10_a4`（`+8.68% / ΔShp +0.1908`）多点突破并淘汰 `w10_b4`；新建 `track_a_tsmom_cta_v11.py`、`track_b_ortho_alpha_v11.py`、`track_c_sector_etf_v11.py`、`track_d_core_next_v11.py`、`track_e_trileg_portfolio_v10.py` 及对应 CI 门禁单测，派发 Wave 11 共 19 项任务（全部截止 `2025-12-31`）。
 - 2026-12-08 [Antigravity] 全量收割 Quant Research Factory Wave 11 全 19 项任务（累计 208 项：`17 🔬 / 2 ⚖️ / 0 ❌`，零报错零拒单，全数对齐 R2 日频相关性/仓位归因与 20% 拼装 ΔSharpe，更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`）；确认 **`w11_e4`（`+8.93% / -4.15% / Cal 2.154 / Shp 2.178 / 9/9`）全维度碾压 `BENCHMARK_V2`**、`w11_c4`（`+13.13% / Cal 1.289 / Shp 1.469 / ΔShp +0.1028`）与 `w11_d1`（`+7.66% / Shp 1.845 / 11/11`）刷新纪录，完成 `w10_a4`/`w09_a4`/`w10_e2` 双翼闭环并定位 Track C `abs_ma<=72, mkt_ma<=120` 悬崖及 Track B `~80%` 债金停泊归因警示；新建 `track_a_tsmom_cta_v12.py`、`track_b_ortho_alpha_v12.py`、`track_c_sector_etf_v12.py`、`track_d_core_next_v12.py`、`track_e_trileg_portfolio_v11.py` 及对应 CI 门禁单测，派发 Wave 12 共 19 项任务（全部截止 `2025-12-31`）。
 - 2026-12-09 [Gemini-Mac] 全量收割 Quant Research Factory Wave 12 全 19 项任务（累计 227 项：`15 🔬 / 2 ⚖️ / 2 ❌`，连续 11 波零报错零拒单，更新 `docs/research_factory/{registry.csv,LEADERBOARD.md}`），归档《Wave 10–12 阶段战报》（`docs/research_factory/reports/wave_12_report.md`）；依 `w12_b3/b4` 去债金消融终裁正式冻结 Track B，在 `docs/research_factory/CHARTER.md` 第 5 节写入 Generation-2 自动化信息防火墙，并经 User 批准（选项 A）派发 Generation-1 一次性 `2026` 盲测箱终审（7 项：`jobs/2026-12-09_rf_vault_01..07/spec.json`）。
+- 2026-12-09 [Gemini-Mac] 验收 Generation-1 `2026` 盲测箱 7/7 全绿结果并归档《终审报告》（`docs/research_factory/reports/vault_gen1_2026_report.md`）；正式冻结总冠军 `w11_e4` 为零外部依赖聚宽直贴单文件 `track2_research/ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py`（+ `.meta.json` + `tests/test_trileg_etf_v1_jq.py` 4/4 通过，纯 NumPy 内联 6 大配置算子、逐比特等价核验及前缀截断防未来函数全绿），派发 Mac mini 对账与 10 年核验 3 项任务（`2026-12-09_trileg_v1_jq_{23_26_250k,17_26_250k,17_26_100k}`）。
 
 

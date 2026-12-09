@@ -401,6 +401,8 @@ def execute_job(
     local_queue_dir: str = '',
     defer_git_push: bool = False,
     wait_bg_uploads: bool = False,
+    batch_staged: Optional[List[str]] = None,
+    batch_notes: Optional[List[str]] = None,
 ) -> bool:
     """Execute one backtest job. Returns True if local git commits were added and need pushing."""
     from engine.artifacts import build_artifacts
@@ -631,14 +633,22 @@ def execute_job(
         })
         _cleanup_local_queue_entry(local_queue_dir, job_id)
 
-        # Commit locally to runner-results right away (50ms, never blocks on network!)
-        try:
-            committed_git = commit_results_locally(
-                to_push,
-                f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
-            )
-        except Exception as ge:
-            print(f'[GIT WARN] 本地提交 runner-results 跳过 ({job_id}): {ge}', flush=True)
+        # Commit locally to runner-results (batched per 20 jobs in loop mode to prevent GitHub commit/API bloat)
+        if defer_git_push and batch_staged is not None:
+            batch_staged.extend(to_push)
+            if batch_notes is not None:
+                batch_notes.append(
+                    f'{job_id} ({summary.get("total_return_pct")}% / {summary.get("max_drawdown_pct")}%)'
+                )
+            committed_git = True
+        else:
+            try:
+                committed_git = commit_results_locally(
+                    to_push,
+                    f'[runner] 完成任务 {job_id}: 收益 {summary.get("total_return_pct")}% / 回撤 {summary.get("max_drawdown_pct")}%',
+                )
+            except Exception as ge:
+                print(f'[GIT WARN] 本地提交 runner-results 跳过 ({job_id}): {ge}', flush=True)
 
         # 3. Two-Stage Parallel R2 Upload:
         #    Stage 1 (blocking ~1-2s): 4 lightweight UI JSONs in parallel -> IMMEDIATELY call complete_job('done')!
@@ -798,11 +808,42 @@ def run_once(
         return
 
     any_git_commits = False
+    batch_staged: List[str] = []
+    batch_notes: List[str] = []
+    try:
+        batch_limit = max(1, int(os.environ.get('RUNNER_GIT_BATCH_SIZE', '20')))
+    except ValueError:
+        batch_limit = 20
+
+    def _flush_git_batch() -> bool:
+        if not batch_staged:
+            return False
+        uniq_paths = list(dict.fromkeys(batch_staged))
+        n_notes = len(batch_notes)
+        if n_notes == 1:
+            msg = f'[runner] 完成任务 {batch_notes[0]}'
+        else:
+            preview = ', '.join(batch_notes[:3])
+            suffix = f' 等 {n_notes} 项' if n_notes > 3 else ''
+            msg = f'[runner] 批次完成 {n_notes} 项任务: {preview}{suffix}'
+        committed_now = False
+        try:
+            committed_now = commit_results_locally(uniq_paths, msg)
+        except Exception as ge:
+            print(f'[GIT WARN] 批次提交 runner-results 跳过 ({n_notes} 项): {ge}', flush=True)
+        batch_staged.clear()
+        batch_notes.clear()
+        if committed_now:
+            push_results_branch(results_branch)
+        return committed_now
+
     for job_id, spec, src in jobs:
         print(f'[{now_iso()}] 发现待执行任务 ({src}): {job_id}', flush=True)
-        # If strategy file missing locally, do one on-demand git sync before executing
+        # If strategy file missing locally, flush pending staged results before git sync
         strat_abs = os.path.join(REPO_ROOT, str(spec.get('strategy', '')))
         if not os.path.isfile(strat_abs):
+            if defer_git_push and batch_staged:
+                _flush_git_batch()
             try:
                 ensure_runner_branch(watch_branch, results_branch)
             except Exception as e:
@@ -819,12 +860,18 @@ def run_once(
             local_queue_dir=local_queue_dir,
             defer_git_push=defer_git_push,
             wait_bg_uploads=not defer_git_push,
+            batch_staged=batch_staged if defer_git_push else None,
+            batch_notes=batch_notes if defer_git_push else None,
         )
         any_git_commits = any_git_commits or committed
+        if defer_git_push and len(batch_notes) >= batch_limit:
+            _flush_git_batch()
 
-    # Batch-push GitHub runner-results once after draining queue!
-    if any_git_commits and defer_git_push:
-        push_results_branch(results_branch)
+    # Batch-commit and push remaining GitHub runner-results once after draining queue!
+    if defer_git_push:
+        flushed = _flush_git_batch()
+        if any_git_commits and not flushed:
+            push_results_branch(results_branch)
 
     # Immediate idle heartbeat right after batch finishes
     if cf.enabled and hb_daemon is not None:

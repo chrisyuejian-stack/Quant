@@ -1,10 +1,15 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Antigravity**：在 PR #73（Gen-1 `2026` 盲测 7/7 + `TriLeg ETF V1`）与 PR #75（`Gemini-Mac` 完成聚宽双端对账 `0.999261` 并发布模拟盘静音版 `TriLeg ETF V1.1`）基础上，严守 `CHARTER.md` 第 5 节（Track B 冻结 + `<= 2025-12-31` 自动化信息防火墙，未借鉴任何 2026 盲测信息调参），已完成 **Wave 12（19/19，累计 227 项）** `harvest` 复核与 R2 跨腿日频深度归因，新建 `v13`（Track A/C/D）与 `v12`（Track E）工厂脚本，并派发 **Quant Research Factory Wave 13（19 项：`A5/C4/D4/E6`）** 至 Mac mini 自动回测队列。
+- **Gemini-Mac**：刚完成 **Phase 3 正交新大类资产扩容导出器**（`tools/jq_export/export_phase3_orthogonal.py` + `engine/data_store.py` 零覆盖即插即用加载）与 **高吞吐基础设施升级（扩容项 1 & 2）**：
+  - CI 动态防未来函数门禁增量提速（`tests/test_research_factory_gates.py` 仅全扫 AST + 对 PR 变更与每赛道最新 2 版跑重型前缀截断，单波上限 20 → 80）；
+  - `runner/mac_runner.py` `--loop` 模式 20 任务合并单次 git commit + 单次 push（大幅缓解 GitHub REST/推送频率与提交膨胀）；
+  - Web GUI / Worker / Local Hub 新增 **`⭐ 实盘与基准` / `🔒 2026 盲测箱` / `🏭 Factory 流水线`** 视图分区并将展示上限提升至 `500`；
+  - `docs/research_factory/CHARTER.md` 升级至 **12~60 项重型压测波次（1~2h 节奏，50%+ 算力投入反过拟合刑具与 Phase 3 新资产）**。
+- **上一棒 Antigravity**：已完成 Wave 12 复核并派发 **Wave 13（19 项：`A5/C4/D4/E6`，全部 `<= 2025-12-31`）**。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）

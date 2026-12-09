@@ -5,7 +5,7 @@ import { compactJobId, inferTrackInfo } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
 
 export interface JobFilterState {
-  track: 'all' | 'track1' | 'track2';
+  track: 'all' | 'live_core' | 'track1' | 'track2' | 'factory' | 'vault';
   status: string;
   author: string;
   q: string;
@@ -205,9 +205,12 @@ export function JobsView({
         <div className="track-workspace-bar" role="tablist" aria-label="双主线工作区切换">
           {(
             [
-              ['all', 'ALL · 全部主线'],
+              ['all', 'ALL · 全部'],
+              ['live_core', '⭐ 实盘与基准'],
+              ['vault', '🔒 2026 盲测箱'],
+              ['factory', '🏭 Factory 流水线'],
               ['track1', 'T1 · 实盘主策略'],
-              ['track2', 'T2 · 新想法实验室'],
+              ['track2', 'T2 · 新想法'],
             ] as const
           ).map(([tk, label]) => (
             <button
@@ -228,11 +231,17 @@ export function JobsView({
         <div className="panel-header queue-panel-header">
           <h1 className="panel-title">
             <span className="panel-tag">QUEUE</span>
-            {filters.track === 'track1'
-              ? 'Track 1 · 实盘主策略演进队列'
-              : filters.track === 'track2'
-                ? 'Track 2 · 新想法研究队列'
-                : '研究与回测任务队列'}
+            {filters.track === 'live_core'
+              ? '实盘主线、冻结基准与盲测终审队列'
+              : filters.track === 'vault'
+                ? '2026 封存盲测箱终审队列'
+                : filters.track === 'factory'
+                  ? 'Quant Research Factory 自动化波次队列'
+                  : filters.track === 'track1'
+                    ? 'Track 1 · 实盘主策略演进队列'
+                    : filters.track === 'track2'
+                      ? 'Track 2 · 新想法研究队列'
+                      : '研究与回测任务队列'}
           </h1>
           <div className="queue-filter-bar">
             <div className="queue-search-wrap">

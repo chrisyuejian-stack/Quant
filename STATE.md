@@ -1,9 +1,10 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Codex]
 
 ## 当前主导
+- **Codex**：按 User 本轮要求完成现役 `TriLeg ETF V1.1 / w11_e4` 独立客观评估，报告见 [`review_gpt_trileg_v11_2026-12-09.md`](docs/strategy_audit/review_gpt_trileg_v11_2026-12-09.md)。6项相关测试通过；本地真实因子缺失、R2接口403，长期结果仅核对runner摘要，未认证最新实际拥挤度。未改现役/引擎，未派发工厂任务；后续需取线上代码哈希及实际持仓/净值作前瞻跟踪。下列工厂交接进度保留。
 - **Antigravity**：已完成 Quant Research Factory **Wave 18 全量收割（46/46，零报错零淘汰，累计 450 项：`A:92 / B:48 / C:97 / D:95 / E:118`，`dry_streak=0/3`，最近突破 `w18`）** 与 **《Wave 16–18 阶段战报》归档**（[`wave_18_report.md`](docs/research_factory/reports/wave_18_report.md)），并在严格遵循 `<= 2025-12-31` 信息防火墙、冻结 Track B 与 **`CHARTER.md` 第 7 节红队红线** 下派发 **Wave 19（44 项：`A8/C11/D10/E15`，其中 28 项 / 63.6% 为 `gen-stress` 打假压测 + 16 项 `v18` 精准新假设）**。
 - **上一棒 Gemini-Mac（红队交叉审计与 Phase 3 落地）**：已完成 Grok 独立红队盲审交叉复核（[`cross_review_gemini_on_grok.md`](docs/strategy_audit/cross_review_gemini_on_grok.md)，3 项 P0 全部 0 未来函数安全关闭）并将四项 Gen-2 硬红线写入 [`CHARTER.md`](docs/research_factory/CHARTER.md) 第 7 节（奥卡姆剃刀反参数膨胀 + 探索/验证双段同步改善、三腿组合级单券硬上限 `<=0.28~0.30`、2016Q4–17 债熊与 2022 滞胀逆风必检、精确 `T-2` 溢价与 ISO 周号口径）；**User 决策维持 `TriLeg V1.1` 模拟盘不动**，静待满足红队红线的精简 Gen-2 候选。
 - **协作者配置**：

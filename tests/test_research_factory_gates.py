@@ -1926,3 +1926,60 @@ def test_wave28_v24_v25_v27_guards():
     assert wt_cmb[0] > wt_inv[0] and wt_cmb[2] < wt_inv[2]
     assert 'dyn3_cdb' in p_e.read_text(encoding='utf-8')
 
+
+def test_wave29_v24_v25_v26_v28_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(19)
+    steady = rng.normal(0.0006, 0.006, 60)
+    fat_tail = np.concatenate([rng.normal(0.0010, 0.006, 56), np.array([-0.048, -0.042, -0.039, -0.036])])
+    up_convex = np.concatenate([rng.normal(0.0003, 0.004, 56), np.array([0.045, 0.040, 0.038, 0.035])])
+
+    # 1. Track A v24: hrp_downside_cvar shifts weight toward steady asset vs fat-tail & includes clean4_cdb
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v24.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v24_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    assert {'511580.XSHG', '159649.XSHE'}.issubset(set(mod_a.BOND_CANDIDATES_CLEAN4_CDB))
+    w_a_base = mod_a._solve_hrp_budget_weights({'A': steady, 'B': fat_tail}, {'A': 0.8, 'B': 0.8}, cn_tilt=1.0, max_single=0.90, downside_cvar=False)
+    w_a_cvar = mod_a._solve_hrp_budget_weights({'A': steady, 'B': fat_tail}, {'A': 0.8, 'B': 0.8}, cn_tilt=1.0, max_single=0.90, downside_cvar=True)
+    assert w_a_cvar['A'] > w_a_base['A']
+
+    # 2. Track C v25: decorr_sortino does not penalize upward convex spikes vs symmetric std & EM split energy exists
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v25.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v25_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    assert {'161226.XSHE', '501018.XSHG', '513730.XSHG', '520830.XSHG'}.issubset(set(mod_c.SECTOR_POOL_EM_SPLIT_ENERGY))
+    px = pd.Series(100.0 * np.cumprod(np.concatenate([[1.0], 1.0 + up_convex])))
+    rets = px.pct_change().dropna()
+    s_sh = mod_c._calc_sector_excess_score(px, rets, 0.0, 0.0, 60, 0, mode='decorr_excess_sharpe')
+    s_so = mod_c._calc_sector_excess_score(px, rets, 0.0, 0.0, 60, 0, mode='decorr_sortino')
+    assert s_so > s_sh > 0.0
+
+    # 3. Track D v26: linear_taper crowding mode exists
+    p_d = FACTORY_DIR / 'track_d_core_next_v26.py'
+    d_src = p_d.read_text(encoding='utf-8')
+    assert "cmode == 'linear_taper'" in d_src
+    assert 'rebalance_core_v26' in d_src
+
+    # 4. Track E v28: both sector & tsmom hrp_cvar_tilt shift weight from left-tail asset to steady asset
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v28.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v28_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    rdf = pd.DataFrame({'A_STEADY': steady, 'B_FAT': fat_tail})
+    ws_hrp = mod_e._solve_sector_hrp_weights(rdf, hrp_cov_mode='lw_downside20', alloc_mode='hrp')
+    ws_cv = mod_e._solve_sector_hrp_weights(rdf, hrp_cov_mode='lw_downside20', alloc_mode='hrp_cvar_tilt')
+    assert ws_cv['A_STEADY'] > ws_hrp['A_STEADY'] and abs(sum(ws_cv.values()) - 1.0) < 1e-9
+    wt_hrp = mod_e._solve_tsmom_hrp_weights({'A': steady, 'B': fat_tail}, {'A': 0.8, 'B': 0.8}, cn_tilt=1.0, max_single=0.90, cvar_tilt=False)
+    wt_cv = mod_e._solve_tsmom_hrp_weights({'A': steady, 'B': fat_tail}, {'A': 0.8, 'B': 0.8}, cn_tilt=1.0, max_single=0.90, cvar_tilt=True)
+    assert wt_cv['A'] > wt_hrp['A']
+    assert {'161226.XSHE', '501018.XSHG', '513730.XSHG', '520830.XSHG'}.issubset(set(mod_e.SECTOR_POOL_EM_SPLIT_ENERGY))
+
+

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_c4_sector_excess_sortino_rank",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8e1ece3",
+  "updated_at": "2026-12-09T04:46:04Z",
+  "finished_at": "2026-12-09T04:46:04Z",
+  "elapsed_seconds": 4.22,
+  "total_return_pct": 194.28,
+  "max_drawdown_pct": -10.61
+}

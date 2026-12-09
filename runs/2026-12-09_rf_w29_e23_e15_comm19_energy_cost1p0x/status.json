@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w29_e23_e15_comm19_energy_cost1p0x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "fe26a8a",
+  "updated_at": "2026-12-09T23:37:19Z",
+  "finished_at": "2026-12-09T23:37:19Z",
+  "elapsed_seconds": 40.13,
+  "total_return_pct": 127.65,
+  "max_drawdown_pct": -4.84
+}

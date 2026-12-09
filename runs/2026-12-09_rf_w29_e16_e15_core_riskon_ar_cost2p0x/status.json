@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w29_e16_e15_core_riskon_ar_cost2p0x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "fe26a8a",
+  "updated_at": "2026-12-09T23:30:50Z",
+  "finished_at": "2026-12-09T23:30:50Z",
+  "elapsed_seconds": 39.69,
+  "total_return_pct": 129.05,
+  "max_drawdown_pct": -4.94
+}

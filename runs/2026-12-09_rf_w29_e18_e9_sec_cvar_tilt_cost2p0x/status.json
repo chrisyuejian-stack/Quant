@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w29_e18_e9_sec_cvar_tilt_cost2p0x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "fe26a8a",
+  "updated_at": "2026-12-09T23:32:25Z",
+  "finished_at": "2026-12-09T23:32:25Z",
+  "elapsed_seconds": 40.21,
+  "total_return_pct": 107.98,
+  "max_drawdown_pct": -4.55
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_vault_02_w09e1_17_26",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "030402c",
+  "updated_at": "2026-12-09T04:01:22Z",
+  "finished_at": "2026-12-09T04:01:22Z",
+  "elapsed_seconds": 16.92,
+  "total_return_pct": 116.16,
+  "max_drawdown_pct": -4.57
+}

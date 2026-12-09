@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w21_a7_w19a8_ar_soft_taper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "d7caadf",
+  "updated_at": "2026-12-09T15:15:06Z",
+  "finished_at": "2026-12-09T15:15:06Z",
+  "elapsed_seconds": 8.46,
+  "total_return_pct": 92.24,
+  "max_drawdown_pct": -4.0
+}

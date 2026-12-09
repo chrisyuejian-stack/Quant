@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w21_a5_cta_phase3_clean_hrp",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "d7caadf",
+  "updated_at": "2026-12-09T15:14:34Z",
+  "finished_at": "2026-12-09T15:14:34Z",
+  "elapsed_seconds": 9.05,
+  "total_return_pct": 84.05,
+  "max_drawdown_pct": -3.73
+}

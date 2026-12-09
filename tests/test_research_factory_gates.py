@@ -1873,3 +1873,56 @@ def test_wave27_v23_v26_guards():
     split_en_e = {c for _, cs in mod_e.TSMOM_BUCKETS_PHASE3_EM_SPLIT_ENERGY for c in cs}
     assert {'513730.XSHG', '520830.XSHG', '501018.XSHG', '161129.XSHE', '161226.XSHE'}.issubset(split_en_e)
     assert '517520.XSHG' not in split_en_e
+
+
+def test_wave28_v24_v25_v27_guards():
+    import importlib.util
+    import types
+    import numpy as np
+    import pandas as pd
+
+    # 1. Track C v24: hrp_cvar_tilt shifts weight toward lower left-tail CVaR asset
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v24.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v24_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+
+    rng = np.random.default_rng(7)
+    steady = rng.normal(0.0005, 0.006, 60)
+    fat_tail = np.concatenate([rng.normal(0.001, 0.006, 56), np.array([-0.045, -0.040, -0.038, -0.035])])
+    rdf = pd.DataFrame({'A_STEADY': steady, 'B_FAT': fat_tail})
+    w_hrp = mod_c._solve_sector_hrp_weights(rdf, hrp_cov_mode='lw_downside20', alloc_mode='hrp')
+    w_cvar = mod_c._solve_sector_hrp_weights(rdf, hrp_cov_mode='lw_downside20', alloc_mode='hrp_cvar_tilt')
+    assert w_cvar['A_STEADY'] > w_hrp['A_STEADY']
+    assert abs(sum(w_cvar.values()) - 1.0) < 1e-9
+
+    # 2. Track D v25: rate_cdb_unified switch exists & keeps RATE_LONG_BOND_CODES aligned
+    p_d = FACTORY_DIR / 'track_d_core_next_v25.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v25_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    assert {'511580.XSHG', '159649.XSHE', '511020.XSHG'}.issubset(mod_d.RATE_LONG_BOND_CODES)
+    assert 'rate_cdb_unified' in p_d.read_text(encoding='utf-8')
+
+    # 3. Track E v27: inv_corr_ar_combo tilts cleanly on calm regime and shifts Sector -> Core under AR spike
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v27.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v27_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    mod_e.g = types.SimpleNamespace(leg_ar_z_win=252, leg_corr_thresh=0.65, leg_ar_z_thresh=1.20, leg_ar_level_thresh=0.85)
+
+    dates = pd.bdate_range('2020-01-02', periods=330)
+    # Build calm uncorrelated prefix then extreme spike in last 60 days
+    r_c = np.concatenate([rng.normal(0.0003, 0.003, 270), np.linspace(-0.02, 0.02, 60) * 0.4 + rng.normal(0, 0.001, 60)])
+    r_t = np.concatenate([rng.normal(0.0004, 0.004, 270), np.linspace(-0.02, 0.02, 60) * 0.5 + rng.normal(0, 0.001, 60)])
+    r_s = np.concatenate([rng.normal(0.0005, 0.010, 270), np.linspace(-0.02, 0.02, 60) * 1.2 + rng.normal(0, 0.001, 60)])
+    recs = [(d.strftime('%Y-%m-%d'), float(c), float(t), float(s)) for d, c, t, s in zip(dates, r_c, r_t, r_s)]
+    wt_inv = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='inv_corr_ar_tilt', strength=0.35, max_shift=0.10)
+    wt_cmb = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='inv_corr_ar_combo', strength=0.35, max_shift=0.10)
+    assert abs(sum(wt_cmb) - 1.0) < 1e-9
+    assert wt_cmb[0] > wt_inv[0] and wt_cmb[2] < wt_inv[2]
+    assert 'dyn3_cdb' in p_e.read_text(encoding='utf-8')
+

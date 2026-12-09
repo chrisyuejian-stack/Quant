@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_d8_core_reit_ladder_crowding90",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "cb0b9d3",
+  "updated_at": "2026-12-09T14:22:43Z",
+  "finished_at": "2026-12-09T14:22:43Z",
+  "elapsed_seconds": 5.98,
+  "total_return_pct": 106.38,
+  "max_drawdown_pct": -2.45
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_d9_core_phase3_full_crowding90",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "cb0b9d3",
+  "updated_at": "2026-12-09T14:22:56Z",
+  "finished_at": "2026-12-09T14:22:56Z",
+  "elapsed_seconds": 6.73,
+  "total_return_pct": 102.43,
+  "max_drawdown_pct": -2.85
+}

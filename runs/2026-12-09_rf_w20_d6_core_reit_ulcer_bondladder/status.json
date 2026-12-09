@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_d6_core_reit_ulcer_bondladder",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "cb0b9d3",
+  "updated_at": "2026-12-09T14:22:18Z",
+  "finished_at": "2026-12-09T14:22:18Z",
+  "elapsed_seconds": 5.0,
+  "total_return_pct": 108.83,
+  "max_drawdown_pct": -2.64
+}

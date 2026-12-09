@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_e12_gen2_hyst_plus_a8_legar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "cb0b9d3",
+  "updated_at": "2026-12-09T14:24:33Z",
+  "finished_at": "2026-12-09T14:24:33Z",
+  "elapsed_seconds": 35.11,
+  "total_return_pct": 112.07,
+  "max_drawdown_pct": -4.09
+}

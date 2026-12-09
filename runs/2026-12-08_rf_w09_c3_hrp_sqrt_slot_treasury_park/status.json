@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_c3_hrp_sqrt_slot_treasury_park",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "16e7c4d",
+  "updated_at": "2026-12-09T00:21:44Z",
+  "finished_at": "2026-12-09T00:21:44Z",
+  "elapsed_seconds": 3.83,
+  "total_return_pct": 152.11,
+  "max_drawdown_pct": -12.09
+}

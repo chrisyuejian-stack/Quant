@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
 
 ## 当前主导
-- **Antigravity**：已完成 Quant Research Factory **Wave 25 全量收割（48/48，零报错零淘汰，累计 772 项：`A:149 / B:48 / C:180 / D:159 / E:236`，`dry_streak=0/3`）**、**`health` 健康体检（`w25_e7/e15/e22/e21/e13/c5/c9/c11/a5/d6` 全员 `🟢 GREEN`，年化衰减斜率 `+0.06~+0.18`，`d3+a3+c11` 三腿 120d 相关性压降至 `0.464`）**、定位 `w25_d1..d6` 回撤放大根因（`ar_corr_gate=0.35` 混入负相关国债导致误拦截），并在严格遵循 `<= 2025-12-31` 信息防火墙、冻结 Track B 与 `CHARTER.md` 第 7 节红线前提下派发 **Wave 26（49 项：`A4/C12/D6/E27`，其中 29 项 / 59.2% 为多维打假压测与 `2D` 参数高原 + 20 项 `1x/2x` 配对假设及精简新版本 `d_v24 / e_v25`）**。
+- **Antigravity**：已完成 Quant Research Factory **Wave 26 全量收割（49/49，零报错零淘汰，累计 821 项：`A:153 / B:48 / C:192 / D:165 / E:263`，`dry_streak=0/3`）**、**`health` 健康体检（`w26_e7/e12/e3/e22/e24/c3/c9/a3/d1` 全员 `🟢 GREEN`，`d1+a3+c9` 三腿 120d 相关性降至 `0.432`）**、出具阶段战报 [`wave_27_report.md`](docs/research_factory/reports/wave_27_report.md)，并在严格遵循 `<= 2025-12-31` 信息防火墙、冻结 Track B 与 `CHARTER.md` 第 7 节红线前提下派发 **Wave 27（50 项：`A9/C10/D8/E23`，其中 39 项 / 78.0% 为多维打假压测、2D/1D 高原与 `2x` 配对 + 3 份极简新版本 `a_v23 / c_v23 / e_v26` 引入 Da-Gurun-Warachka 信息离散度 `ID_Tilt` 与全赛道线性拥挤度同步）**。
 - **上一棒 Gemini-Mac（红队交叉审计与 Phase 3 落地）**：已完成 Grok 独立红队盲审交叉复核（[`cross_review_gemini_on_grok.md`](docs/strategy_audit/cross_review_gemini_on_grok.md)，3 项 P0 全部 0 未来函数安全关闭）并将四项 Gen-2 硬红线写入 [`CHARTER.md`](docs/research_factory/CHARTER.md) 第 7 节（奥卡姆剃刀反参数膨胀 + 探索/验证双段同步改善、三腿组合级单券硬上限 `<=0.28~0.30`、2016Q4–17 债熊与 2022 滞胀逆风必检、精确 `T-2` 溢价与 ISO 周号口径）；**User 决策维持 `TriLeg V1.1` 模拟盘不动**，静待满足红队红线的精简 Gen-2 候选。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
@@ -20,25 +20,25 @@
   - **聚宽云端 vs Mac mini 实盘对账（`2023-01-03 ~ 2026-08-14`, 25万）**：聚宽 **`+39.38%`（年化 `+9.94%`, MaxDD `-4.09%` @ `2026-02-02`, 夏普 `1.311`, 波动 `4.5%`, 539 笔 / ¥530.87）** vs Mac mini **`+38.46%`（年化 `+9.49%` @ `-4.11%`, 552 笔 / ¥576.21）**，**876 日日频相关系数 `0.999261`**，期末持仓分文对齐；10 年 25 万逐比特 `0.00%` 误差（`+124.79% / -4.15% / 10/10 正年`），10 年 10 万实测 `+118.97% / -4.11% / Calmar 2.008 / 10/10 正年`。
   - **模拟盘静音版 `v1.1` 发布**：`track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_jq_standalone.py`（保留 `v1` 完整不动；新增 100 股整手下单预检消除百元债 ETF `<100` 噪音日志 + `on_daily_first_init` 支持年中/周中任意交易日启动模拟盘当日 09:30 自动建仓）。
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）保持冻结对照**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔）。
-- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 25 全量收割（48/48，零报错零淘汰，累计 772 项，`dry_streak=0/3`）并派发 Wave 26（49 项：`A4/C12/D6/E27`，59.2% 压测/2D高原）**：
-  - **Wave 25 核心收割实证与 `health` 体检**：
-    - **Track E（`w24_e15` 通关 6 维压测登顶 #1 Sharpe + `w25_e13` / `w25_e22` 新突破）**：**`w25_e7`**（`w24_e15` @ 1M）刷新 Track E 历史 #1 Sharpe 至 **`2.196`**（`+9.07% / -4.31% / Cal 2.107 / 🟢 GREEN`，`3x` `Shp 1.999`、`100k` `2.126`、`st2018` `2.135` 全通关）；**`w25_e13`**（`w24_e5 + sec_ar_softtaper`）录 **`+9.84% / -4.72% / Cal 2.083 / Shp 2.157 / 探索 +60.1% / 验证 +44.8% / 9/9 / slope +0.18 / 🟢 GREEN`**（`2x` `Shp 2.069`）；**`w25_e15` (`v24`: `a7_emsplit`)** 录 **`+8.94% / -4.38% / Cal 2.042 / Shp 2.183 / 🟢 GREEN`**（`2x` `Shp 2.088`）；**`w25_e22`**（`e15 + leg_inv_corr_tilt`）探索/验证双段同步改善（`+9.23% / +58.1% / +39.6% / Shp 2.175 / 🟢 GREEN`）；`w25_e17`（`sec_emsplit`）将与 `BENCHMARK_V2` 相关性从 `0.687` 压降至 **`0.634`**。
-    - **Track C（`w24_c11` 登顶 #1 + `w25_c9/c11` 降相关双突破）**：**`w25_c5`**（`w24_c11_st2018`）刷新 Track C 历史 #1 Sharpe 至 **`1.742`**（`+13.61% / -6.08% / Cal 2.237 / 🟢 GREEN`），全 6 维闭环；**`w25_c9`**（`em_phase3 + ar_softtaper`）录 **`+12.38% / -6.57% / Cal 1.885 / Shp 1.644 / corr 0.452 / ΔShp +0.2088 / CUSUM 3.1 / 🟢 GREEN`**（`2x` 拖累仅 `-0.12%`）；**`w25_c11`**（`em_split + ar_softtaper`）将 **`d3+a3+c11`** 三腿 120d 相关性压降至 **`0.464`**（`🟢 GREEN`）。
-    - **Track A（`w24_a7` 全 7 维闭环）**：`w24_a7` 全数通关 `1x/2x/3x/100k/1M/st2016/st2018`（`1M` **`+6.07% / -4.02% / Shp 1.635 / 11/11 / 🟢 GREEN`**，`st2018` **`+6.36% / Shp 1.753`**）；`rebal_band=0.025` 显著优于 `0.04/0.06`。
-    - **Track D（定位 `v23 ar_corr_gate=0.35` 负相关国债稀释根因）**：`v23` 在 `_compute_soft_absorption_trim` 保留了负相关国债利率债导致股债跷跷板期 `mean_pairwise_corr < 0.35`，错误拦截 AR Z-Score 减仓保护（MaxDD `-2.83% -> -6.07%`）；已由 `v24`（`ar_subset='risk_on'`）修复。
-  - **已派发 Wave 26（49 项：`A4/C12/D6/E27`，59.2% 纯压测/2D高原 + 20 项 `1x/2x` 配对假设）**：
-    - **Track A `v22`（4 项）**：`a1..a2` 检验 `w24_a7 + comm17_phase3_em_energy`（原油/白银 QDII，`1x/2x`）；`a3..a4` 检验 `crowding_mode='linear_taper'`（`80-100pct`, `1x/2x`）；
-    - **Track C `v21/v22`（12 项）**：`c1..c8` 为 **`w25_c9` 与 `w25_c11`** 补齐 `3x/100k/1M/st2018` 全压测闭环；`c9..c10` 测 `w25_c9 + linear_taper`（`1x/2x`）；`c11..c12` 测 `base19_div_reit_em_energy + ar_softtaper`（`1x/2x`）；
-    - **Track D `v24`（6 项）**：`d1..d2` 验证 `ar_subset='risk_on' + ar_corr_gate=0.25` 根因修复（`1x/2x`）；`d3..d6` 在无污染 `w23_d7 + risk_on` 底座上重测 Phase 3 国开政金债梯（`159649/511580`）与自由现金流/东盟/沙特（`159201/513730/520830`）（`1x/2x`）；
-    - **Track E `v23/v24/v25`（27 项）**：`e1..e13` 为 **`w25_e13`、`w25_e15`、`w25_e22`** 补齐全部剩余压测闭环（`2x/3x/100k/1M/st2018`）；`e14..e21` 为 `w25_e15` 扫描 `sector_hold_bonus × sector_rebal_band` 8 点 2D 高原；`e22..e23` 验证 `w25_e13 + inv_corr_ar_tilt`（`1x/2x`）；`e24..e25` 验证 `w25_e15 + sector_emsplit` 三腿全 EM-Split 合龙（`1x/2x`）；`e26..e27` (`v25`) 验证 `Core risk_on AR + P3 正交 + EM-Split` 完整合成（`1x/2x`）。
+- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 26 全量收割（49/49，零报错零淘汰，累计 821 项，`dry_streak=0/3`）、出具 [`wave_27_report.md`](docs/research_factory/reports/wave_27_report.md) 并派发 Wave 27（50 项：`A9/C10/D8/E23`，78.0% 压测/2D高原/`2x`配对）**：
+  - **Wave 26 核心收割实证与 `health` 体检**：
+    - **Track E（`w25_e15`/`w25_e13`/`w25_e22` 全 6 维压测大满贯 + `w26_e22` 破 10% 年化 + 3×3 2D 高原）**：**`w26_e7`**（`w25_e15 @ 1M`）追平厂史 #1 Sharpe **`2.196`**（`+9.05% / -4.31% / Cal 2.102 / 🟢 GREEN`，`3x` `Shp 2.000`、`100k` `2.128`、`st2018` `2.135` 全通关）；`w25_e15` 3×3 2D 迟滞×带宽高原（`hb 0.25..0.45 × band 0.08..0.16`）**9/9 全线 `Shp >= 2.093`**（`w26_e21` `band=0.16` 达 `Shp 2.192 / 1455 笔`）；**`w26_e22`**（`w25_e13 + inv_corr_ar_tilt`）录 **`+10.04% / -4.88% / Cal 2.059 / Shp 2.147 / 探索 +60.27% / 验证 +47.02% / 🟢 GREEN`**（`2x` `2.053`）；定位 `w26_e26` 回落源于同时在 Core 资产池塞入 Phase 3 稀释权益贝塔（`2024: +10.98%`）。
+    - **Track D（`v24` `risk_on` 根治 `-6.07%` 负相关稀释 bug）**：**`w26_d1`**（`ar_subset='risk_on' + gate=0.25`）一举把 MaxDD 从 `-6.07%` 斩半至 **`-2.83%`**（**`+6.54% / Cal 2.316 / Shp 2.117 / 11/11 / 🟢 GREEN`**，`2x` `Shp 2.077`）；**`w26_d5`**（`+ phase3_ortho`）将相关性压至 **`0.568`**（`Shp 2.024 / -2.83%`）。
+    - **Track C（`w25_c9`/`w25_c11` 6 维压测闭环 + `w26_c9` 线性拥挤缩回撤）**：**`w26_c3`**（`w25_c9 @ 1M`）录 **`+13.17% / -6.57% / Cal 2.006 / Shp 1.739 / 探索 +86.6% / 验证 +62.3% / corr 0.450 / ΔShp +0.2364 / 🟢 GREEN`**（`3x/100k/1M/st2018` 全通）；**`w26_c9`**（`linear_taper`）收紧 MaxDD 至 **`-6.30%` / `corr 0.442`**（`d1+a3+c9` 120d 相关性 **`0.432`**）；证伪 `w26_c11/c12`（原油/白银 LOF 不宜直接放入行业轮动）。
+    - **Track A（`w26_a3` 线性拥挤度刷新 `Shp 1.653`）**：**`w26_a3`**（`w24_a7 + linear_taper 80-100pct`）升至 **`+6.10% / -4.01% / Cal 1.523 / Shp 1.653 / 11/11 / ΔShp +0.1779 / 🟢 GREEN`**（`2x` `1.543`）；`w26_a1`（能源白银）将 MaxDD 深压至 **`-3.24%`（`Cal 1.768`）**。
+  - **已派发 Wave 27（50 项：`A9/C10/D8/E23`，78.0% 压测/高原/`2x`配对）**：
+    - **Track A `v22/v23`（9 项）**：`a1..a5` 为 **`w26_a3`** 补齐 `3x/100k/1M/st2016/st2018` 全 6 维闭环；`a6..a9`（`v23`）验证 Da-Gurun-Warachka 信息离散度 **`trend_quality_mode='id_tilt'`** 及其对 **`comm19_em_split_energy`** 假突破滤噪增益（`1x/2x`）。
+    - **Track C `v21/v22/v23`（10 项）**：`c1..c4` 为 **`w26_c9`** 补齐 `3x/100k/1M/st2018` 压测；`c5..c8` 扫描 **`w25_c9`** `hold_bonus(0.30/0.40) × rebal_band(0.11/0.14)` 4 点 2D 高原；`c9..c10`（`v23`）验证行业腿 **`id_tilt`** 抑制主题脉冲追高（`1x/2x`）。
+    - **Track D `v24`（8 项）**：`d1..d5` 为 **`w26_d1`** 补齐 `3x/100k/1M/2016-10-10债熊/st2018` 全压测闭环；`d6..d7` 测 `ar_corr_gate ∈ {0.20, 0.30}` 1D 高原；`d8` 测 **`w26_d5`** `2016-10-10` 债熊专项压力。
+    - **Track E `v24/v25/v26`（23 项）**：`e1..e4` 为 **`w26_e22`（`10.04%` CAGR）** 补齐 `3x/100k/1M/st2018` 闭环；`e5..e7` 为 **`w26_e21`（`band=0.16`）** 补齐 `2x/3x/1M`；`e8..e15` 在 `w25_e15` 上严格单变量测试 `band=0.14`、`sector_em_phase3`、`core_ar_subset='risk_on'`（无池稀释）与 `sector linear_taper`；`e16..e23`（`v26`）验证 **`tsmom_crowding_mode='linear_taper'`**、双活跃腿 **`id_tilt`**、`w26_e22 + band=0.14` 与 **`Gen-2 Full-Sync`** 无稀释合龙（全 `1x/2x` 配对）。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 26（49 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
-  - `2026-12-09_rf_w26_{a1..a4,c1..c12,d1..d6,e1..e27}`
+- **Quant Research Factory Wave 27（50 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
+  - `2026-12-09_rf_w27_{a1..a9,c1..c10,d1..d8,e1..e23}`
 
 ## 接下来的队列（按优先级）
-1. **[上线模拟盘：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 维持 `TriLeg V1.1` 模拟盘运行与持续跟踪，静待 Wave 26 对 **`w25_e13 / w25_e15 / w25_e22`** 全维压测闭环、2D 高原验证与 `v24/v25` `risk_on` 合龙结果后评估精简 Gen-2 候选。
-2. **[收割 Wave 26（49 项）并出具 Wave 27 阶段战报]**：执行 `ready` → `harvest` → `health`，核验 `w25_e13/e15/e22`、`w25_c9/c11` 全压测闭环与 `d_v24 / e_v25` 突破，推进 Wave 27（满 3 波附战报 `wave_27_report.md`）。
+1. **[上线模拟盘：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 维持 `TriLeg V1.1` 模拟盘运行与持续跟踪，静待 Wave 27 对 **`w26_e22`/`w26_e21`/`w26_d1`/`w26_a3`/`w26_c9`** 全维压测闭环、`id_tilt` 信息离散度过滤与 `Gen-2 Full-Sync` 合龙结果后评估精简 Gen-2 候选。
+2. **[收割 Wave 27（50 项）并推进 Wave 28]**：执行 `ready` → `harvest` → `health`，核验 `w26_e22` 3x/1M 表现、`e10..e23` 单变量合龙胜者与 `id_tilt` 增益，继续推进 Wave 28（非整 3 波，精简 5 行心跳总结）。
 3. **[Mac mini 本地一次性重启]** User 下次回到 Mac mini 旁时执行一次 `launchctl kickstart -k gui/$(id -u)/com.quant.jqsim-runner`，使 PR #91 的孤儿自愈与空闲自热重启正式生效。
 
 

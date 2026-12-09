@@ -1,0 +1,31 @@
+{
+  "job_id": "2026-12-08_rf_w09_c1_c4_treasury_plat_lo_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v9.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "alloc_mode": "hrp",
+    "hrp_cov_mode": "lw_ewma20",
+    "mkt_shield_mode": "binary",
+    "breadth_mode": "none",
+    "shield_park_mode": "treasury_blend",
+    "decorr_penalty": 0.16,
+    "lookback_win": 50,
+    "lookback_win2": 100,
+    "abs_ma_window": 60,
+    "top_k": 3,
+    "vol_scale_target": 0.145,
+    "port_vol_cap": 0.072,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 100,
+    "mkt_bear_cap": 0.45,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track C] w08_c4(Sharpe 1.315/ΔSharpe+0.0603新王) -20%紧高原+2x成本复核 [2026封存]"
+}

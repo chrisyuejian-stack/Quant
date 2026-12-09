@@ -1,11 +1,11 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Antigravity**：已完成 Quant Research Factory **Wave 15 全量收割（47/47，累计 313 项：`1 ⚓ / 244 🔬 / 36 ⚖️ / 32 ❌`，连续 14 波 295 项零报错零拒单）**、**《Wave 13–15 阶段战报》（`docs/research_factory/reports/wave_15_report.md`）** 归档与健康体检（`w15_c8/e12/e3/a10/d4` 全数 `🟢 GREEN`，`--check-legs` 定位出 `0.67~0.73 / AR=0.82` 持续拥挤导致 `AR Z-Score` 钝化盲区，并实证 `px_phase3_etf` 尚未解压至 Mac mini）；在严格遵守 `<= 2025-12-31` 信息防火墙与冻结 Track B 前提下派发 **Wave 16（45 项：`A10/C11/D10/E14`，其中 31 项 / 68.9% 为 `gen-stress` 压测矩阵 + 14 项 `v16`/`v15` 新假设）**。
-- **上一棒 Gemini-Mac**：此前通过 PR #78/#79 交付 **Token 瘦身三件套（`ready` / `BRIEF.md` / `gen-stress`）**、**严格因果拥挤度/衰减体检模块（`engine/crowding_monitor.py`）**、**饱和熔断器（`RESEARCH_SATURATED` / `pause` / `resume`）** 与 **Phase 3 正交资产导出器（`tools/jq_export/export_phase3_orthogonal.py`）**。
+- **Gemini-Mac（数据与工程同步）**：**【Phase 3 正交资产仓已正式在 Mac mini `~/jqsim/data/` 验通上线！】** User 已完成聚宽导出与解压并重启 `MacRunner`，现场 `DataStore` 实测全绿：**`factor_overlay: full`**、总证券 `9,155`、行情标的 `5,688`（新增 **91 只全市场公募 REITs + 48 只全球原油/白银/印度/东南亚/沙特/港股红利/债梯/因子 ETF & LOF = 139 只正交标的**，抽检 `508001.XSHG` / `164824.XSHE` / `501018.XSHG` / `513690.XSHG` 行情与 NAV 均 `True`）；已重置 `saturation_state.json`（`unlock_after_wave=w15`）并修复 45~80 项大波次下 `BRIEF.md` 自动折叠以防 CI 体积超标。**User 决策维持 `TriLeg V1.1` 模拟盘不动，静待 Wave 17–18 融合 `w16_d9`（`-2.87% DD`）+ Phase 3 新资产后再换代对账！**
+- **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 15 全量收割（47/47，累计 313 项：`1 ⚓ / 244 🔬 / 36 ⚖️ / 32 ❌`，连续 14 波 295 项零报错零拒单）**、**《Wave 13–15 阶段战报》（`docs/research_factory/reports/wave_15_report.md`）** 归档与健康体检，并派发 **Wave 16（45 项：`A10/C11/D10/E14`，已全部在 Mac mini 完赛待收割）**。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）

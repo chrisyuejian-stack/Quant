@@ -2,7 +2,7 @@
 
 > 由 `tools/factory_audit.py harvest` 自动生成（严控 < 8 KB，Automation 开局只读本文件 + `STATE.md`，**禁止全量读取** 140+ KB `registry.csv` 或 70+ KB `LEADERBOARD.md`）。
 > 累计已收割：**313** 项 | 最新已收割波次：**w15** | 分布：A:68 / B:48 / C:66 / D:56 / E:75
-> **饱和熔断仪**：🟢 活跃推进中（连续无突破干波：0/3 | 最近突破：w15）
+> **饱和熔断仪**：🟢 活跃推进中（连续无突破干波：0/3 | 最近突破：—）
 > **硬红线**：① Track B 已永久冻结；② 日常任务强制 `end_date <= 2025-12-31`（严禁借 2026 盲测调参）；③ 严禁改动冻结基准 `BENCHMARK_V2`（9年 `+9.24% / -6.22% / Shp 1.597`）；④ 每波 12~60 项，50%+ 算力用于二维高原/2x-3x成本/多资金/多起点打假压测与 Phase 3 新资产。
 
 ## 各活跃赛道现役 Top 3 Champion（Track B 已冻结）
@@ -21,7 +21,7 @@
 | D | `2026-12-08_rf_w09_d3_core_credit_511220_quad` | 🔬 PLATEAU_PENDING | +5.01% | -2.57% | 1.949 | 2.345 | +41.8% | +20.6% | 0.653 | +0.1169 |
 | D | `2026-12-08_rf_w10_d1_w09d3_credit_quad_plat_lo_cost2x` | 🔬 PLATEAU_PENDING | +5.42% | -2.76% | 1.961 | 2.190 | +43.7% | +24.1% | 0.714 | +0.1159 |
 
-## 最新已收割波次 `w15` 摘要（47 项）
+## 最新已收割波次 `w15` 摘要（共 47 项）
 | Run ID | 赛道 | 结论 | 年化 | MaxDD | Calmar | Sharpe | 验证(`23~25`) | ΔSharpe |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | `2026-12-09_rf_w15_e3_w14e8_wcore0p4_wsector0p2` | E | 🔬 PLATEAU_PENDING | +9.84% | -4.40% | 2.239 | 2.137 | +49.8% | +0.1638 |
@@ -40,11 +40,7 @@
 | `2026-12-09_rf_w15_d4_w14d3_covwindow86_cvartiltalpha0p45` | D | 🔬 PLATEAU_PENDING | +7.75% | -4.43% | 1.748 | 2.000 | +33.9% | +0.1219 |
 | `2026-12-09_rf_w15_d8_w14d3_cash1m` | D | 🔬 PLATEAU_PENDING | +7.92% | -4.56% | 1.736 | 1.974 | +38.3% | +0.1331 |
 | `2026-12-09_rf_w15_d3_w14d3_covwindow86_cvartiltalpha0p25` | D | 🔬 PLATEAU_PENDING | +7.64% | -4.53% | 1.687 | 1.956 | +32.1% | +0.1161 |
-| `2026-12-09_rf_w15_e12_trileg_w14_champions_35_40_25` | E | 🔬 PLATEAU_PENDING | +9.64% | -4.11% | 2.343 | 2.103 | +50.5% | +0.1533 |
-| `2026-12-09_rf_w15_e13_trileg_cross_leg_ar_guard` | E | 🔬 PLATEAU_PENDING | +10.01% | -4.56% | 2.195 | 2.099 | +52.0% | +0.1609 |
-| `2026-12-09_rf_w15_e2_w14e8_wcore0p3_wsector0p28` | E | 🔬 PLATEAU_PENDING | +10.32% | -4.67% | 2.207 | 2.092 | +54.2% | +0.1646 |
-| `2026-12-09_rf_w15_e11_w14e7_cash100k` | E | 🔬 PLATEAU_PENDING | +9.60% | -4.32% | 2.221 | 2.083 | +49.5% | +0.1599 |
-> 其余 27 项均为 `🔬 PLATEAU_PENDING`，精准检索：`rg "w15_" docs/research_factory/registry.csv`
+> _已折叠其余 31 项压测/变体（本波总计失败/淘汰 0 项；如需单个明细请用 `rg <run_id> docs/research_factory/registry.csv`）。_
 
 ## 近两波待压测闭环候选（65 项）
 - `2026-12-09_rf_w15_e3_w14e8_wcore0p4_wsector0p2` (E): +9.84% / -4.40% / Shp 2.137 (`track_e_trileg_portfolio_v13.py`)

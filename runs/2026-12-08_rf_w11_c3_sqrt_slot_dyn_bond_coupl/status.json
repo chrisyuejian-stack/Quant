@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_c3_sqrt_slot_dyn_bond_coupl",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "47c93b9",
+  "updated_at": "2026-12-09T02:19:28Z",
+  "finished_at": "2026-12-09T02:19:28Z",
+  "elapsed_seconds": 3.93,
+  "total_return_pct": 178.49,
+  "max_drawdown_pct": -11.68
+}

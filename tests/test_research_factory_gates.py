@@ -1786,4 +1786,54 @@ def test_wave25_v22_v23_v24_guards():
     assert ar_e > 0.80 and 0.77 <= sc_e <= 0.79
 
 
+def test_wave26_v24_v25_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(2626)
+    n_d = 340
+    dates_d = pd.bdate_range('2022-01-03', periods=n_d)
+    common = rng.normal(0.0, 0.012, size=n_d)
+    rets_mix = pd.DataFrame({
+        '510300.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '510500.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '513500.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '511260.XSHG': -0.8 * common + rng.normal(0.0, 0.001, size=n_d),
+        '511090.XSHG': -0.8 * common + rng.normal(0.0, 0.001, size=n_d),
+        '518880.XSHG': -0.7 * common + rng.normal(0.0, 0.002, size=n_d),
+    }, index=dates_d)
+
+    p_d = FACTORY_DIR / 'track_d_core_next_v24.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v24_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    trim_all, _, _ = mod_d._compute_soft_absorption_trim(
+        rets_mix, corr_win=60, z_win=252, z_thresh=-10.0, soft_floor=0.99, hard_floor=0.999, corr_gate=0.35, ar_subset='all'
+    )
+    trim_ro, ar_ro, _ = mod_d._compute_soft_absorption_trim(
+        rets_mix, corr_win=60, z_win=252, z_thresh=-10.0, soft_floor=0.99, hard_floor=0.999, corr_gate=0.35, ar_subset='risk_on'
+    )
+    assert trim_all == 0.0
+    assert ar_ro > 0.85 and trim_ro >= 0.25
+
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v25.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v25_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    assert '511580.XSHG' in mod_e.RATE_BOND_CODES
+    em_en_codes = {c for _, cs in mod_e.TSMOM_BUCKETS_PHASE3_EM_ENERGY for c in cs}
+    assert {'501018.XSHG', '161129.XSHE', '161226.XSHE'}.issubset(em_en_codes)
+    trim_e_all, _, _ = mod_e._compute_core_soft_absorption_trim(
+        rets_mix, corr_win=60, z_win=252, z_thresh=-10.0, soft_floor=0.99, hard_floor=0.999, corr_gate=0.35, ar_subset='all'
+    )
+    trim_e_ro, ar_e_ro, _ = mod_e._compute_core_soft_absorption_trim(
+        rets_mix, corr_win=60, z_win=252, z_thresh=-10.0, soft_floor=0.99, hard_floor=0.999, corr_gate=0.35, ar_subset='risk_on'
+    )
+    assert trim_e_all == 0.0
+    assert ar_e_ro > 0.85 and trim_e_ro >= 0.25
+
+
 

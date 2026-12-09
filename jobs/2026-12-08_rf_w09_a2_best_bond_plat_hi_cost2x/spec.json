@@ -1,0 +1,28 @@
+{
+  "job_id": "2026-12-08_rf_w09_a2_best_bond_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v9.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "best_bond_single",
+    "max_bond_slots": 0,
+    "trend_windows": "60,120,240",
+    "vol_mode": "ewma30",
+    "trend_mode": "continuous_z",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 6,
+    "ortho_cn_tilt": 0.42,
+    "concentrate_alpha": 0.55,
+    "target_vol_ann": 0.078,
+    "max_single_weight": 0.3,
+    "rebal_band": 0.03,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track A] w08_a4单槽债券动态轮动 +20%宽松高原+2x成本复核 [2026封存]"
+}

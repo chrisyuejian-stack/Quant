@@ -702,3 +702,95 @@ def test_wave8_v8_and_track_e_v7_guards():
     w_e_sec = mod_e._solve_sector_hrp_weights(sec_rets, hrp_cov_mode='lw_ewma20')
     assert w_e_sec['510880.XSHG'] > w_e_sec['512480.XSHG']
 
+
+def test_wave9_v9_and_track_e_v8_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(909)
+
+    # Track A v9: max_bond_slots=2 caps bonds inside top-5 so commodities/gold keep >=3 slots
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v9.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v9_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    pos_cands = ['511260.XSHG', '511220.XSHG', '511090.XSHG', '511010.XSHG', '518880.XSHG', '159985.XSHE', '513500.XSHG']
+    ranks = {c: 10.0 - i for i, c in enumerate(pos_cands)}
+    picked = mod_a._pick_top_k_with_bond_cap(pos_cands, ranks, top_k=5, max_bond_slots=2)
+    assert len(picked) == 5
+    assert len(picked & mod_a.BOND_CODE_SET) == 2
+    assert {'518880.XSHG', '159985.XSHE', '513500.XSHG'}.issubset(picked)
+
+    # Track B v9: qarp_cashcow, qarp_skip20_qmj, qarp_growth_skip20
+    p_b = FACTORY_DIR / 'track_b_ortho_alpha_v9.py'
+    spec_b = importlib.util.spec_from_file_location('track_b_v9_mod', str(p_b))
+    mod_b = importlib.util.module_from_spec(spec_b)
+    assert spec_b and spec_b.loader
+    spec_b.loader.exec_module(mod_b)
+
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=160)
+    rets_b = rng.normal(0.0005, 0.02, size=(160, len(codes) + 1))
+    piv = pd.DataFrame(10.0 * np.exp(np.cumsum(rets_b, axis=0)), index=dates, columns=codes + ['000300.XSHG'])
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 400, len(codes)),
+        'pe_ratio': rng.uniform(8, 32, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'pcf_ratio': rng.uniform(5.0, 30.0, len(codes)),
+        'dividend_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(8.0, 25.0, len(codes)),
+        'roa': rng.uniform(3.0, 15.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'debt_to_assets': rng.uniform(20.0, 70.0, len(codes)),
+        'inc_net_profit_to_shareholders_year_on_year': rng.uniform(-10.0, 60.0, len(codes)),
+    })
+    for fam in ('qarp_cashcow', 'qarp_skip20_qmj', 'qarp_growth_skip20'):
+        scores = mod_b._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+
+    # Track C v9: treasury_blend / allweather_blend idle cash splitters + sqrt_slot
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v9.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v9_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    t_w, g_w, s_w = mod_c._resolve_park_allocation(0.50, 'allweather_blend', True, True, True, True)
+    assert abs(t_w - 0.20) < 1e-6 and abs(g_w - 0.10) < 1e-6 and abs(s_w - 0.20) < 1e-6
+    assert mod_c._calc_breadth_mult(1, 3, 'sqrt_slot') < 1.0
+
+    # Track D v9: separate rate/credit bond caps & true HRP non-degeneracy
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    p_d = FACTORY_DIR / 'track_d_core_next_v9.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v9_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v9 HRP degenerated: {w_d}'
+    tw = {'511260.XSHG': 0.36, '511220.XSHG': 0.20, '510300.XSHG': 0.20}
+    mod_d._cap_bond_sleeves(tw, max_rate=0.30, max_credit=0.16, max_total=0.38)
+    assert tw['511260.XSHG'] + tw['511220.XSHG'] <= 0.38 + 1e-9
+
+    # Track E v8: dual_speed_agree + best_bond_single + true Core/Sector HRP
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v8.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v8_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v8 Core HRP degenerated: {w_e}'
+    px_up = pd.Series(100.0 * np.exp(np.cumsum(np.full(260, 0.001))))
+    sc_agree, _ = mod_e._calc_trend_score(px_up, [24, 60, 120, 240], 0.12, 'dual_speed_agree')
+    sc_cont, _ = mod_e._calc_trend_score(px_up, [24, 60, 120, 240], 0.12, 'continuous_z')
+    assert sc_agree >= sc_cont > 0.0
+
+

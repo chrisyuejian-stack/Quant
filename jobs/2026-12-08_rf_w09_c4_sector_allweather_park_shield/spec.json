@@ -1,0 +1,30 @@
+{
+  "job_id": "2026-12-08_rf_w09_c4_sector_allweather_park_shield",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v9.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "rot_mode": "decorr_excess_sharpe",
+    "alloc_mode": "hrp",
+    "hrp_cov_mode": "lw_ewma20",
+    "mkt_shield_mode": "binary",
+    "breadth_mode": "none",
+    "shield_park_mode": "allweather_blend",
+    "decorr_penalty": 0.2,
+    "lookback_win": 60,
+    "lookback_win2": 120,
+    "abs_ma_window": 72,
+    "top_k": 3,
+    "vol_scale_target": 0.16,
+    "port_vol_cap": 0.08,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 120,
+    "mkt_bear_cap": 0.5
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave09 Track C] 全天候危机避风港(40% 511260>MA60 + 20% 518880黄金>MA60 + 余短融)对冲2022滞胀 [2026封存]"
+}

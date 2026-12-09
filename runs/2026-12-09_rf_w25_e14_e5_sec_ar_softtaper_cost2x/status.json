@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w25_e14_e5_sec_ar_softtaper_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "a30c88f",
+  "updated_at": "2026-12-09T19:30:20Z",
+  "finished_at": "2026-12-09T19:30:20Z",
+  "elapsed_seconds": 33.57,
+  "total_return_pct": 123.26,
+  "max_drawdown_pct": -4.74
+}

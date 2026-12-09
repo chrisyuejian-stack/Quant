@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_audit_static_01_same_vol_45_25_20_10",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "9acb524",
+  "updated_at": "2026-12-09T14:34:01Z",
+  "finished_at": "2026-12-09T14:34:01Z",
+  "elapsed_seconds": 2.06,
+  "total_return_pct": 61.36,
+  "max_drawdown_pct": -3.85
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_audit_static_03_allweather_static",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "9acb524",
+  "updated_at": "2026-12-09T14:34:20Z",
+  "finished_at": "2026-12-09T14:34:20Z",
+  "elapsed_seconds": 1.06,
+  "total_return_pct": 94.84,
+  "max_drawdown_pct": -5.62
+}

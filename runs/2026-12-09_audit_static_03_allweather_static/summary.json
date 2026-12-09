@@ -1,0 +1,131 @@
+{
+  "total_return_pct": 94.84,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 39.3,
+  "annualized_return_pct": 7.73,
+  "max_drawdown_pct": -5.62,
+  "max_drawdown_date": "2020-03-19",
+  "calmar_ratio": 1.375,
+  "max_underwater_days": 254,
+  "sharpe_rf0": 1.456,
+  "sharpe_rf04": 0.688,
+  "final_value": 487104.25,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 6.96,
+      "benchmark_pct": 21.78,
+      "excess_pct": -14.82,
+      "max_dd_pct": -2.32
+    },
+    "2018": {
+      "strategy_pct": -0.55,
+      "benchmark_pct": -25.31,
+      "excess_pct": 24.76,
+      "max_dd_pct": -4.67
+    },
+    "2019": {
+      "strategy_pct": 14.86,
+      "benchmark_pct": 36.07,
+      "excess_pct": -21.21,
+      "max_dd_pct": -2.86
+    },
+    "2020": {
+      "strategy_pct": 12.07,
+      "benchmark_pct": 27.21,
+      "excess_pct": -15.14,
+      "max_dd_pct": -5.62
+    },
+    "2021": {
+      "strategy_pct": 2.91,
+      "benchmark_pct": -5.2,
+      "excess_pct": 8.11,
+      "max_dd_pct": -3.73
+    },
+    "2022": {
+      "strategy_pct": 1.58,
+      "benchmark_pct": -21.63,
+      "excess_pct": 23.21,
+      "max_dd_pct": -3.26
+    },
+    "2023": {
+      "strategy_pct": 7.62,
+      "benchmark_pct": -11.38,
+      "excess_pct": 19.0,
+      "max_dd_pct": -2.13
+    },
+    "2024": {
+      "strategy_pct": 11.98,
+      "benchmark_pct": 14.68,
+      "excess_pct": -2.7,
+      "max_dd_pct": -2.95
+    },
+    "2025": {
+      "strategy_pct": 12.95,
+      "benchmark_pct": 17.66,
+      "excess_pct": -4.71,
+      "max_dd_pct": -2.35
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 12.44,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.95
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 21.06,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -2.35
+    }
+  },
+  "trades": {
+    "count": 49,
+    "total_fee": 68.38,
+    "realized_pnl": 52444.04,
+    "buy_count": 29,
+    "sell_count": 20,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/benchmark_static_alloc_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "preset": "allweather_static",
+    "rebal_every_months": 6
+  },
+  "elapsed_seconds": 1.06,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "strategy_meta": {
+    "name": "Static Investable Benchmarks v1 (GPT Audit #1)",
+    "category": "factory_benchmark"
+  },
+  "job_id": "2026-12-09_audit_static_03_allweather_static",
+  "code_sha": "9acb524",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

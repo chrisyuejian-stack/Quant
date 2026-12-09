@@ -1,0 +1,11 @@
+{
+  "job_id": "2026-12-09_audit_v11_clean_fix_17_25",
+  "status": "failed",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "9acb524",
+  "updated_at": "2026-12-09T14:34:39Z",
+  "finished_at": "2026-12-09T14:34:39Z",
+  "error": "all the input array dimensions except for the concatenation axis must match exactly, but along dimension 0, the array at index 0 has size 75 and the array at index 4 has size 68",
+  "traceback": "Traceback (most recent call last):\n  File \"/Users/chrisyuejianchen/jqsim/Quant/runner/mac_runner.py\", line 573, in execute_job\n        if extra:\n    \n    ...<12 lines>...\n            claim_resp = cf.claim_job(job_id, host=host, pid=pid, code_sha=code_sha, spec=spec)\n    \n  File \"/Users/chrisyuejianchen/jqsim/Quant/engine/backtester.py\", line 348, in run_backtest\n    func(rt.context)\n    ~~~~^^^^^^^^^^^^\n  File \"/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_audit_fix_ab.py\", line 1378, in on_monthly\n    _compute_tsmom_targets(context, cur)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_audit_fix_ab.py\", line 1096, in _compute_tsmom_targets\n    mat = np.column_stack([rets_map[c] for c in codes])\n  File \"/Users/chrisyuejianchen/jqsim/.venv/lib/python3.13/site-packages/numpy/lib/_shape_base_impl.py\", line 648, in column_stack\n    return _nx.concatenate(arrays, 1)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^\nValueError: all the input array dimensions except for the concatenation axis must match exactly, but along dimension 0, the array at index 0 has size 75 and the array at index 4 has size 68\n"
+}

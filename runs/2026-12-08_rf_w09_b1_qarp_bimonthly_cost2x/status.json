@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_b1_qarp_bimonthly_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "ed6ecc2",
+  "updated_at": "2026-12-09T00:20:40Z",
+  "finished_at": "2026-12-09T00:20:40Z",
+  "elapsed_seconds": 3.41,
+  "total_return_pct": 51.62,
+  "max_drawdown_pct": -16.1
+}

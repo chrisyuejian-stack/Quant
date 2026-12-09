@@ -1,0 +1,144 @@
+{
+  "total_return_pct": 3.57,
+  "benchmark_return_pct": -13.73,
+  "excess_return_pct": 20.06,
+  "annualized_return_pct": 3.9,
+  "max_drawdown_pct": -4.07,
+  "max_drawdown_date": "2026-02-02",
+  "calmar_ratio": 0.957,
+  "max_underwater_days": 205,
+  "sharpe_rf0": 0.723,
+  "sharpe_rf04": -0.004,
+  "final_value": 258935.5,
+  "trading_days": 224,
+  "annual": {
+    "2026": {
+      "strategy_pct": 3.57,
+      "benchmark_pct": -13.73,
+      "excess_pct": 17.31,
+      "max_dd_pct": -4.07
+    }
+  },
+  "segments": {
+    "bull_2024_2026": {
+      "start": "2026-01-05",
+      "end": "2026-08-14",
+      "strategy_pct": 2.55,
+      "benchmark_pct": 0.78,
+      "max_dd_pct": -4.07
+    }
+  },
+  "trades": {
+    "count": 142,
+    "total_fee": 131.94,
+    "realized_pnl": 5071.33,
+    "buy_count": 73,
+    "sell_count": 69,
+    "error_count": 0,
+    "warn_count": 3
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_e_trileg_portfolio_v10.py",
+  "start_date": "2026-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.35,
+    "w_tsmom": 0.45,
+    "w_sector": 0.2,
+    "core_include_commodity_quad": true,
+    "core_include_credit_quad": true,
+    "core_max_long_bond": 0.3,
+    "core_max_credit_bond": 0.16,
+    "core_max_total_bond": 0.38,
+    "core_corr_guard_mode": "downside_days",
+    "core_corr_exclude_commodities": true,
+    "core_corr_thresh": 0.3,
+    "core_corr_trim": 0.3,
+    "tsmom_universe_mode": "comm11_credit",
+    "tsmom_bond_bucket_mode": "best_bond_single",
+    "tsmom_bond_hurdle_mode": "excess_short_bond",
+    "tsmom_bond_hurdle_win": 60,
+    "tsmom_trend_windows": "24,60,120,240",
+    "tsmom_trend_mode": "dual_speed_agree",
+    "tsmom_concentrate_alpha": 0.5,
+    "tsmom_target_vol": 0.075,
+    "tsmom_select_top_k": 5,
+    "sector_hrp_cov_mode": "lw_ewma20",
+    "sector_breadth_mode": "none",
+    "sector_shield_park_mode": "allweather_dyn_bond"
+  },
+  "elapsed_seconds": 1.65,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track E: 全 ETF 三腿正交母组合 v10",
+    "category": "factory_track_e"
+  },
+  "job_id": "2026-12-09_rf_vault_07_w11e4_2026",
+  "code_sha": "55458ef",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

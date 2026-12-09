@@ -1259,3 +1259,75 @@ def test_wave14_v14_and_track_e_v13_guards():
     assert w_skew['POS.XSHG'] > w_skew['NEG.XSHG']
 
 
+def test_wave15_v15_and_track_e_v14_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1515)
+
+    # Track A v15: causal turnover crowding taper penalizes 5x turnover surge & Phase3 REIT universe defined
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v15.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v15_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    dates_a = pd.bdate_range('2022-01-03', periods=280)
+    m_steady = pd.Series(rng.uniform(1e8, 1.2e8, size=280), index=dates_a)
+    m_surge = pd.Series(np.concatenate([rng.uniform(1e8, 1.2e8, size=250), np.full(30, 6e8)]), index=dates_a)
+    mults_a = mod_a._compute_causal_crowding_mults({'A.XSHG': m_steady, 'B.XSHG': m_surge}, hist_win=252, min_periods=60, pct_thresh=90.0, penalty=0.60)
+    assert mults_a['A.XSHG'] == 1.0 and abs(mults_a['B.XSHG'] - 0.60) < 1e-9
+    p3_codes = {c for _, cands in mod_a.UNIVERSE_NON_BOND_PHASE3_REIT for c in cands}
+    assert {'508056.XSHG', '180101.XSHE', '164824.XSHE', '501018.XSHG'}.issubset(p3_codes)
+
+    # Track C v15: causal crowding flags + absorption brake triggers when crisis correlation spikes
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v15.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v15_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    flags_c = mod_c._compute_sector_crowding_flags({'A.XSHG': m_steady, 'B.XSHG': m_surge}, hist_win=252, min_periods=60, pct_thresh=90.0)
+    assert 'B.XSHG' in flags_c and 'A.XSHG' not in flags_c
+    n_c = 340
+    dates_c = pd.bdate_range('2022-01-03', periods=n_c)
+    r_c = rng.normal(0.0002, 0.01, size=(n_c, 3))
+    sh_c = rng.normal(-0.002, 0.025, size=65)
+    r_c[-65:, :] = sh_c[:, None] + rng.normal(0.0, 0.002, size=(65, 3))
+    px_c_map = {
+        f'S{i}.XSHG': pd.Series(100.0 * np.exp(np.cumsum(r_c[:, i])), index=dates_c)
+        for i in range(3)
+    }
+    assert mod_c._compute_sector_absorption_mult(px_c_map, corr_win=60, z_win=252, z_thresh=1.50, corr_thresh=0.70, cap_mult=0.75) == 0.75
+
+    # Track D v15: true HRP + absorption spike detector
+    p_d = FACTORY_DIR / 'track_d_core_next_v15.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v15_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(72, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, alloc_mode='hrp_cvar_tilt')
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v15 HRP degenerated: {w_d}'
+    shock_df = pd.DataFrame(r_c, index=dates_c, columns=['510300.XSHG', '510500.XSHG', '513500.XSHG'])
+    trig_d, ar_d, z_d = mod_d._check_absorption_spike(shock_df, corr_win=60, z_win=252, z_thresh=1.40, ar_floor=0.60, ar_hard_floor=0.78)
+    assert trig_d is True and ar_d > 0.85 and z_d >= 1.40
+
+    # Track E v14: Core/TSMOM HRP non-degeneracy + cross-leg cluster caps
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v14.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v14_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, alloc_mode='hrp_cvar_tilt')
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v14 Core HRP degenerated: {w_e}'
+    w_ts = mod_e._solve_tsmom_hrp_weights(
+        {c: rets_d[c].values for c in ('510300.XSHG', '511260.XSHG', '518880.XSHG')},
+        {'510300.XSHG': 0.8, '511260.XSHG': 0.8, '518880.XSHG': 0.8},
+        0.20,
+        0.26,
+    )
+    assert w_ts['511260.XSHG'] > w_ts['510300.XSHG']

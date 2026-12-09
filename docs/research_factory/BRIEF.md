@@ -1,7 +1,7 @@
 # Quant Research Factory — 极简启动简报（BRIEF）
 
 > 由 `tools/factory_audit.py harvest` 自动生成（严控 < 8 KB，Automation 开局只读本文件 + `STATE.md`，**禁止全量读取** 140+ KB `registry.csv` 或 70+ KB `LEADERBOARD.md`）。
-> 累计已收割：**246** 项 | 最新已收割波次：**w13** | 分布：A:53 / B:48 / C:52 / D:40 / E:53
+> 累计已收割：**266** 项 | 最新已收割波次：**w14** | 分布：A:57 / B:48 / C:56 / D:44 / E:61
 > **硬红线**：① Track B 已永久冻结；② 日常任务强制 `end_date <= 2025-12-31`（严禁借 2026 盲测调参）；③ 严禁改动冻结基准 `BENCHMARK_V2`（9年 `+9.24% / -6.22% / Shp 1.597`）；④ 每波 12~60 项，50%+ 算力用于二维高原/2x-3x成本/多资金/多起点打假压测与 Phase 3 新资产。
 
 ## 各活跃赛道现役 Top 3 Champion（Track B 已冻结）
@@ -20,38 +20,39 @@
 | D | `2026-12-08_rf_w09_d3_core_credit_511220_quad` | 🔬 PLATEAU_PENDING | +5.01% | -2.57% | 1.949 | 2.345 | +41.8% | +20.6% | 0.653 | +0.1169 |
 | D | `2026-12-08_rf_w10_d1_w09d3_credit_quad_plat_lo_cost2x` | 🔬 PLATEAU_PENDING | +5.42% | -2.76% | 1.961 | 2.190 | +43.7% | +24.1% | 0.714 | +0.1159 |
 
-## 最新已收割波次 `w13` 摘要（19 项）
+## 最新已收割波次 `w14` 摘要（20 项）
 | Run ID | 赛道 | 结论 | 年化 | MaxDD | Calmar | Sharpe | 验证(`23~25`) | ΔSharpe |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| `2026-12-09_rf_w13_a1_w12a3_plat_lo_cost2x` | A | 🔬 PLATEAU_PENDING | +7.40% | -7.37% | 1.003 | 1.554 | +35.6% | +0.1883 |
-| `2026-12-09_rf_w13_a2_w12a3_plat_hi_cost2x` | A | 🔬 PLATEAU_PENDING | +9.12% | -6.94% | 1.314 | 1.518 | +46.1% | +0.1856 |
-| `2026-12-09_rf_w13_a3_w12a4_cluster_plat_lo_cost2x` | A | 🔬 PLATEAU_PENDING | +6.21% | -4.53% | 1.369 | 1.681 | +24.9% | +0.1607 |
-| `2026-12-09_rf_w13_a4_cta_split_eujp_convbond` | A | 🔬 PLATEAU_PENDING | +7.87% | -5.91% | 1.331 | 1.456 | +38.8% | +0.1591 |
-| `2026-12-09_rf_w13_a5_cta_fast_break_guard` | A | 🔬 PLATEAU_PENDING | +8.13% | -7.16% | 1.137 | 1.480 | +41.5% | +0.1769 |
-| `2026-12-09_rf_w13_c1_w12c4_downside_plat_lo_cost2x` | C | 🔬 PLATEAU_PENDING | +10.64% | -7.85% | 1.355 | 1.355 | +62.0% | +0.0645 |
-| `2026-12-09_rf_w13_c2_w12c4_downside_plat_hi_cost2x` | C | 🔬 PLATEAU_PENDING | +9.57% | -13.15% | 0.728 | 1.059 | +40.0% | +0.0117 |
-| `2026-12-09_rf_w13_c3_sector_vol_spike_crisis_shield` | C | 🔬 PLATEAU_PENDING | +13.13% | -10.08% | 1.304 | 1.476 | +85.7% | +0.1079 |
-| `2026-12-09_rf_w13_c4_sector_excess_sortino_rank` | C | 🔬 PLATEAU_PENDING | +12.80% | -10.61% | 1.207 | 1.438 | +84.3% | +0.0947 |
-| `2026-12-09_rf_w13_d1_w12d2_reinvest58_hi_clean` | D | 🔬 PLATEAU_PENDING | +7.96% | -4.67% | 1.704 | 1.948 | +39.8% | +0.1305 |
-| `2026-12-09_rf_w13_d2_core_downside_semi_hrp` | D | ⚖️ HOLD | +7.12% | -6.08% | 1.171 | 1.666 | +33.8% | +0.0881 |
-| `2026-12-09_rf_w13_d3_core_bond_bear_duration_taper` | D | 🔬 PLATEAU_PENDING | +7.80% | -4.67% | 1.672 | 1.896 | +40.1% | +0.1093 |
-| `2026-12-09_rf_w13_d4_core_crisis_vol_midmonth_brake` | D | ⚖️ HOLD | +7.69% | -5.41% | 1.422 | 1.905 | +40.1% | +0.1159 |
-| `2026-12-09_rf_w13_e1_w12e4_plat_lo_cost2x` | E | 🔬 PLATEAU_PENDING | +8.11% | -4.27% | 1.900 | 1.966 | +36.3% | +0.1213 |
-| `2026-12-09_rf_w13_e2_w12e4_plat_hi_cost2x` | E | 🔬 PLATEAU_PENDING | +9.18% | -4.88% | 1.880 | 1.887 | +43.4% | +0.1304 |
-| `2026-12-09_rf_w13_e3_w12e4_100k_scale` | E | 🔬 PLATEAU_PENDING | +9.45% | -4.42% | 2.138 | 2.058 | +48.8% | +0.1487 |
-| `2026-12-09_rf_w13_e4_trileg_d111_a123_c124_35_45_20` | E | 🔬 PLATEAU_PENDING | +9.70% | -4.49% | 2.158 | 2.059 | +49.0% | +0.1550 |
-| `2026-12-09_rf_w13_e5_trileg_d111_a123_c124_30_45_25` | E | 🔬 PLATEAU_PENDING | +10.01% | -4.63% | 2.163 | 2.053 | +51.6% | +0.1570 |
-| `2026-12-09_rf_w13_e6_w12e4_start2018_sensitivity` | E | 🔬 PLATEAU_PENDING | +8.80% | -4.76% | 1.848 | 1.891 | +41.1% | +0.1153 |
+| `2026-12-09_rf_w14_a1_w12a4_cluster_plat_hi_cost2x` | A | 🔬 PLATEAU_PENDING | +8.04% | -7.00% | 1.148 | 1.530 | +40.6% | +0.1451 |
+| `2026-12-09_rf_w14_a2_cta_split_cb_cluster_caps` | A | 🔬 PLATEAU_PENDING | +8.48% | -5.72% | 1.484 | 1.653 | +42.8% | +0.1825 |
+| `2026-12-09_rf_w14_a3_cta_herp_budget_alloc` | A | 🔬 PLATEAU_PENDING | +7.48% | -4.15% | 1.803 | 1.606 | +34.6% | +0.1855 |
+| `2026-12-09_rf_w14_a4_cta_moskowitz_excess_cash` | A | 🔬 PLATEAU_PENDING | +9.00% | -6.10% | 1.475 | 1.588 | +49.1% | +0.2049 |
+| `2026-12-09_rf_w14_c1_w12c4_safe_hi_cost2x` | C | 🔬 PLATEAU_PENDING | +12.61% | -15.30% | 0.824 | 1.312 | +86.3% | +0.0570 |
+| `2026-12-09_rf_w14_c2_sector_tight_volcap70` | C | 🔬 PLATEAU_PENDING | +10.21% | -10.83% | 0.942 | 1.290 | +67.1% | +0.0458 |
+| `2026-12-09_rf_w14_c3_sector_downside_vol_brake` | C | 🔬 PLATEAU_PENDING | +12.77% | -9.45% | 1.352 | 1.455 | +81.7% | +0.1031 |
+| `2026-12-09_rf_w14_c4_sector_panoramic23_expand` | C | 🔬 PLATEAU_PENDING | +11.72% | -9.41% | 1.245 | 1.336 | +64.8% | +0.0609 |
+| `2026-12-09_rf_w14_d1_w13d1_plat_lo_cost2x` | D | ⚖️ HOLD | +7.32% | -4.73% | 1.548 | 1.792 | +35.9% | +0.0955 |
+| `2026-12-09_rf_w14_d2_w13d1_100k_scale` | D | 🔬 PLATEAU_PENDING | +7.49% | -4.68% | 1.601 | 1.868 | +38.4% | +0.1124 |
+| `2026-12-09_rf_w14_d3_core_hrp_cvar95_tilt` | D | 🔬 PLATEAU_PENDING | +7.80% | -4.52% | 1.725 | 1.963 | +37.9% | +0.1310 |
+| `2026-12-09_rf_w14_d4_core_confirmed_bond_bear_taper` | D | 🔬 PLATEAU_PENDING | +7.91% | -4.68% | 1.691 | 1.915 | +40.2% | +0.1213 |
+| `2026-12-09_rf_w14_e1_w13e5_plat_lo_cost2x` | E | 🔬 PLATEAU_PENDING | +8.41% | -4.57% | 1.839 | 1.918 | +39.1% | +0.1232 |
+| `2026-12-09_rf_w14_e2_w13e5_plat_hi_cost2x` | E | 🔬 PLATEAU_PENDING | +9.26% | -5.09% | 1.820 | 1.844 | +41.8% | +0.1333 |
+| `2026-12-09_rf_w14_e3_w13e5_100k_scale` | E | 🔬 PLATEAU_PENDING | +9.64% | -4.61% | 2.089 | 2.005 | +50.4% | +0.1480 |
+| `2026-12-09_rf_w14_e4_w13e5_start2018_sensitivity` | E | 🔬 PLATEAU_PENDING | +8.80% | -4.76% | 1.846 | 1.803 | +40.3% | +0.1084 |
+| `2026-12-09_rf_w14_e5_w13e4_plat_lo_cost2x` | E | 🔬 PLATEAU_PENDING | +8.44% | -4.38% | 1.927 | 1.973 | +39.1% | +0.1291 |
+| `2026-12-09_rf_w14_e6_w13e4_plat_hi_cost2x` | E | 🔬 PLATEAU_PENDING | +9.05% | -5.03% | 1.800 | 1.872 | +41.4% | +0.1327 |
+| `2026-12-09_rf_w14_e7_trileg_d131_a123_c124_35_45_20` | E | 🔬 PLATEAU_PENDING | +9.92% | -4.40% | 2.253 | 2.118 | +50.7% | +0.1666 |
+| `2026-12-09_rf_w14_e8_trileg_d131_a123_c124_35_40_25` | E | 🔬 PLATEAU_PENDING | +10.14% | -4.56% | 2.225 | 2.118 | +52.5% | +0.1646 |
 
-## 近两波待压测闭环候选（30 项）
-- `2026-12-08_rf_w12_e3_w11e4_100k_scale` (E): +8.61% / -4.11% / Shp 2.147 (`track_e_trileg_portfolio_v11.py`)
-- `2026-12-08_rf_w12_e4_trileg_d111_a104_c114_35_45_20` (E): +9.81% / -4.53% / Shp 2.099 (`track_e_trileg_portfolio_v11.py`)
+## 近两波待压测闭环候选（36 项）
+- `2026-12-09_rf_w14_e7_trileg_d131_a123_c124_35_45_20` (E): +9.92% / -4.40% / Shp 2.118 (`track_e_trileg_portfolio_v13.py`)
+- `2026-12-09_rf_w14_e8_trileg_d131_a123_c124_35_40_25` (E): +10.14% / -4.56% / Shp 2.118 (`track_e_trileg_portfolio_v13.py`)
 - `2026-12-09_rf_w13_e4_trileg_d111_a123_c124_35_45_20` (E): +9.70% / -4.49% / Shp 2.059 (`track_e_trileg_portfolio_v12.py`)
 - `2026-12-09_rf_w13_e3_w12e4_100k_scale` (E): +9.45% / -4.42% / Shp 2.058 (`track_e_trileg_portfolio_v12.py`)
 - `2026-12-09_rf_w13_e5_trileg_d111_a123_c124_30_45_25` (E): +10.01% / -4.63% / Shp 2.053 (`track_e_trileg_portfolio_v12.py`)
-- `2026-12-08_rf_w12_e1_w11e4_plat_lo_cost2x` (E): +7.25% / -4.16% / Shp 1.996 (`track_e_trileg_portfolio_v11.py`)
+- `2026-12-09_rf_w14_e3_w13e5_100k_scale` (E): +9.64% / -4.61% / Shp 2.005 (`track_e_trileg_portfolio_v13.py`)
+- `2026-12-09_rf_w14_e5_w13e4_plat_lo_cost2x` (E): +8.44% / -4.38% / Shp 1.973 (`track_e_trileg_portfolio_v13.py`)
 - `2026-12-09_rf_w13_e1_w12e4_plat_lo_cost2x` (E): +8.11% / -4.27% / Shp 1.966 (`track_e_trileg_portfolio_v12.py`)
-- `2026-12-09_rf_w13_d1_w12d2_reinvest58_hi_clean` (D): +7.96% / -4.67% / Shp 1.948 (`track_d_core_next_v13.py`)
 
 ## 省 Token 快捷指令
 - 1 秒门卫检查：`python3 tools/factory_audit.py ready`

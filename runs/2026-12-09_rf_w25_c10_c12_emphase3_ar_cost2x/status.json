@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w25_c10_c12_emphase3_ar_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "edfd88b",
+  "updated_at": "2026-12-09T19:19:55Z",
+  "finished_at": "2026-12-09T19:19:55Z",
+  "elapsed_seconds": 34.09,
+  "total_return_pct": 181.86,
+  "max_drawdown_pct": -6.8
+}

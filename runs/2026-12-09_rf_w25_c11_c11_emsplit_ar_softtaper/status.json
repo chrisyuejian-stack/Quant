@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w25_c11_c11_emsplit_ar_softtaper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "edfd88b",
+  "updated_at": "2026-12-09T19:20:34Z",
+  "finished_at": "2026-12-09T19:20:34Z",
+  "elapsed_seconds": 32.18,
+  "total_return_pct": 177.61,
+  "max_drawdown_pct": -6.57
+}

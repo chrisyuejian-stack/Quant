@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w14_d4_core_confirmed_bond_bear_taper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "0818154",
+  "updated_at": "2026-12-09T05:20:15Z",
+  "finished_at": "2026-12-09T05:20:15Z",
+  "elapsed_seconds": 3.66,
+  "total_return_pct": 130.36,
+  "max_drawdown_pct": -4.68
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w19_a7_cta_reit_india_excess_cash",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "82ecf73",
+  "updated_at": "2026-12-09T13:16:38Z",
+  "finished_at": "2026-12-09T13:16:38Z",
+  "elapsed_seconds": 8.47,
+  "total_return_pct": 92.46,
+  "max_drawdown_pct": -4.11
+}

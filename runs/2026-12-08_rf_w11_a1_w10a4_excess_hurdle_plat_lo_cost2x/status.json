@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_a1_w10a4_excess_hurdle_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "5bc90a1",
+  "updated_at": "2026-12-09T02:17:29Z",
+  "finished_at": "2026-12-09T02:17:29Z",
+  "elapsed_seconds": 4.95,
+  "total_return_pct": 120.96,
+  "max_drawdown_pct": -5.07
+}

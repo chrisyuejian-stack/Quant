@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w10_b2_w09b3_treasury_park_plat_hi",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v10.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "qarp_cashcow",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "treasury_blend",
+    "hold_num": 10,
+    "rebalance_weeks": 5,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 72,
+    "mom_window": 144,
+    "equity_vol_target": 0.07,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.25
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave10 Track B] w09_b3 +15%宽松高原+10股分散复核 [2026封存]"
+}

@@ -1730,3 +1730,60 @@ def test_wave24_v22_v23_guards():
     assert 0.749 <= mult_e <= 0.76
 
 
+def test_wave25_v22_v23_v24_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(2525)
+
+    # Track C v22: SECTOR_POOL_EM_SPLIT adds 513730/520830 without 517520 noise
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v22.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v22_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    assert {'513730.XSHG', '520830.XSHG'}.issubset(set(mod_c.SECTOR_POOL_EM_SPLIT))
+    assert '517520.XSHG' not in set(mod_c.SECTOR_POOL_EM_SPLIT)
+
+    # Track D v23: corr_gate prevents false-alarm Z-score trim when pairwise corr is low
+    p_d = FACTORY_DIR / 'track_d_core_next_v23.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v23_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    n_d = 340
+    dates_d = pd.bdate_range('2022-01-03', periods=n_d)
+    indep = pd.DataFrame({
+        f'A{i}.XSHG': rng.normal(0.0, 0.01, size=n_d) for i in range(4)
+    }, index=dates_d)
+    # Force low pairwise correlation at the end while checking corr_gate=0.35 blocks Z-score trim
+    trim_gated, _, _ = mod_d._compute_soft_absorption_trim(
+        indep, corr_win=60, z_win=252, z_thresh=-10.0, soft_floor=0.99, hard_floor=0.999, corr_gate=0.35
+    )
+    assert trim_gated == 0.0
+
+    # Track E v24: TSMOM_BUCKETS_PHASE3_EM_SPLIT + SECTOR_POOL_EM_SPLIT + risk_on soft_taper
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v24.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v24_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    em_split_codes = {c for _, cs in mod_e.TSMOM_BUCKETS_PHASE3_EM_SPLIT for c in cs}
+    assert {'513730.XSHG', '520830.XSHG', '159518.XSHE', '513880.XSHG'}.issubset(em_split_codes)
+    assert '517520.XSHG' not in em_split_codes
+    assert {'513730.XSHG', '520830.XSHG'}.issubset(set(mod_e.SECTOR_POOL_EM_SPLIT))
+    common = rng.normal(0.0, 0.01, size=n_d)
+    hist_e = {
+        '511260.XSHG': pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0, 0.002, size=n_d))), index=dates_d),
+        '510300.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_d))), index=dates_d),
+        '510500.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_d))), index=dates_d),
+        '513500.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_d))), index=dates_d),
+    }
+    sc_e, ar_e, _ = mod_e._compute_tsmom_causal_absorption_scale(
+        hist_e, corr_win=60, z_win=252, hard_ar=0.64, ar_soft_lo=0.46, vol_scale=0.78, mode='soft_taper', ar_subset='risk_on'
+    )
+    assert ar_e > 0.80 and 0.77 <= sc_e <= 0.79
+
+
+

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
-import { AlertTriangle, ArrowLeft, Copy, Download, Pause, Play, Square } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Clock, Copy, Download, Pause, Play, Square } from 'lucide-react';
 import { getArtifactState, getArtifactUrl, getJobLive, getReferenceIndex } from '../api/client';
 import type {
   CurveArtifact,
@@ -33,6 +33,7 @@ import {
   type LinePattern,
 } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
+import { formatLocalFull, formatLocalTimeOnly, formatRelativeAge } from '../utils/timeFormat';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 import { RiskEngineeringPanel } from './RiskEngineeringPanel';
@@ -1097,28 +1098,49 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             <h1 className="panel-title mono detail-job-title" title={job.job_id}>
               {isMobile ? idParts.shortLabel : job.job_id}
             </h1>
-            <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
-            <span
-              className={`badge mono ${trackInfo.track === 'track2' ? 'badge-uploading' : 'badge-running'}`}
-              title={job.strategy}
-            >
-              {trackInfo.shortBadge}
+            <div className="detail-badges-wrap">
+              <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
+              <span
+                className={`badge mono ${trackInfo.track === 'track2' ? 'badge-uploading' : 'badge-running'}`}
+                title={job.strategy}
+              >
+                {trackInfo.shortBadge}
+              </span>
+              {recEval.tier !== 'none' && (
+                <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
+                  {recEval.shortLabel}
+                </span>
+              )}
+              {factorEval.show && (
+                <span className={`badge ${factorEval.badgeClass}`} title={factorEval.detailText}>
+                  {factorEval.shortLabel}
+                </span>
+              )}
+              <span className="badge badge-queued mono" title="实际撮合与估值价格列来源">
+                PX // {priceSourceText}
+              </span>
+            </div>
+          </div>
+
+          <div className="detail-timeline-strip mono">
+            <span className="detail-timeline-item">
+              <Clock size={12} />
+              <strong>派发</strong> {formatLocalFull(job.created_at)}
+              {formatRelativeAge(job.created_at) ? ` (${formatRelativeAge(job.created_at)})` : ''}
             </span>
-            {recEval.tier !== 'none' && (
-              <span className={`badge ${recEval.badgeClass}`} title={recEval.reason}>
-                {recEval.shortLabel}
+            {run?.started_at && (
+              <span className="detail-timeline-item">
+                <strong>开始运行</strong> {formatLocalTimeOnly(run.started_at)}
               </span>
             )}
-            {factorEval.show && (
-              <span className={`badge ${factorEval.badgeClass}`} title={factorEval.detailText}>
-                {factorEval.shortLabel}
+            {run?.finished_at && (
+              <span className="detail-timeline-item">
+                <strong>完成</strong> {formatLocalTimeOnly(run.finished_at)}
+                {run.elapsed_seconds != null ? ` (${run.elapsed_seconds.toFixed(1)}s)` : ''}
               </span>
             )}
-            <span className="badge badge-queued mono" title="实际撮合与估值价格列来源">
-              PX // {priceSourceText}
-            </span>
-            <span className="text-muted mono detail-meta-line">
-              {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date}
+            <span className="detail-timeline-item text-muted">
+              {job.strategy.split('/').pop()} · {job.start_date} ~ {job.end_date} · {job.author}
             </span>
           </div>
         </div>

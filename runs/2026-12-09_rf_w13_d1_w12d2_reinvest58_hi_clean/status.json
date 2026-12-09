@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_d1_w12d2_reinvest58_hi_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "e2d25dd",
+  "updated_at": "2026-12-09T04:46:15Z",
+  "finished_at": "2026-12-09T04:46:15Z",
+  "elapsed_seconds": 3.18,
+  "total_return_pct": 131.48,
+  "max_drawdown_pct": -4.67
+}

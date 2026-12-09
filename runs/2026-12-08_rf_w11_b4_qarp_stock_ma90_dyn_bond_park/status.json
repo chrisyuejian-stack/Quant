@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_b4_qarp_stock_ma90_dyn_bond_park",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "eb861b3",
+  "updated_at": "2026-12-09T02:18:54Z",
+  "finished_at": "2026-12-09T02:18:54Z",
+  "elapsed_seconds": 3.15,
+  "total_return_pct": 59.74,
+  "max_drawdown_pct": -4.78
+}

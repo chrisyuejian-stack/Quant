@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_c4_sector_allweather_park_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "afbca05",
+  "updated_at": "2026-12-09T00:21:55Z",
+  "finished_at": "2026-12-09T00:21:55Z",
+  "elapsed_seconds": 4.04,
+  "total_return_pct": 196.57,
+  "max_drawdown_pct": -11.47
+}

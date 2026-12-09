@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_a4_cta_split_eujp_convbond",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "a45915f",
+  "updated_at": "2026-12-09T04:45:06Z",
+  "finished_at": "2026-12-09T04:45:06Z",
+  "elapsed_seconds": 4.01,
+  "total_return_pct": 129.34,
+  "max_drawdown_pct": -5.91
+}

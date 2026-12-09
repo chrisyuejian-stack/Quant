@@ -41,7 +41,13 @@ publicRoutes.get("/overview", async (c) => {
       .first<Row>(),
     db
       .prepare(
-        "SELECT job_id FROM jobs ORDER BY created_at DESC,job_id DESC LIMIT 10",
+        `SELECT j.job_id FROM jobs j LEFT JOIN runs r ON r.job_id = j.job_id
+         ORDER BY
+           CASE WHEN j.status IN ('running','uploading') THEN 0 WHEN j.status='queued' THEN 1 ELSE 2 END ASC,
+           COALESCE(r.started_at, r.finished_at, j.created_at) DESC,
+           j.created_at DESC,
+           j.job_id DESC
+         LIMIT 10`,
       )
       .all<Row>(),
   ]);
@@ -108,29 +114,29 @@ publicRoutes.get("/jobs", async (c) => {
   for (const key of ["status", "author", "strategy"]) {
     const v = c.req.query(key);
     if (v) {
-      where.push(`${key}=?`);
+      where.push(`j.${key}=?`);
       params.push(v);
     }
   }
   const track = c.req.query("track");
   if (track === "track1") {
-    where.push("strategy LIKE 'track1_live/%'");
+    where.push("j.strategy LIKE 'track1_live/%'");
   } else if (track === "track2") {
-    where.push("strategy LIKE 'track2_research/%'");
+    where.push("j.strategy LIKE 'track2_research/%'");
   } else if (track === "live_core") {
     where.push(
-      "(strategy NOT LIKE 'track2_research/factory/%' AND job_id NOT LIKE '%_rf_w%')",
+      "(j.strategy NOT LIKE 'track2_research/factory/%' AND j.job_id NOT LIKE '%_rf_w%')",
     );
   } else if (track === "factory") {
     where.push(
-      "(strategy LIKE 'track2_research/factory/%' OR job_id LIKE '%_rf_w%')",
+      "(j.strategy LIKE 'track2_research/factory/%' OR j.job_id LIKE '%_rf_w%')",
     );
   } else if (track === "vault") {
-    where.push("job_id LIKE '%_rf_vault_%'");
+    where.push("j.job_id LIKE '%_rf_vault_%'");
   }
   if (c.req.query("q")) {
     where.push(
-      "(job_id LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\' OR strategy LIKE ? ESCAPE '\\')",
+      "(j.job_id LIKE ? ESCAPE '\\' OR j.notes LIKE ? ESCAPE '\\' OR j.strategy LIKE ? ESCAPE '\\')",
     );
     const q = "%" + c.req.query("q")!.replace(/[\\%_]/g, "\\$&") + "%";
     params.push(q, q, q);
@@ -140,13 +146,13 @@ publicRoutes.get("/jobs", async (c) => {
     offset = integer(c.req.query("offset"), 0, 1000000);
   const [rows, total] = await Promise.all([
     c.env.DB.prepare(
-      "SELECT job_id FROM jobs" +
+      "SELECT j.job_id FROM jobs j LEFT JOIN runs r ON r.job_id = j.job_id" +
         sql +
-        " ORDER BY created_at DESC,job_id DESC LIMIT ? OFFSET ?",
+        " ORDER BY CASE WHEN j.status IN ('running','uploading') THEN 0 WHEN j.status='queued' THEN 1 ELSE 2 END ASC, COALESCE(r.started_at, r.finished_at, j.created_at) DESC, j.created_at DESC, j.job_id DESC LIMIT ? OFFSET ?",
     )
       .bind(...params, limit, offset)
       .all<Row>(),
-    c.env.DB.prepare("SELECT COUNT(*) AS n FROM jobs" + sql)
+    c.env.DB.prepare("SELECT COUNT(*) AS n FROM jobs j" + sql)
       .bind(...params)
       .first<Row>(),
   ]);

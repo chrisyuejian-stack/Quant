@@ -141,11 +141,27 @@ export async function syncGitHub(env: Bindings) {
       Date.parse(updated) < Date.parse(job.created_at) - 5000
     )
       continue;
+    const earliestRunStamp =
+      typeof r.started_at === "string" && Number.isFinite(Date.parse(r.started_at))
+        ? new Date(r.started_at).toISOString()
+        : typeof r.finished_at === "string" && Number.isFinite(Date.parse(r.finished_at))
+          ? new Date(r.finished_at).toISOString()
+          : null;
     await env.DB.batch([
       saveRun(env.DB, r),
       env.DB.prepare(
-        `UPDATE jobs SET status=?, updated_at=? WHERE job_id=? AND (updated_at<=? OR status='queued' OR (? IN ('done','failed','cancelled') AND status NOT IN ('done','failed','cancelled'))) AND NOT (cancel_requested=1 AND ? NOT IN ('done','failed','cancelled'))`,
-      ).bind(r.status, r.updated_at, id, r.updated_at, r.status, r.status),
+        `UPDATE jobs SET status=?, updated_at=?, created_at=CASE WHEN source='github' AND ? IS NOT NULL AND created_at > ? THEN ? ELSE created_at END WHERE job_id=? AND (updated_at<=? OR status='queued' OR (? IN ('done','failed','cancelled') AND status NOT IN ('done','failed','cancelled'))) AND NOT (cancel_requested=1 AND ? NOT IN ('done','failed','cancelled'))`,
+      ).bind(
+        r.status,
+        r.updated_at,
+        earliestRunStamp,
+        earliestRunStamp,
+        earliestRunStamp,
+        id,
+        r.updated_at,
+        r.status,
+        r.status,
+      ),
       ...(terminal(r.status)
         ? [
             env.DB.prepare(

@@ -57,11 +57,15 @@ export function runRecord(r: Row | null): RunSummary | null {
 }
 export function insertJob(
   db: D1Database,
-  s: JobSpec,
+  s: JobSpec & { created_at?: string },
   source: "gui" | "github",
   sha: string | null = null,
   created = now(),
 ) {
+  const effectiveCreated =
+    typeof s.created_at === "string" && Number.isFinite(Date.parse(s.created_at))
+      ? new Date(s.created_at).toISOString()
+      : created;
   return db
     .prepare(
       `INSERT INTO jobs (job_id,source,author,strategy,start_date,end_date,initial_cash,benchmark,price_mode,params_override,reconcile_against,notes,github_path,github_commit_sha,created_at,updated_at)
@@ -82,8 +86,8 @@ export function insertJob(
       s.notes ?? "",
       `jobs/${s.job_id}/spec.json`,
       sha,
-      created,
-      created,
+      effectiveCreated,
+      effectiveCreated,
     );
 }
 export async function requireJob(db: D1Database, id: string) {

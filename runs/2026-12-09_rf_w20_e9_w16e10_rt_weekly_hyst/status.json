@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_e9_w16e10_rt_weekly_hyst",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "0b1dc28",
+  "updated_at": "2026-12-09T14:28:53Z",
+  "finished_at": "2026-12-09T14:28:53Z",
+  "elapsed_seconds": 16.51,
+  "total_return_pct": 120.59,
+  "max_drawdown_pct": -4.56
+}

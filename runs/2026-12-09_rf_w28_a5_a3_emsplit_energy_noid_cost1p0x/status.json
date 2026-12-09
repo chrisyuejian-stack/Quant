@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w28_a5_a3_emsplit_energy_noid_cost1p0x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "eb4a5b6",
+  "updated_at": "2026-12-09T22:14:11Z",
+  "finished_at": "2026-12-09T22:14:11Z",
+  "elapsed_seconds": 9.96,
+  "total_return_pct": 83.44,
+  "max_drawdown_pct": -3.25
+}

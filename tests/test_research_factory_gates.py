@@ -1678,3 +1678,55 @@ def test_wave22_v21_guards():
     assert abs(out['515100.XSHG'] - 0.24) < 1e-9  # new entry adopts target weight immediately
     assert abs(out['511260.XSHG'] - 0.40) < 1e-9  # |0.38 - 0.40| <= 0.08 holds previous weight
 
+
+def test_wave24_v22_v23_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(2424)
+
+    # Track A v22: UNIVERSE_NON_BOND_PHASE3_EM_SPLIT cleanly separates 513730 & 520830 without 517520
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v22.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v22_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    split_names = {b for b, _ in mod_a.UNIVERSE_NON_BOND_PHASE3_EM_SPLIT}
+    split_codes = {c for _, cs in mod_a.UNIVERSE_NON_BOND_PHASE3_EM_SPLIT for c in cs}
+    assert {'东盟科技', '沙特QDII', '标普油气', '亚太日经'}.issubset(split_names)
+    assert '517520.XSHG' not in split_codes
+    assert len(mod_a.BOND_CANDIDATES_BASE9) == 9
+
+    # Track D v22: un-truncated AR computation retains full history even when a new Phase 3 ETF has leading NaNs
+    p_d = FACTORY_DIR / 'track_d_core_next_v22.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v22_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    n_d = 340
+    dates_d = pd.bdate_range('2022-01-03', periods=n_d)
+    common = rng.normal(0.0, 0.01, size=n_d)
+    rets_d = pd.DataFrame({
+        '510300.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '510500.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '513500.XSHG': common + rng.normal(0.0, 0.002, size=n_d),
+        '159518.XSHE': np.concatenate([np.full(260, np.nan), common[260:] + rng.normal(0.0, 0.003, size=80)]),
+    }, index=dates_d)
+    trim_d, ar_d, _ = mod_d._compute_soft_absorption_trim(rets_d, corr_win=60, z_win=252, soft_floor=0.74, hard_floor=0.85)
+    assert ar_d > 0.85 and trim_d >= 0.34
+
+    # Track E v23: _calc_sector_absorption_mult smoothly scales down high-correlation sector regimes
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v23.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v23_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    closes_e = {
+        f'S{i}.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_d))), index=dates_d)
+        for i in range(4)
+    }
+    mult_e = mod_e._calc_sector_absorption_mult(closes_e, corr_win=60, z_win=252, mode='soft_taper', cap_mult=0.75)
+    assert 0.749 <= mult_e <= 0.76
+
+

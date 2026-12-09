@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_a9_cta_phase3_em_energy_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "8d980d2",
+  "updated_at": "2026-12-09T14:17:31Z",
+  "finished_at": "2026-12-09T14:17:31Z",
+  "elapsed_seconds": 10.15,
+  "total_return_pct": 71.2,
+  "max_drawdown_pct": -3.25
+}

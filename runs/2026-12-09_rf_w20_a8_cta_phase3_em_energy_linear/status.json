@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_a8_cta_phase3_em_energy_linear",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "8d980d2",
+  "updated_at": "2026-12-09T14:17:15Z",
+  "finished_at": "2026-12-09T14:17:15Z",
+  "elapsed_seconds": 10.03,
+  "total_return_pct": 76.36,
+  "max_drawdown_pct": -3.19
+}

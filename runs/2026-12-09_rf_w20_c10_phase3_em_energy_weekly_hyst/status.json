@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w20_c10_phase3_em_energy_weekly_hyst",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "8d980d2",
+  "updated_at": "2026-12-09T14:17:56Z",
+  "finished_at": "2026-12-09T14:17:56Z",
+  "elapsed_seconds": 17.96,
+  "total_return_pct": 133.83,
+  "max_drawdown_pct": -8.46
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_d10_core_cvar_tilt_bond_bear_synergy",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "b755da8",
+  "updated_at": "2026-12-09T05:44:06Z",
+  "finished_at": "2026-12-09T05:44:06Z",
+  "elapsed_seconds": 3.08,
+  "total_return_pct": 125.59,
+  "max_drawdown_pct": -4.52
+}

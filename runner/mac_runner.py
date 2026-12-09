@@ -1088,9 +1088,14 @@ def run_once(
             except Exception as e:
                 print(f'[CF WARN] 心跳失败（继续本地/GitHub 模式）: {e}', flush=True)
 
-    # 2. Fault-tolerant GitHub sync (only when scheduled or if a CF job references a strategy not yet on disk)
+    # 2. Fault-tolerant GitHub sync (when scheduled, or if a CF job references a strategy OR
+    #    non-GUI GitHub job spec not yet merged on disk — prevents running stale modified strategy files!)
     need_strategy_sync = any(
-        not os.path.isfile(os.path.join(REPO_ROOT, str(s.get('strategy', ''))))
+        (not os.path.isfile(os.path.join(REPO_ROOT, str(s.get('strategy', '')))))
+        or (
+            not str(s.get('job_id', '')).endswith('_gui')
+            and not os.path.isfile(os.path.join(REPO_ROOT, 'jobs', str(s.get('job_id', '')), 'spec.json'))
+        )
         for s in cf_pending_jobs
     )
     if sync_github or need_strategy_sync:

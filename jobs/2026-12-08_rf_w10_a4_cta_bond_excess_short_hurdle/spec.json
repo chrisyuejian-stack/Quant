@@ -1,0 +1,28 @@
+{
+  "job_id": "2026-12-08_rf_w10_a4_cta_bond_excess_short_hurdle",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v10.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "best_bond_single",
+    "bond_hurdle_mode": "excess_short_bond",
+    "max_bond_slots": 0,
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.35,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.26,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave10 Track A] 债券专属511880超额carry门槛(债熊退短融不阻断商品黄金) [2026封存]"
+}

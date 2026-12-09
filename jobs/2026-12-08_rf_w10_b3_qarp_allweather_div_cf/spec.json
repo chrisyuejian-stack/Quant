@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-08_rf_w10_b3_qarp_allweather_div_cf",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v10.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "qarp_div_cf",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "allweather_blend",
+    "hold_num": 12,
+    "rebalance_weeks": 6,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 60,
+    "mom_window": 120,
+    "equity_vol_target": 0.06,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.35
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave10 Track B] 高股息自由现金流QARP(12股/6周/35%死区)+全天候国债黄金避风港对冲2022 [2026封存]"
+}

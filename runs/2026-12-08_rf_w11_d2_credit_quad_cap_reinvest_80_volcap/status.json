@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_d2_credit_quad_cap_reinvest_80_volcap",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "847d948",
+  "updated_at": "2026-12-09T02:20:12Z",
+  "finished_at": "2026-12-09T02:20:12Z",
+  "elapsed_seconds": 2.46,
+  "total_return_pct": 153.63,
+  "max_drawdown_pct": -5.86
+}

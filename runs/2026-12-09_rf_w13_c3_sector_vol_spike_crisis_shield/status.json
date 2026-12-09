@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_c3_sector_vol_spike_crisis_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "e420ba9",
+  "updated_at": "2026-12-09T04:45:53Z",
+  "finished_at": "2026-12-09T04:45:53Z",
+  "elapsed_seconds": 4.24,
+  "total_return_pct": 202.1,
+  "max_drawdown_pct": -10.08
+}

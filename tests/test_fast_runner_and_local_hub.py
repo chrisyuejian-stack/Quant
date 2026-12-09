@@ -220,3 +220,101 @@ def test_local_hub_full_api_roundtrip(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_reconcile_uncommitted_runs_self_heals_orphans(tmp_path):
+    import csv
+    import subprocess
+    from runner.mac_runner import reconcile_uncommitted_runs
+
+    repo = tmp_path / 'repo'
+    repo.mkdir()
+    subprocess.run(['git', 'init', '-b', 'runner-results'], cwd=repo, check=True, capture_output=True)
+    subprocess.run(['git', 'config', 'user.name', 'TestRunner'], cwd=repo, check=True, capture_output=True)
+    subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo, check=True, capture_output=True)
+
+    # Mirror production .gitignore rules for runs/
+    (repo / '.gitignore').write_text(
+        'runs/*/*\n!runs/*/summary.json\n!runs/*/status.json\n!runs/*/reconcile.json\n',
+        encoding='utf-8',
+    )
+    (repo / 'runs').mkdir()
+    (repo / 'runs' / 'index.csv').write_text(
+        'run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdown,notes\n',
+        encoding='utf-8',
+    )
+    subprocess.run(['git', 'add', '.gitignore', 'runs/index.csv'], cwd=repo, check=True, capture_output=True)
+    subprocess.run(['git', 'commit', '-m', 'init'], cwd=repo, check=True, capture_output=True)
+
+    # 1. Orphaned completed run (has summary.json + ignored heavy files)
+    j1 = '2026-12-09_rf_w17_a1_orphan'
+    (repo / 'jobs' / j1).mkdir(parents=True)
+    (repo / 'jobs' / j1 / 'spec.json').write_text(json.dumps({
+        'job_id': j1,
+        'author': 'Antigravity',
+        'params_override': {'target_vol_ann': 0.065},
+        'notes': 'orphan stress test',
+    }), encoding='utf-8')
+    (repo / 'runs' / j1).mkdir(parents=True)
+    (repo / 'runs' / j1 / 'summary.json').write_text(json.dumps({
+        'job_id': j1,
+        'start_date': '2015-01-05',
+        'end_date': '2025-12-31',
+        'total_return_pct': 88.88,
+        'max_drawdown_pct': -3.45,
+    }), encoding='utf-8')
+    (repo / 'runs' / j1 / 'status.json').write_text(json.dumps({
+        'job_id': j1,
+        'status': 'done',
+        'code_sha': '560cccf',
+        'finished_at': '2026-12-09T08:15:00Z',
+    }), encoding='utf-8')
+    (repo / 'runs' / j1 / 'curve.json').write_text('{"dates":[]}', encoding='utf-8')
+    (repo / 'runs' / j1 / 'log.txt').write_text('heavy log', encoding='utf-8')
+
+    # 2. Orphaned failed run (no summary.json, terminal status.json)
+    j2 = '2026-12-09_rf_w17_a2_failed'
+    (repo / 'runs' / j2).mkdir(parents=True)
+    (repo / 'runs' / j2 / 'status.json').write_text(json.dumps({
+        'job_id': j2,
+        'status': 'failed',
+        'error': 'boom',
+    }), encoding='utf-8')
+
+    # 3. Still-running job (must NOT be committed)
+    j3 = '2026-12-09_rf_w17_a3_running'
+    (repo / 'runs' / j3).mkdir(parents=True)
+    (repo / 'runs' / j3 / 'status.json').write_text(json.dumps({
+        'job_id': j3,
+        'status': 'running',
+    }), encoding='utf-8')
+
+    res = reconcile_uncommitted_runs('runner-results', repo_root=str(repo), push=False)
+    assert res['committed'] is True
+    assert res['reconciled_jobs'] == [j1, j2]
+
+    tracked = set(
+        subprocess.check_output(['git', 'ls-files'], cwd=repo, text=True).splitlines()
+    )
+    assert f'runs/{j1}/summary.json' in tracked
+    assert f'runs/{j1}/status.json' in tracked
+    assert f'runs/{j2}/status.json' in tracked
+    assert f'runs/{j3}/status.json' not in tracked
+    assert f'runs/{j1}/curve.json' not in tracked
+    assert f'runs/{j1}/log.txt' not in tracked
+
+    # Verify runs/index.csv got backfilled accurately
+    with open(repo / 'runs' / 'index.csv', 'r', encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1
+    assert rows[0]['run_id'] == j1
+    assert rows[0]['date'] == '2026-12-09'
+    assert rows[0]['author'] == 'Antigravity'
+    assert rows[0]['code_sha'] == '560cccf'
+    assert rows[0]['total_return'] == '88.88%'
+    assert rows[0]['max_drawdown'] == '-3.45%'
+
+    # Idempotent on second call
+    res2 = reconcile_uncommitted_runs('runner-results', repo_root=str(repo), push=False)
+    assert res2 == {'reconciled_jobs': [], 'committed': False, 'pushed': False}
+

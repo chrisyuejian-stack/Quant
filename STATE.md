@@ -1,11 +1,10 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Codex]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
 
 ## 当前主导
-- **Codex**：按 User 本轮要求完成现役 `TriLeg ETF V1.1 / w11_e4` 独立客观评估，报告见 [`review_gpt_trileg_v11_2026-12-09.md`](docs/strategy_audit/review_gpt_trileg_v11_2026-12-09.md)。6项相关测试通过；本地真实因子缺失、R2接口403，长期结果仅核对runner摘要，未认证最新实际拥挤度。未改现役/引擎，未派发工厂任务；后续需取线上代码哈希及实际持仓/净值作前瞻跟踪。下列工厂交接进度保留。
-- **Antigravity**：已完成 Quant Research Factory **Wave 18 全量收割（46/46，零报错零淘汰，累计 450 项：`A:92 / B:48 / C:97 / D:95 / E:118`，`dry_streak=0/3`，最近突破 `w18`）** 与 **《Wave 16–18 阶段战报》归档**（[`wave_18_report.md`](docs/research_factory/reports/wave_18_report.md)），并在严格遵循 `<= 2025-12-31` 信息防火墙、冻结 Track B 与 **`CHARTER.md` 第 7 节红队红线** 下派发 **Wave 19（44 项：`A8/C11/D10/E15`，其中 28 项 / 63.6% 为 `gen-stress` 打假压测 + 16 项 `v18` 精准新假设）**。
+- **Antigravity**：已完成 Quant Research Factory **Wave 19 全量收割（44/44，零报错零淘汰，累计 494 项：`A:100 / B:48 / C:108 / D:105 / E:133`，`dry_streak=1/3`，最近突破 `w18`）** 与 **health 健康体检（全员 `🟢 GREEN`）**，并在严格遵循 `<= 2025-12-31` 信息防火墙、冻结 Track B 与 **`CHARTER.md` 第 7 节红队红线** 下派发 **Wave 20（44 项：`A9/C11/D9/E15`，其中 26 项 / 59.1% 为打假压测 + 18 项 `v19` 无相位偏差周频迟滞与 Phase 3 正交实验）**。
 - **上一棒 Gemini-Mac（红队交叉审计与 Phase 3 落地）**：已完成 Grok 独立红队盲审交叉复核（[`cross_review_gemini_on_grok.md`](docs/strategy_audit/cross_review_gemini_on_grok.md)，3 项 P0 全部 0 未来函数安全关闭）并将四项 Gen-2 硬红线写入 [`CHARTER.md`](docs/research_factory/CHARTER.md) 第 7 节（奥卡姆剃刀反参数膨胀 + 探索/验证双段同步改善、三腿组合级单券硬上限 `<=0.28~0.30`、2016Q4–17 债熊与 2022 滞胀逆风必检、精确 `T-2` 溢价与 ISO 周号口径）；**User 决策维持 `TriLeg V1.1` 模拟盘不动**，静待满足红队红线的精简 Gen-2 候选。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
@@ -21,25 +20,25 @@
   - **聚宽云端 vs Mac mini 实盘对账（`2023-01-03 ~ 2026-08-14`, 25万）**：聚宽 **`+39.38%`（年化 `+9.94%`, MaxDD `-4.09%` @ `2026-02-02`, 夏普 `1.311`, 波动 `4.5%`, 539 笔 / ¥530.87）** vs Mac mini **`+38.46%`（年化 `+9.49%`, MaxDD `-4.11%` @ `2026-02-02`, 夏普 `1.311` 对应曲线, 552 笔 / ¥576.21）**，**876 日日频相关系数 `0.999261`**，期末持仓分文对齐；10 年 25 万逐比特 `0.00%` 误差（`+124.79% / -4.15% / 10/10 正年`），10 年 10 万实测 `+118.97% / -4.11% / Calmar 2.008 / 10/10 正年`。
   - **模拟盘静音版 `v1.1` 发布**：`track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_jq_standalone.py`（保留 `v1` 完整不动；新增 100 股整手下单预检消除百元债 ETF `<100` 噪音日志 + `on_daily_first_init` 支持年中/周中任意交易日启动模拟盘当日 09:30 自动建仓）。
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）保持冻结对照**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔）。
-- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 18 全量收割（46/46，累计 450 项，连续 17 波零报错，本波 0 淘汰）、归档 [`wave_18_report.md`](docs/research_factory/reports/wave_18_report.md) 并派发 Wave 19（44 项：`A8/C11/D10/E15`，63.6% 压测）**：
-  - **Wave 18 核心收割实证与 `health` 体检（全员 `🟢 GREEN`）**：
-    - **Track C（新科全库 #1）**：`w18_c9`（`w17_c10` 停泊切回纯国债 `allweather_dyn_bond`）跃升至 **`+12.60% / -7.64% / Cal 1.648 / Shp 1.559 / 探索 +85.34% / 验证 +56.20% / 9/9 / 2022 +6.32% / 🟢 GREEN`**；`w17_c10` 通关 `2x/100k/1M`（`9/9`）；
-    - **Track D（5 维全绿通关）**：`w17_d10`（Ulcer+OR-AR）、`w17_d11`（REITs, `2022 +4.22%`）与 `w17_d12`（细分债梯）全数通关 `2x/3x/100k/1M/st2018`（`11/11` & `8/8`, `Cal 2.27~3.29`, `Shp 2.18~2.33`）；`w18_d16` 证实 `confirmed_ma120` 债熊防守再压 DD 至 `-2.65%`；
-    - **Track A**：`w17_a8` 通关 `2x/3x`（`11/11`）；Phase 3 去噪 `w17_a9` 在 `st2018`（`w18_a4`）达 **`+6.34% / -4.03% / Shp 1.762 / 8/8 / 🟢 GREEN / 1Y Shp 3.26`**；
-    - **Track E（Gen-2 归因定位）**：`w18_e7`/`w18_e12` 完成首批红队合规 `9/9` 验证（`Shp 2.088/2.091, DD -4.36%/-3.92%, 🟢 GREEN`），同时定位出 `v17` 隐式扩债池（`4->8` 债 + `dyn4`）是 `w18_e4` 验证期降至 `+35.51%` 的潜在干扰源，且 Wave 18 尚未对 `w16_e10`（探索 `+55.05%` / 验证 `+50.96%` 双段超 `V1.1`）做红队合规审计或换装 `w18_c9`。
-  - **已派发 Wave 19（44 项：`A8/C11/D10/E15`，28 项 / 63.6% `gen-stress` + 16 项 `v18` 精准实验）**：
-    - **Track E `v18`（15 项：`track_e_trileg_portfolio_v18.py`）**：① `e5/e6` 显式隔离 `v11_clean4 + dyn2` 与 ISO 相位归因 `w18_e4`；② `e7` 在全套红队硬约束（`cap<=0.28` + 精确 `T-2` + 行业港股红利 `T-2` + ISO + `LOT_BUFFER=1.02`）下审计 `w16_e10`；③ `e8..e12` 逐一单变量融合 `w18_c9`（Track C #1）、`w17_d10`、`w17_d11`（REITs）、`confirmed_ma120` 与 `w17_a9`；④ `e1..e4` + `e13..e15` 覆盖 `w18_e12`（`2x/3x/100k/18`）与 `w16_e10_rt / w19_e8`（`2x` 成本 + `35/35/30` 权重）；
-    - **Track C `v18`（11 项）**：`w18_c9` 8 项全维打假压测（`pct 80/90` + `2x/3x` + `100k/1M` + `2016Q4/2018`）+ `c9..c11`（精确 `T-2` 港红利 + ISO + `linear_taper` + 剥离港红利纯国内 REIT/FCF 消融 + `ar_level=0.82`）；
-    - **Track D `v18`（10 项）**：`w18_d16` & `w17_d10` 7 项压测（含 `2016-10-10` 债熊起点）+ `d8..d10` 将 `confirmed_ma120` + `cap 0.25/0.28` 嫁接至未稀释 `w17_d10` 与 `w17_d11`；
-    - **Track A `v18`（8 项）**：`w17_a9` 6 项压测（`target_vol 0.075/0.095` + `3x` + `100k/1M` + `2016Q4`）+ `a7/a8`（精确 `T-2` + `excess_cash` + `N15 ar_hard=0.72`）。
+- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 19 全量收割（44/44，累计 494 项，连续 18 波零报错零淘汰，`dry_streak=1/3`）并派发 Wave 20（44 项：`A9/C11/D9/E15`，59.1% 压测）**：
+  - **Wave 19 核心收割实证与 `health` 体检（全员 `🟢 GREEN`）**：
+    - **Track C**：`w19_c6`（`w18_c9` @ 1M）登顶 Track C #1 **`+12.51% / -7.45% / Cal 1.681 / Shp 1.560 / 9/9 / 🟢 GREEN`**；`w19_c2`（`crowding_pct_thresh=90.0`）将 MaxDD 大幅压降至 **`-6.78%`（Cal `1.793`, `9/9`, `🟢 GREEN`）**；`w19_c9/c10/c11` 显示固定 `iso_even` 双周采样导致 CAGR 跌至 `9.94%~10.77%`（即便剔除港股红利仅留国内 REIT/FCF 亦跌至 `10.77%`），定位双周相位方差为主因；
+    - **Track D**：`w19_d5/d6`（`cvar_tilt_alpha=0.35/0.55`）`+7.99%/+7.86% / -2.98%/-2.86% / Cal 2.681/2.743 / Shp 2.274/2.276 / 11/11 / 🟢 GREEN`；`w19_d8/d9`（`confirmed_ma120 + cap28` ± REITs）达 **`+7.63%/+7.40% / -2.64% / Cal 2.894/2.807 / Shp 2.224/2.251 / 2022 +1.3%/+3.7% / 11/11 / 🟢 GREEN`**；
+    - **Track A**：`w17_a9` 通关 `target_vol 0.075/0.095 / 3x(Shp 1.440,11/11) / 100k / 1M / st2016(Shp 1.730)`；`w19_a8`（`ar_hard=0.72` + 跨资产名额上限）达 **`+6.15% / -4.00% / Shp 1.675 / 11/11 / ΔShp +0.1734`**；
+    - **Track E（奇偶周相位归因突破）**：红队 `V1.1` 在 `_week_tick`（`w19_e6`：`+8.93% / 9/9 / 验证 +43.54%`）与 `iso_even`（`w19_e5`：`+8.44% / 8/9 / 验证 +36.61%`）间因单周相位差产生 **`6.93%`** 验证期偏移且 `2022` 翻负（`-0.3%`）；在同口径 `iso_even` 下，`w19_e7`（`w16_e10_rt`）以探索 **`+56.28% > +51.24%`**、验证 **`+40.53% > +36.61%`（9/9）** 双段超越 `V1.1`，`w19_e8`（`+w18_c9`）`2022 +2.4%`，`w19_e9`（`+Ulcer`）`Cal 2.130 / Shp 2.024 / 🟢 GREEN`。
+  - **已派发 Wave 20（44 项：`A9/C11/D9/E15`，26 项 / 59.1% 打假压测 + 18 项 `v19` 精准实验）**：
+    - **Track E `v19`（15 项：`track_e_trileg_portfolio_v19.py` + `v18`）**：① `e1..e5` 对 `w19_e9` 做 `2x/3x/100k/1M/st2018` 全维压测；② `e6..e8` 补齐 `V1.1` 与 `w16_e10_rt` 在 `iso_odd` 及全新无相位偏差周频迟滞 **`weekly_hysteresis`（`hold_bonus=0.15`）** 的同口径基准；③ `e9..e12` 在 `weekly_hysteresis` 下逐一单变量推进 `w16_e10_rt`、`w18_c9 (pct=90%)`、`w19_d9 (REITs+Ulcer+confirmed_ma120)` 与 `w19_a8 (comm14+AR=0.72)+leg_absorption_guard`；④ `e13..e15` 对 `e9/e10` 做 `2x` 成本压测与 `35/35/30` 权重验证；
+    - **Track C `v19`（11 项：`track_c_sector_etf_v19.py` + `v17`）**：`w19_c2`（`crowding=90`, DD `-6.78%`）6 项压测（`2x/3x/100k/1M/16Q4/18`）+ `c7..c11`（`iso_odd` 归因 + `weekly_hysteresis` 及其 `2x` 压测 + Phase 3 全球能源白银/EM `base19_div_reit_em_energy` ± `AR=0.82`）；
+    - **Track D `v19`（9 项：`track_d_core_next_v19.py` + `v18`）**：`w19_d9` 5 项压测（`2x/3x/100k/1M/16Q4`）+ `d6..d9`（Phase 3 细分债梯 + 印度/原油白银 + `compute_turnover_crowding_pct` 90 分位因果守卫）；
+    - **Track A `v19`（9 项：`track_a_tsmom_cta_v19.py` + `v18`）**：`w19_a8` 2D 高原（`ar_hard 0.68/0.76 × crowding 85/95` + `2x` + `16Q4`）+ `a7..a9`（Phase 3 `comm17_phase3_em_energy` 油气/原油/白银/东盟沙特/日经 + `linear_taper` + `2x` 压测）。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 19（44 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
-  - `2026-12-09_rf_w19_{a1..a8,c1..c11,d1..d10,e1..e15}`
+- **Quant Research Factory Wave 20（44 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
+  - `2026-12-09_rf_w20_{a1..a9,c1..c11,d1..d9,e1..e15}`
 
 ## 接下来的队列（按优先级）
-1. **[上线模拟盘：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 维持 `TriLeg V1.1` 模拟盘运行与持续跟踪，静待 Wave 19 红队合规 Gen-2 候选实证结果。
-2. **[收割 Wave 19（44 项）]**：执行 `ready` → `harvest` → `health`，核验 `w19_e7..e15` 能否在严格满足 `CHARTER.md` 第 7 节红线的前提下，于**探索期（`<=2022`）与验证期（`2023–2025`）双段同步超越 `TriLeg V1.1`** 并通过 `2x` 成本与 `2016Q4/2022` 逆风验证，决定 Gen-2 候选锁定或推进 Wave 20。
+1. **[上线模拟盘：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 维持 `TriLeg V1.1` 模拟盘运行与持续跟踪，静待 Wave 20 无相位偏差 Gen-2 候选实证结果。
+2. **[收割 Wave 20（44 项）并准备 Wave 21 阶段战报]**：执行 `ready` → `harvest` → `health`，核验 `weekly_hysteresis`（`w20_e9..e12` vs `w20_e7`）能否彻底消除奇偶周相位运气并实现双段同步超越，同时验收 Phase 3 全球能源/白银/EM 与细分债梯正交增益（届时可由 `w21` 出具 W19–21 阶段战报）。
 3. **[Mac mini 本地一次性重启]** User 下次回到 Mac mini 旁时执行一次 `launchctl kickstart -k gui/$(id -u)/com.quant.jqsim-runner`，使 PR #91 的孤儿自愈与空闲自热重启正式生效。
 
 

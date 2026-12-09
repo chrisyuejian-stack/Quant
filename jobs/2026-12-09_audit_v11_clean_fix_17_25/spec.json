@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-09_audit_v11_clean_fix_17_25",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_audit_fix_ab.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "notes": "[GPT Audit #2] TriLeg V1.1 零改参工程修复对照(TSMOM日期对齐+精确交易日T-2+涨跌停过滤+真实持仓record)",
+  "created_at": "2026-12-09T14:22:00Z"
+}

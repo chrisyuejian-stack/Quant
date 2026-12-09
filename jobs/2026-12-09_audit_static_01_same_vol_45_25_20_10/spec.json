@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-09_audit_static_01_same_vol_45_25_20_10",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/factory/benchmark_static_alloc_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "preset": "same_vol_45_25_20_10",
+    "rebal_every_months": 6
+  },
+  "notes": "[GPT Audit #1] 同波动率极简静态基准(45短融+25国债+20全球股+10黄金, 半年再平衡, 0趋势0HRP)",
+  "created_at": "2026-12-09T14:22:00Z"
+}

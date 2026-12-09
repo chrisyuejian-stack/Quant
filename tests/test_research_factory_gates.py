@@ -1535,3 +1535,56 @@ def test_wave19_v18_guards():
     assert abs(capped['511360.XSHG'] - 0.26) < 1e-9
 
 
+def test_wave20_v19_guards():
+    import importlib.util
+
+    # Track A v19: Phase 3 global energy/silver/EM universe & QDII slot classification
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v19.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v19_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    a_codes = {c for _, cs in mod_a.UNIVERSE_NON_BOND_PHASE3_EM_ENERGY for c in cs}
+    assert {'159518.XSHE', '501018.XSHG', '161226.XSHE', '513730.XSHG', '520830.XSHG', '513880.XSHG'}.issubset(a_codes)
+    assert '513880.XSHG' in mod_a.FX_QDII_CODES
+    assert '161129.XSHE' in mod_a.COMM_GOLD_CODES
+
+    # Track C v19: Phase 3 EM/energy pool & complete T-2 cross-tz QDII premium coverage
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v19.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v19_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    em_set = set(mod_c.SECTOR_POOL_EM_ENERGY)
+    assert {'164824.XSHE', '513880.XSHG', '159509.XSHE', '159518.XSHE', '161226.XSHE', '501018.XSHG'}.issubset(em_set)
+    assert em_set.issubset(mod_c.PREMIUM_GUARD_CODES)
+    for c in em_set:
+        assert c.startswith(mod_c.CROSS_TZ_QDII_PREFIXES), f'{c} missing T-2 prefix guard'
+
+    # Track D v19: causal turnover crowding monitor + unified LOT_BUFFER
+    p_d = FACTORY_DIR / 'track_d_core_next_v19.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v19_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    assert abs(mod_d.LOT_BUFFER - 1.02) < 1e-9
+    assert callable(mod_d.rebalance_core_v19)
+    assert callable(mod_d.compute_turnover_crowding_pct)
+
+    # Track E v19: Phase 3 EM/energy coverage, T-2 guard completeness, and portfolio single-ETF cap
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v19.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v19_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    assert {'513690.XSHG', '513880.XSHG', '159509.XSHE', '159518.XSHE', '164824.XSHE'}.issubset(mod_e.PREMIUM_GUARD_CODES)
+
+    class _Unit:
+        paused = False
+        last_price = 100.0
+
+    cur = {c: _Unit() for c in ('518880.XSHG', '511260.XSHG', '511360.XSHG', '511880.XSHG')}
+    capped = mod_e._apply_portfolio_single_cap({'518880.XSHG': 0.35, '511360.XSHG': 0.15}, cur, max_single_etf=0.28)
+    assert abs(capped['518880.XSHG'] - 0.28) < 1e-9
+    assert abs(capped['511360.XSHG'] - 0.22) < 1e-9
+

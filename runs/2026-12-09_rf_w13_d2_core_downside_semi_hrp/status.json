@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_d2_core_downside_semi_hrp",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "c73abab",
+  "updated_at": "2026-12-09T04:46:25Z",
+  "finished_at": "2026-12-09T04:46:25Z",
+  "elapsed_seconds": 2.72,
+  "total_return_pct": 112.43,
+  "max_drawdown_pct": -6.08
+}

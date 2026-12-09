@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_d3_core_bond_bear_duration_taper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8ad45d2",
+  "updated_at": "2026-12-09T04:46:37Z",
+  "finished_at": "2026-12-09T04:46:37Z",
+  "elapsed_seconds": 3.15,
+  "total_return_pct": 127.8,
+  "max_drawdown_pct": -4.67
+}

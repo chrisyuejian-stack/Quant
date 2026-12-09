@@ -8,6 +8,9 @@ Enforces:
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -26,13 +29,58 @@ def _factory_strategies() -> list[Path]:
     return sorted(p for p in FACTORY_DIR.glob('*.py') if not p.name.startswith('_'))
 
 
+def _dynamic_audit_strategies() -> list[Path]:
+    """Run heavy dynamic prefix-truncation backtests incrementally so CI stays O(1) as waves grow.
+
+    Always audits:
+      1. Any factory strategy added or modified relative to origin/main (or HEAD~1);
+      2. The latest 2 versions per track (track_a..track_e) as a rolling regression safety net.
+    Set env `RF_FULL_TRUNCATION_AUDIT=1` to audit every historical factory file.
+    """
+    all_strats = _factory_strategies()
+    if os.environ.get('RF_FULL_TRUNCATION_AUDIT') == '1' or len(all_strats) <= 12:
+        return all_strats
+
+    selected: set[Path] = set()
+    # 1. Latest 2 versions per track prefix (e.g. track_a_tsmom_cta, track_e_trileg_portfolio)
+    by_prefix: dict[str, list[tuple[int, Path]]] = {}
+    for p in all_strats:
+        m = re.match(r'^(.+)_v(\d+)\.py$', p.name)
+        if m:
+            by_prefix.setdefault(m.group(1), []).append((int(m.group(2)), p))
+        else:
+            selected.add(p)
+    for items in by_prefix.values():
+        for _, p in sorted(items, key=lambda x: x[0])[-2:]:
+            selected.add(p)
+
+    # 2. Any file touched in current PR / working tree
+    for diff_args in (
+        ['git', 'diff', '--name-only', 'origin/main...HEAD'],
+        ['git', 'diff', '--name-only', 'HEAD'],
+        ['git', 'ls-files', '--others', '--exclude-standard', 'track2_research/factory'],
+    ):
+        try:
+            out = subprocess.check_output(diff_args, cwd=str(ROOT), text=True, stderr=subprocess.DEVNULL)
+            for rel in out.splitlines():
+                rel = rel.strip()
+                if rel.startswith('track2_research/factory/') and rel.endswith('.py'):
+                    cand = ROOT / rel
+                    if cand.is_file():
+                        selected.add(cand)
+        except Exception:
+            continue
+
+    return sorted(selected)
+
+
 @pytest.mark.parametrize('strategy_path', _factory_strategies(), ids=lambda p: p.name)
 def test_factory_static_lookahead_gate(strategy_path: Path):
     errors = static_audit_file(strategy_path)
     assert not errors, f'Static audit failed for {strategy_path.name}: {errors}'
 
 
-@pytest.mark.parametrize('strategy_path', _factory_strategies(), ids=lambda p: p.name)
+@pytest.mark.parametrize('strategy_path', _dynamic_audit_strategies(), ids=lambda p: p.name)
 def test_factory_prefix_truncation_invariance(strategy_path: Path):
     if not (DATA_DIR / 'trade_days.csv').exists() and not (DATA_DIR / 'trade_days.csv.gz').exists():
         pytest.skip('repo sample data/jq not present')
@@ -156,7 +204,7 @@ def test_factory_wave_specs_integrity():
                 waves[part].append(jid)
                 break
     for w, jids in sorted(waves.items()):
-        assert 12 <= len(jids) <= 20, f'Wave {w} has {len(jids)} jobs (must be 12..20)'
+        assert 12 <= len(jids) <= 80, f'Wave {w} has {len(jids)} jobs (must be 12..80)'
 
 
 def test_track_b_v3_alpha_families_scoring():

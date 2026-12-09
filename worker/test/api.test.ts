@@ -18,10 +18,10 @@ const spec = {
   params_override: {},
   notes: "测试",
 };
-async function seed(jobId = spec.job_id) {
+async function seed(jobId = spec.job_id, overrides: Record<string, unknown> = {}) {
   await insertJob(
     env.DB,
-    specSchema.parse({ ...spec, job_id: jobId }),
+    specSchema.parse({ ...spec, ...overrides, job_id: jobId }),
     "github",
   ).run();
 }
@@ -1118,6 +1118,38 @@ describe("comparison, filtering and webhook", () => {
       "positions.json",
       "signals.json",
       "transactions.json",
+    ]);
+  });
+
+  it("supports live_core, factory, and vault track partitions and limit up to 500", async () => {
+    await seed("2026-12-09_trileg_v1_live", {
+      strategy: "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_jq_standalone.py",
+    });
+    await seed("2026-12-09_rf_w13_e1", {
+      strategy: "track2_research/factory/track_e_v12.py",
+    });
+    await seed("2026-12-09_rf_vault_04_w11_e4", {
+      strategy: "track2_research/factory/track_e_v10.py",
+    });
+    await seed("2026-12-08_t1_live", {
+      strategy: "track1_live/strategy/adaptive_satellite_v2.19.py",
+    });
+
+    const liveCore = await json(await req("/jobs?track=live_core&limit=500"));
+    expect(liveCore.items.map((x: any) => x.job.job_id).sort()).toEqual([
+      "2026-12-08_t1_live",
+      "2026-12-09_trileg_v1_live",
+    ]);
+
+    const factory = await json(await req("/jobs?track=factory&limit=500"));
+    expect(factory.items.map((x: any) => x.job.job_id).sort()).toEqual([
+      "2026-12-09_rf_vault_04_w11_e4",
+      "2026-12-09_rf_w13_e1",
+    ]);
+
+    const vault = await json(await req("/jobs?track=vault&limit=500"));
+    expect(vault.items.map((x: any) => x.job.job_id)).toEqual([
+      "2026-12-09_rf_vault_04_w11_e4",
     ]);
   });
 });

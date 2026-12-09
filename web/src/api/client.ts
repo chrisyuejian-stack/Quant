@@ -380,7 +380,7 @@ export async function getOverview(): Promise<OverviewResponse> {
 export interface JobsQuery {
   status?: string;
   author?: string;
-  track?: 'track1' | 'track2';
+  track?: 'track1' | 'track2' | 'live_core' | 'factory' | 'vault';
   q?: string;
   limit?: number;
   offset?: number;

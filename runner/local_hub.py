@@ -366,6 +366,13 @@ class LocalHubStore:
                 continue
             if track == 'track2' and not j['strategy'].startswith('track2_research/'):
                 continue
+            is_factory = j['strategy'].startswith('track2_research/factory/') or ('_rf_w' in j['job_id'])
+            if track == 'live_core' and is_factory:
+                continue
+            if track == 'factory' and not is_factory:
+                continue
+            if track == 'vault' and '_rf_vault_' not in j['job_id']:
+                continue
             if ql:
                 hay = f"{j['job_id']} {j['notes']} {j['strategy']} {j['author']}".lower()
                 if ql not in hay:
@@ -722,7 +729,7 @@ def make_handler(store: LocalHubStore):
                     vals = qs.get(k)
                     return vals[0] if vals else None
                 try:
-                    limit = max(1, min(200, int(_q('limit') or 50)))
+                    limit = max(1, min(500, int(_q('limit') or 50)))
                     offset = max(0, int(_q('offset') or 0))
                 except ValueError:
                     self._send_json(400, {'error': {'code': 'INVALID_QUERY', 'message': 'Bad limit/offset'}})

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_b1_w10b3_allweather_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "aec3861",
+  "updated_at": "2026-12-09T02:18:20Z",
+  "finished_at": "2026-12-09T02:18:20Z",
+  "elapsed_seconds": 3.93,
+  "total_return_pct": 83.22,
+  "max_drawdown_pct": -10.52
+}

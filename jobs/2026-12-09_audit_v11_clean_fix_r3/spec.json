@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-09_audit_v11_clean_fix_r3",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_audit_fix_ab.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "notes": "[GPT Audit #2 r3] Mac mini 已于 70f960e 合入 PR #103 修复代码后重跑 V1.1 工程修复 A/B (r2 因 CF 先于 git merge 抢跑旧盘文件失败)",
+  "created_at": "2026-12-09T15:31:00Z"
+}

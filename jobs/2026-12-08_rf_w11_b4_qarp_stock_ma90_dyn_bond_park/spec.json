@@ -1,0 +1,28 @@
+{
+  "job_id": "2026-12-08_rf_w11_b4_qarp_stock_ma90_dyn_bond_park",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v11.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "qarp_div_cf",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "allweather_dyn_bond",
+    "stock_trend_gate": "ma90",
+    "stock_gate_win": 90,
+    "hold_num": 12,
+    "rebalance_weeks": 6,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 60,
+    "mom_window": 120,
+    "equity_vol_target": 0.05,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.35
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave11 Track B] 个股MA90双动量+10Y/30Y动态全天候停泊+5%紧控波冲击Sharpe>=1.20 [2026封存]"
+}

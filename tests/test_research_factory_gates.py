@@ -889,4 +889,105 @@ def test_wave10_v10_and_track_e_v9_guards():
     assert abs(tw - 0.20) < 1e-6 and abs(gw - 0.10) < 1e-6 and abs(sw - 0.20) < 1e-6
 
 
+def test_wave11_v11_and_track_e_v10_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1111)
+
+    # Track A v11: configurable hurdle_win + multi-bucket cash hurdle gate
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v11.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v11_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    dates_a = pd.bdate_range('2023-01-03', periods=100)
+    cash_s = pd.Series(100.0 * np.exp(np.cumsum(np.full(100, 0.0003))), index=dates_a)
+    weak_b = pd.Series(100.0 * np.exp(np.cumsum(np.full(100, 0.00005))), index=dates_a)
+    strong_b = pd.Series(100.0 * np.exp(np.cumsum(np.full(100, 0.0008))), index=dates_a)
+    assert not mod_a._passes_bond_cash_hurdle(weak_b, cash_s, hurdle_win=48)
+    assert mod_a._passes_bond_cash_hurdle(strong_b, cash_s, hurdle_win=48)
+
+    # Track B v11: lowbeta_div_fcf scoring + stock-level MA90 gate filtering
+    p_b = FACTORY_DIR / 'track_b_ortho_alpha_v11.py'
+    spec_b = importlib.util.spec_from_file_location('track_b_v11_mod', str(p_b))
+    mod_b = importlib.util.module_from_spec(spec_b)
+    assert spec_b and spec_b.loader
+    spec_b.loader.exec_module(mod_b)
+    codes = [f'{600000 + i:06d}.XSHG' for i in range(40)]
+    dates = pd.bdate_range('2023-01-03', periods=160)
+    rets_b = rng.normal(0.0005, 0.02, size=(160, len(codes) + 1))
+    piv = pd.DataFrame(10.0 * np.exp(np.cumsum(rets_b, axis=0)), index=dates, columns=codes + ['000300.XSHG'])
+    df = pd.DataFrame({
+        'code': codes,
+        'market_cap': rng.uniform(50, 400, len(codes)),
+        'pe_ratio': rng.uniform(8, 30, len(codes)),
+        'pb_ratio': rng.uniform(1.0, 5.0, len(codes)),
+        'pcf_ratio': rng.uniform(5.0, 30.0, len(codes)),
+        'dividend_ratio': rng.uniform(1.8, 6.0, len(codes)),
+        'turnover_ratio': rng.uniform(0.5, 6.0, len(codes)),
+        'roe': rng.uniform(8.0, 25.0, len(codes)),
+        'roa': rng.uniform(3.0, 15.0, len(codes)),
+        'ocf_to_revenue': rng.uniform(5.0, 30.0, len(codes)),
+        'debt_to_assets': rng.uniform(20.0, 65.0, len(codes)),
+    })
+    for fam in ('qarp_cashcow', 'qarp_div_cf', 'lowbeta_div_fcf'):
+        scores = mod_b._score_from_frames(df, piv, fam)
+        assert len(scores) >= 20, f'{fam} returned too few scores: {len(scores)}'
+        assert np.isfinite(scores.values).all()
+    piv_gate = pd.DataFrame({
+        'UP.XSHG': np.linspace(10.0, 15.0, 100),
+        'DN.XSHG': np.linspace(15.0, 10.0, 100),
+    })
+    passed, ratio = mod_b._filter_stocks_by_ma_gate(['UP.XSHG', 'DN.XSHG'], piv_gate, gate_mode='ma90', gate_win=90)
+    assert passed == ['UP.XSHG'] and abs(ratio - 0.5) < 1e-6
+
+    # Track C v11: MA30 fast exit taper + responsive dyn-bond park
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v11.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v11_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    assert mod_c._calc_fast_exit_mult(pd.Series(np.linspace(12.0, 9.0, 40)), fast_ma_win=30) == 0.50
+    assert mod_c._calc_fast_exit_mult(pd.Series(np.linspace(9.0, 12.0, 40)), fast_ma_win=30) == 1.0
+
+    # Track D v11: true HRP + non-bond excess reinvestment + crisis corr shield + rate_credit_blend
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(60, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    p_d = FACTORY_DIR / 'track_d_core_next_v11.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v11_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    w_d, cov_d = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_d[3] > 2.5 * w_d[0], f'Track D v11 HRP degenerated: {w_d}'
+    tw_d = {'510300.XSHG': 0.20, '518880.XSHG': 0.20, '511260.XSHG': 0.30}
+    sh_norm = mod_d._reinvest_bond_excess(dict(tw_d), 0.20, reinvest_frac=0.50, corr_triggered=False)
+    sh_cris = mod_d._reinvest_bond_excess(dict(tw_d), 0.20, reinvest_frac=0.50, corr_triggered=True)
+    assert abs(sh_norm - 0.10) < 1e-6 and abs(sh_cris - 0.20) < 1e-6
+    tw_rc = {'511260.XSHG': 0.30}
+    mod_d._apply_rate_credit_blend(tw_rc, pd.Series(np.linspace(105.0, 95.0, 100)), switch_ma=90, credit_tradable=True)
+    assert abs(tw_rc['511220.XSHG'] - 0.195) < 1e-6 and abs(tw_rc['511260.XSHG'] - 0.105) < 1e-6
+
+    # Track E v10: true Core/Sector HRP + excess_short_bond + allweather_dyn_bond
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v10.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v10_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.5, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v10 Core HRP degenerated: {w_e}'
+    assert mod_e._select_best_bond_from_series(
+        {'511260.XSHG': weak_b, '511220.XSHG': strong_b},
+        [24, 60], 30, 'ewma30', 'dual_speed_agree', cash_closes=cash_s, hurdle_mode='excess_short_bond', hurdle_win=48
+    ) == '511220.XSHG'
+    tw_e, gw_e, sw_e = mod_e._resolve_sector_park(0.50, 'allweather_dyn_bond', True, True)
+    assert abs(tw_e - 0.20) < 1e-6 and abs(gw_e - 0.10) < 1e-6 and abs(sw_e - 0.20) < 1e-6
+
+
+
 

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_c6_w14c3_volshockthresh1p1",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "67b5521",
+  "updated_at": "2026-12-09T05:43:09Z",
+  "finished_at": "2026-12-09T05:43:09Z",
+  "elapsed_seconds": 4.2,
+  "total_return_pct": 179.5,
+  "max_drawdown_pct": -10.2
+}

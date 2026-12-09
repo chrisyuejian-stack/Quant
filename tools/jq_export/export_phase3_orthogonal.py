@@ -206,7 +206,6 @@ def _fetch_merged_ohlcv_factor(get_price, codes, lifetimes, start_dt, end_dt, ba
 
 
 def _fetch_nav_and_premium(get_extras, px_df, codes, start_dt, end_dt, batch_size=25):
-    close_map = px_df.set_index(['time', 'code'])['close']
     frames = []
     for i in range(0, len(codes), batch_size):
         batch = codes[i:i + batch_size]
@@ -234,9 +233,12 @@ def _fetch_nav_and_premium(get_extras, px_df, codes, start_dt, end_dt, batch_siz
     if not frames:
         return pd.DataFrame(columns=['time', 'code', 'unit_nav', 'acc_nav', 'premium_rate_pct'])
     nav_df = pd.concat(frames, ignore_index=True).drop_duplicates(['time', 'code'], keep='last')
-    nav_df['close_raw'] = nav_df.set_index(['time', 'code']).index.map(close_map).to_numpy(dtype=float)
-    valid = np.isfinite(nav_df['close_raw']) & np.isfinite(nav_df['unit_nav']) & (nav_df['unit_nav'] > 0)
-    nav_df['premium_rate_pct'] = np.where(valid, (nav_df['close_raw'] / nav_df['unit_nav'] - 1.0) * 100.0, np.nan)
+    px_close = px_df[['time', 'code', 'close']].drop_duplicates(['time', 'code'], keep='last').rename(columns={'close': 'close_raw'})
+    nav_df = nav_df.merge(px_close, on=['time', 'code'], how='left')
+    close_arr = pd.to_numeric(nav_df['close_raw'], errors='coerce').values.astype(float)
+    nav_arr = pd.to_numeric(nav_df['unit_nav'], errors='coerce').values.astype(float)
+    valid = np.isfinite(close_arr) & np.isfinite(nav_arr) & (nav_arr > 0)
+    nav_df['premium_rate_pct'] = np.where(valid, (close_arr / nav_arr - 1.0) * 100.0, np.nan)
     nav_df = nav_df[['time', 'code', 'unit_nav', 'acc_nav', 'premium_rate_pct']].sort_values(['time', 'code']).reset_index(drop=True)
     return nav_df
 

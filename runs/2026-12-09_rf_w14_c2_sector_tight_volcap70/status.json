@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w14_c2_sector_tight_volcap70",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "6e86446",
+  "updated_at": "2026-12-09T05:19:08Z",
+  "finished_at": "2026-12-09T05:19:08Z",
+  "elapsed_seconds": 4.17,
+  "total_return_pct": 138.84,
+  "max_drawdown_pct": -10.83
+}

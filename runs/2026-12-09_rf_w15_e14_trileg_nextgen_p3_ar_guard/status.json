@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_e14_trileg_nextgen_p3_ar_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "ef23575",
+  "updated_at": "2026-12-09T05:47:56Z",
+  "finished_at": "2026-12-09T05:47:56Z",
+  "elapsed_seconds": 20.47,
+  "total_return_pct": 110.94,
+  "max_drawdown_pct": -4.16
+}

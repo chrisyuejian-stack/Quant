@@ -1836,4 +1836,40 @@ def test_wave26_v24_v25_guards():
     assert ar_e_ro > 0.85 and trim_e_ro >= 0.25
 
 
+def test_wave27_v23_v26_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
 
+    # Smooth continuous positive drift has negative ID (mult > 1.0), choppy spike has positive ID (mult < 1.0)
+    smooth = pd.Series([0.002] * 45 + [-0.0005] * 15)
+    choppy = pd.Series([-0.0015] * 48 + [0.015] * 12)
+
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v23.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v23_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    m_smooth_a = mod_a._calc_info_discreteness_mult(smooth, win=60, strength=0.35)
+    m_choppy_a = mod_a._calc_info_discreteness_mult(choppy, win=60, strength=0.35)
+    assert m_smooth_a > 1.0 > m_choppy_a
+    split_en_a = {c for _, cs in mod_a.UNIVERSE_NON_BOND_PHASE3_EM_SPLIT_ENERGY for c in cs}
+    assert {'513730.XSHG', '520830.XSHG', '501018.XSHG', '161129.XSHE', '161226.XSHE'}.issubset(split_en_a)
+    assert '517520.XSHG' not in split_en_a
+
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v23.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v23_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    assert mod_c._calc_info_discreteness_mult(smooth, win=60, strength=0.35) > 1.0 > mod_c._calc_info_discreteness_mult(choppy, win=60, strength=0.35)
+
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v26.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v26_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    assert mod_e._calc_info_discreteness_mult(smooth, win=60, strength=0.35) > 1.0 > mod_e._calc_info_discreteness_mult(choppy, win=60, strength=0.35)
+    split_en_e = {c for _, cs in mod_e.TSMOM_BUCKETS_PHASE3_EM_SPLIT_ENERGY for c in cs}
+    assert {'513730.XSHG', '520830.XSHG', '501018.XSHG', '161129.XSHE', '161226.XSHE'}.issubset(split_en_e)
+    assert '517520.XSHG' not in split_en_e

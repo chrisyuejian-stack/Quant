@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w28_d6_w26d1_plat_covwindow100_cvartiltalpha0",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "989da30",
+  "updated_at": "2026-12-09T22:24:06Z",
+  "finished_at": "2026-12-09T22:24:06Z",
+  "elapsed_seconds": 6.62,
+  "total_return_pct": 89.83,
+  "max_drawdown_pct": -2.92
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_b3_qarp_treasury_park_shield",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "2acfb15",
+  "updated_at": "2026-12-09T00:21:03Z",
+  "finished_at": "2026-12-09T00:21:03Z",
+  "elapsed_seconds": 4.4,
+  "total_return_pct": 79.97,
+  "max_drawdown_pct": -10.89
+}

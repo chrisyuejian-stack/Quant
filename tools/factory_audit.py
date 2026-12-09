@@ -1181,6 +1181,7 @@ def cmd_gen_stress(args: argparse.Namespace) -> int:
         spec = {
             'job_id': job_id,
             'author': author,
+            'created_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'strategy': strat_rel,
             'start_date': sd,
             'end_date': base_end,

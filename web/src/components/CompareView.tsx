@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
-import { AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { getCompare, getReferenceIndex } from '../api/client';
 import type { CompareResponse, JobWithRun, ReferenceSeriesResponse, StrategiesResponse } from '../types';
 import {
@@ -21,6 +31,15 @@ import {
   type LinePattern,
 } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
+import {
+  extractWaveTag,
+  formatLocalFull,
+  formatLocalShort,
+  formatRelativeAge,
+  matchesWorkspacePartition,
+  parseTimestampMs,
+  type WorkspacePartition,
+} from '../utils/timeFormat';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 import { ParamSweepPanel } from './ParamSweepPanel';
@@ -44,6 +63,8 @@ const SPEC_LABELS: Record<string, string> = {
   benchmark: '基准代码',
   price_mode: '撮合价模式',
 };
+
+type CompareSortKey = 'newest' | 'return_desc' | 'sharpe_desc' | 'dd_asc';
 
 function fmtPct(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
@@ -83,7 +104,13 @@ export function CompareView({
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [trackFilter, setTrackFilter] = useState<'all' | 'track1' | 'track2'>('all');
+  const [partitionFilter, setPartitionFilter] = useState<WorkspacePartition>('all');
+  const [waveFilter, setWaveFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<CompareSortKey>('newest');
+  const [searchText, setSearchText] = useState<string>('');
+  const [browserOpen, setBrowserOpen] = useState<boolean>(() => selectedIds.length < 2);
+  const [pickingSlot, setPickingSlot] = useState<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState<number>(24);
   const [viewMode, setViewMode] = useState<'compare' | 'blender' | 'sweep'>('compare');
 
   const [refCode, setRefCode] = useState<string>(() => {
@@ -98,14 +125,69 @@ export function CompareView({
   const [refErr, setRefErr] = useState<string | null>(null);
 
   const activeIds = useMemo(() => selectedIds.slice(0, 4), [selectedIds]);
-  const visibleDoneJobs = useMemo(
-    () =>
-      allDoneJobs.filter(({ job }) => {
-        if (trackFilter === 'all') return true;
-        return inferTrackInfo(job.strategy).track === trackFilter;
-      }),
-    [allDoneJobs, trackFilter],
+  const doneById = useMemo(
+    () => new Map(allDoneJobs.map((item) => [item.job.job_id, item])),
+    [allDoneJobs],
   );
+
+  // Extract sorted unique Factory waves (newest first)
+  const availableWaves = useMemo(() => {
+    const set = new Set<string>();
+    for (const { job } of allDoneJobs) {
+      const w = extractWaveTag(job.job_id);
+      if (w) set.add(w);
+    }
+    return Array.from(set).sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)));
+  }, [allDoneJobs]);
+
+  const visibleDoneJobs = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    const filtered = allDoneJobs.filter(({ job }) => {
+      if (!matchesWorkspacePartition(job, partitionFilter)) return false;
+      const w = extractWaveTag(job.job_id);
+      if (waveFilter === 'non_factory' && w !== null) return false;
+      if (waveFilter !== 'all' && waveFilter !== 'non_factory' && w !== waveFilter) return false;
+      if (q) {
+        const hay = `${job.job_id} ${job.notes || ''} ${job.strategy} ${job.author} ${w || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortBy === 'return_desc') {
+        const va = a.run?.total_return_pct ?? -1e9;
+        const vb = b.run?.total_return_pct ?? -1e9;
+        return vb - va;
+      }
+      if (sortBy === 'sharpe_desc') {
+        const va = a.run?.sharpe_rf04 ?? a.run?.sharpe_rf0 ?? -1e9;
+        const vb = b.run?.sharpe_rf04 ?? b.run?.sharpe_rf0 ?? -1e9;
+        return vb - va;
+      }
+      if (sortBy === 'dd_asc') {
+        const va = a.run?.max_drawdown_pct ?? -1e9;
+        const vb = b.run?.max_drawdown_pct ?? -1e9;
+        return vb - va; // Closer to 0 (e.g. -3%) beats deeper (-15%)
+      }
+      const ta = parseTimestampMs(a.job.created_at) ?? 0;
+      const tb = parseTimestampMs(b.job.created_at) ?? 0;
+      if (tb !== ta) return tb - ta;
+      return b.job.job_id.localeCompare(a.job.job_id);
+    });
+    return sorted;
+  }, [allDoneJobs, partitionFilter, waveFilter, searchText, sortBy]);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [partitionFilter, waveFilter, searchText, sortBy]);
+
+  useEffect(() => {
+    if (activeIds.length < 2) {
+      setBrowserOpen(true);
+    }
+  }, [activeIds.length]);
 
   function handleChangeRef(code: string) {
     setRefCode(code);
@@ -423,13 +505,103 @@ export function CompareView({
     };
   }, [items, dates, curves, isMobile]);
 
-  function toggleId(jobId: string) {
-    if (selectedIds.includes(jobId)) {
-      onChangeSelected(selectedIds.filter((x) => x !== jobId));
-    } else if (selectedIds.length < 4) {
-      onChangeSelected([...selectedIds, jobId]);
+  function assignCandidate(jobId: string) {
+    const existingIdx = activeIds.indexOf(jobId);
+
+    // If explicitly picking/replacing a targeted slot (A/B/C/D)
+    if (pickingSlot !== null) {
+      const next = [...activeIds];
+      if (existingIdx >= 0 && existingIdx !== pickingSlot) {
+        // Swap if the clicked job is already in another slot
+        const targetOld = next[pickingSlot];
+        next[pickingSlot] = jobId;
+        if (targetOld) {
+          next[existingIdx] = targetOld;
+        } else {
+          next.splice(existingIdx, 1);
+        }
+      } else if (pickingSlot < next.length) {
+        next[pickingSlot] = jobId;
+      } else if (next.length < 4) {
+        next.push(jobId);
+      }
+      const dedup = Array.from(new Set(next)).slice(0, 4);
+      onChangeSelected(dedup);
+      setPickingSlot(null);
+      if (dedup.length >= 2) setBrowserOpen(false);
+      return;
+    }
+
+    // Standard toggle mode: click to add into next slot A -> B -> C -> D, or click active to remove
+    if (existingIdx >= 0) {
+      onChangeSelected(activeIds.filter((x) => x !== jobId));
+    } else if (activeIds.length < 4) {
+      const next = [...activeIds, jobId];
+      onChangeSelected(next);
+      if (next.length === 2) setBrowserOpen(false);
     }
   }
+
+  function promoteToBaseline(idx: number) {
+    if (idx <= 0 || idx >= activeIds.length) return;
+    const next = [...activeIds];
+    const [picked] = next.splice(idx, 1);
+    next.unshift(picked);
+    onChangeSelected(next);
+  }
+
+  function swapAB() {
+    if (activeIds.length < 2) return;
+    const next = [...activeIds];
+    [next[0], next[1]] = [next[1], next[0]];
+    onChangeSelected(next);
+  }
+
+  function removeSlot(idx: number) {
+    onChangeSelected(activeIds.filter((_, i) => i !== idx));
+    if (pickingSlot === idx) setPickingSlot(null);
+  }
+
+  function pickPresetRecent2() {
+    const sorted = [...allDoneJobs].sort(
+      (a, b) => (parseTimestampMs(b.job.created_at) ?? 0) - (parseTimestampMs(a.job.created_at) ?? 0),
+    );
+    const ids = sorted.slice(0, 2).map((x) => x.job.job_id);
+    if (ids.length >= 2) {
+      onChangeSelected(ids);
+      setPickingSlot(null);
+      setBrowserOpen(false);
+    }
+  }
+
+  function pickPresetTop2Return() {
+    const sorted = [...allDoneJobs].sort(
+      (a, b) => (b.run?.total_return_pct ?? -1e9) - (a.run?.total_return_pct ?? -1e9),
+    );
+    const ids = sorted.slice(0, 2).map((x) => x.job.job_id);
+    if (ids.length >= 2) {
+      onChangeSelected(ids);
+      setPickingSlot(null);
+      setBrowserOpen(false);
+    }
+  }
+
+  function pickPresetLiveVsLatest() {
+    const liveCore = allDoneJobs.find(({ job }) => matchesWorkspacePartition(job, 'live_core'));
+    const newest = allDoneJobs.find(({ job }) => job.job_id !== liveCore?.job.job_id);
+    const ids = [liveCore?.job.job_id, newest?.job.job_id].filter((x): x is string => Boolean(x));
+    if (ids.length >= 2) {
+      onChangeSelected(ids);
+      setPickingSlot(null);
+      setBrowserOpen(false);
+    } else {
+      pickPresetRecent2();
+    }
+  }
+
+  const slotCount = Math.min(4, Math.max(2, activeIds.length));
+  const nextAutoSlotIdx = pickingSlot !== null ? pickingSlot : activeIds.length < 4 ? activeIds.length : null;
+  const shownCandidates = visibleDoneJobs.slice(0, visibleCount);
 
   const baseRun = items[0]?.run;
   const anyReconcileFail = items.some((it) => evaluateReconcile(it.run?.reconcile).failed);
@@ -442,21 +614,29 @@ export function CompareView({
           <div>
             <h1 className="panel-title">
               <span className="panel-tag">LAB</span>
-              多任务对比 · 组合拼装 · 参数高原实验室
+              A/B 对比 · 组合拼装 · 参数高原
             </h1>
             <div className="text-muted hide-mobile" style={{ fontSize: 12, marginTop: 3 }}>
               A/B 对齐对比 · 在线多策略风险平价拼装（Portfolio Blender）· 防过拟合 1D/2D 参数高原扫描
             </div>
           </div>
-          {viewMode !== 'sweep' && selectedIds.length > 0 && (
-            <button type="button" className="btn btn-sm" onClick={() => onChangeSelected([])}>
-              清空 ({selectedIds.length})
+          {viewMode !== 'sweep' && activeIds.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                onChangeSelected([]);
+                setPickingSlot(null);
+                setBrowserOpen(true);
+              }}
+            >
+              清空 ({activeIds.length})
             </button>
           )}
         </div>
 
         <div className="panel-body stack-v">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div className="workspace-bar-scroll">
             <div className="blender-mode-bar blender-mode-bar-3" role="tablist" aria-label="研究实验室模式切换">
               <button
                 type="button"
@@ -465,7 +645,7 @@ export function CompareView({
                 className={`track-pill ${viewMode === 'compare' ? 'active' : ''}`}
                 onClick={() => setViewMode('compare')}
               >
-                A/B 对齐对比
+                A/B 对比
               </button>
               <button
                 type="button"
@@ -474,7 +654,7 @@ export function CompareView({
                 className={`track-pill ${viewMode === 'blender' ? 'active' : ''}`}
                 onClick={() => setViewMode('blender')}
               >
-                ★ 组合拼装器
+                ★ 组合拼装
               </button>
               <button
                 type="button"
@@ -483,32 +663,9 @@ export function CompareView({
                 className={`track-pill ${viewMode === 'sweep' ? 'active' : ''}`}
                 onClick={() => setViewMode('sweep')}
               >
-                ⊞ 参数高原扫描
+                ⊞ 参数高原
               </button>
             </div>
-
-            {viewMode !== 'sweep' && (
-              <div className="track-workspace-bar" role="tablist" aria-label="对比候选主线过滤">
-                {(
-                  [
-                    ['all', 'ALL · 全部'],
-                    ['track1', 'T1 · 实盘主线'],
-                    ['track2', 'T2 · 新想法'],
-                  ] as const
-                ).map(([tk, lbl]) => (
-                  <button
-                    key={tk}
-                    type="button"
-                    role="tab"
-                    aria-selected={trackFilter === tk}
-                    className={`track-pill ${trackFilter === tk ? 'active' : ''}`}
-                    onClick={() => setTrackFilter(tk)}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {viewMode === 'sweep' ? (
@@ -520,76 +677,372 @@ export function CompareView({
             />
           ) : allDoneJobs.length < 2 ? (
             <div style={{ padding: 36, textAlign: 'center', color: 'var(--text-muted)' }}>
-              至少需要 2 个已完成的回测任务才能开展 A/B 对比或组合拼装（可先切换上方「⊞ 参数高原扫描」派发批量实验）。
+              至少需要 2 个已完成的回测任务才能开展 A/B 对比或组合拼装（可先切换上方「⊞ 参数高原」派发批量实验）。
             </div>
           ) : (
             <>
-          {/* Selector chips covering filtered done jobs */}
-          <div className="compare-selector-pool">
-            {visibleDoneJobs.length === 0 && (
-              <div className="text-muted" style={{ fontSize: 12, padding: '8px 4px' }}>
-                该主线下暂无已完成的回测任务。
-              </div>
-            )}
-            {visibleDoneJobs.map(({ job, run }) => {
-              const idx = selectedIds.indexOf(job.job_id);
-              const active = idx >= 0;
-              const chipColor = active ? CHART_COLORS.compare[idx % CHART_COLORS.compare.length] : undefined;
-              const disp = isMobile ? compactJobId(job.job_id).shortLabel : job.job_id;
-              const tk = inferTrackInfo(job.strategy);
-              return (
-                <button
-                  key={job.job_id}
-                  type="button"
-                  className="btn btn-sm mono compare-pick-chip"
-                  style={
-                    active
-                      ? {
-                          borderColor: chipColor,
-                          color: chipColor,
-                          background: 'rgba(14, 165, 233, 0.14)',
-                        }
-                      : undefined
-                  }
-                  disabled={!active && selectedIds.length >= 4}
-                  onClick={() => toggleId(job.job_id)}
-                  title={`${job.job_id} · ${job.strategy} · ${job.start_date}~${job.end_date} · 收益 ${fmtPct(run?.total_return_pct)}`}
-                >
-                  <span className="compare-chip-text">
-                    {active ? `[${String.fromCharCode(65 + idx)}] ` : ''}
-                    {tk.track === 'track2' ? `[T2] ` : ''}
-                    {disp}
-                  </span>
-                  {run?.total_return_pct != null && (
-                    <span className="compare-chip-ret">{fmtPct(run.total_return_pct)}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+              {/* 1. Visual A / B / C / D Slot Dock */}
+              <div className="compare-slot-dock">
+                {Array.from({ length: slotCount }, (_, idx) => {
+                  const jid = activeIds[idx];
+                  const rec = jid ? doneById.get(jid) : undefined;
+                  const letter = String.fromCharCode(65 + idx);
+                  const color = CHART_COLORS.compare[idx % CHART_COLORS.compare.length];
+                  const isPicking = pickingSlot === idx;
+                  const roleLabel = idx === 0 ? '基准' : idx === 1 ? '对照' : `对照 ${letter}`;
 
-          {activeIds.length < 2 && (
-            <div
-              style={{
-                padding: '24px 16px',
-                textAlign: 'center',
-                background: 'var(--bg-subtle)',
-                borderRadius: 8,
-                border: '1px dashed var(--border-strong)',
-              }}
-            >
-              <div style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>
-                请点选上方 <strong>2 ~ 4 个</strong> 已完成任务进行{viewMode === 'blender' ? '多策略组合拼装' : '对比'}（已选 {activeIds.length} 个）。
+                  if (!jid) {
+                    return (
+                      <button
+                        key={`empty-${idx}`}
+                        type="button"
+                        className={`compare-slot-card is-empty ${isPicking ? 'is-picking' : ''}`}
+                        onClick={() => {
+                          setPickingSlot(idx);
+                          setBrowserOpen(true);
+                        }}
+                      >
+                        <div className="compare-slot-head">
+                          <span className="compare-slot-letter mono" style={{ background: `${color}22`, color, borderColor: `${color}66` }}>
+                            {letter} · {roleLabel}
+                          </span>
+                          <Plus size={14} className="text-muted" />
+                        </div>
+                        <div className="compare-slot-empty-hint">
+                          {isPicking ? `请在下方点选任务填入 [${letter}]` : `点击选择 [${letter} ${roleLabel}] 任务`}
+                        </div>
+                      </button>
+                    );
+                  }
+
+                  const idParts = compactJobId(jid);
+                  const stratShort = rec?.job.strategy.split('/').pop() || '';
+                  const sharpeVal = rec?.run?.sharpe_rf04 ?? rec?.run?.sharpe_rf0;
+
+                  return (
+                    <div
+                      key={jid}
+                      className={`compare-slot-card is-filled ${isPicking ? 'is-picking' : ''}`}
+                      style={{ borderLeftColor: color }}
+                    >
+                      <div className="compare-slot-head">
+                        <span className="compare-slot-letter mono" style={{ background: `${color}22`, color, borderColor: `${color}66` }}>
+                          {letter} · {roleLabel}
+                        </span>
+                        <div className="compare-slot-btns">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              className="compare-slot-mini-btn"
+                              title="提升为基准 A"
+                              onClick={() => promoteToBaseline(idx)}
+                            >
+                              设为A
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="compare-slot-mini-btn"
+                            title={`更换 [${letter}] 槽位任务`}
+                            onClick={() => {
+                              setPickingSlot(isPicking ? null : idx);
+                              setBrowserOpen(true);
+                            }}
+                          >
+                            {isPicking ? '取消' : '更换'}
+                          </button>
+                          <button
+                            type="button"
+                            className="compare-slot-mini-btn is-del"
+                            aria-label={`移除 ${letter}`}
+                            onClick={() => removeSlot(idx)}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="compare-slot-name mono" title={jid}>
+                        {idParts.slugPart}
+                      </div>
+                      <div className="compare-slot-sub mono text-muted">
+                        <span>{stratShort || jid}</span>
+                        {rec?.job.created_at && (
+                          <span title={`派发: ${formatLocalFull(rec.job.created_at)}`}>
+                            派发 {formatLocalShort(rec.job.created_at)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="compare-slot-metrics mono">
+                        <span className={toneClass(rec?.run?.total_return_pct)}>
+                          收益 {fmtPct(rec?.run?.total_return_pct)}
+                        </span>
+                        <span className="text-neg">
+                          回撤 {rec?.run?.max_drawdown_pct != null ? `${rec.run.max_drawdown_pct.toFixed(2)}%` : '—'}
+                        </span>
+                        <span className="text-muted">
+                          夏普 {sharpeVal != null ? sharpeVal.toFixed(2) : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {activeIds.length >= 2 && activeIds.length < 4 && (
+                  <button
+                    type="button"
+                    className={`compare-slot-add ${pickingSlot === activeIds.length ? 'is-picking' : ''}`}
+                    onClick={() => {
+                      setPickingSlot(activeIds.length);
+                      setBrowserOpen(true);
+                    }}
+                  >
+                    <Plus size={15} />
+                    <span>加第 {activeIds.length + 1} 项 ({String.fromCharCode(65 + activeIds.length)})</span>
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => onChangeSelected(allDoneJobs.slice(0, 2).map((x) => x.job.job_id))}
-              >
-                一键填入最近 2 个已完成任务
-              </button>
-            </div>
-          )}
+
+              {/* 2. Quick Presets & Browser Toggle Bar */}
+              <div className="compare-quick-bar">
+                <div className="compare-quick-presets">
+                  <button type="button" className="btn btn-sm" onClick={pickPresetRecent2}>
+                    <Sparkles size={12} /> 最近 2 次
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={pickPresetTop2Return}>
+                    🏆 Top 2 收益
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={pickPresetLiveVsLatest}>
+                    ⭐ 实盘基准 vs 最新
+                  </button>
+                  {activeIds.length >= 2 && (
+                    <button type="button" className="btn btn-sm" onClick={swapAB} title="互换 A 与 B 槽位">
+                      <ArrowLeftRight size={12} /> 互换 A/B
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className={`btn btn-sm ${browserOpen ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    const next = !browserOpen;
+                    setBrowserOpen(next);
+                    if (!next) setPickingSlot(null);
+                  }}
+                >
+                  {browserOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {browserOpen ? '收起候选库' : `展开候选库 / 更换任务 (${allDoneJobs.length})`}
+                </button>
+              </div>
+
+              {/* 3. Smart Searchable & Filterable Candidate Browser */}
+              {browserOpen && (
+                <div className="compare-browser">
+                  {pickingSlot !== null && (
+                    <div className="compare-picking-banner">
+                      <span>
+                        正在为 <strong className="mono">[{String.fromCharCode(65 + pickingSlot)} {pickingSlot === 0 ? '基准' : '对照'}]</strong> 挑选任务 — 点击下方任意一行即可填入
+                      </span>
+                      <button type="button" className="btn btn-sm" onClick={() => setPickingSlot(null)}>
+                        取消指定
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="compare-browser-controls">
+                    <div className="queue-search-wrap compare-search-grow">
+                      <Search size={14} className="queue-search-icon" />
+                      <input
+                        className="input compare-search-input"
+                        placeholder="搜索任务 ID / 策略 / 备注 / 波次 (如 w16、trileg、v2.19)"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                      />
+                      {searchText && (
+                        <button
+                          type="button"
+                          className="queue-search-clear"
+                          onClick={() => setSearchText('')}
+                          aria-label="清空搜索"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="compare-select-pair">
+                      <select
+                        className="select"
+                        aria-label="按波次过滤"
+                        value={waveFilter}
+                        onChange={(e) => setWaveFilter(e.target.value)}
+                      >
+                        <option value="all">全部波次</option>
+                        <option value="non_factory">非 Factory（实盘/单测）</option>
+                        {availableWaves.map((w) => (
+                          <option key={w} value={w}>
+                            Wave {Number(w.slice(1))} ({w})
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        className="select"
+                        aria-label="候选排序方式"
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as CompareSortKey)}
+                      >
+                        <option value="newest">排序：最新派发</option>
+                        <option value="return_desc">排序：总收益 ↓</option>
+                        <option value="sharpe_desc">排序：夏普 ↓</option>
+                        <option value="dd_asc">排序：回撤最小 ↑</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="workspace-bar-scroll">
+                    <div className="track-workspace-bar" role="tablist" aria-label="对比候选分区过滤">
+                      {(
+                        [
+                          ['all', '全部'],
+                          ['live_core', '⭐ 实盘基准'],
+                          ['vault', '🔒 2026盲测'],
+                          ['factory', '🏭 Factory'],
+                          ['track1', 'T1 主线'],
+                          ['track2', 'T2 研究'],
+                        ] as const
+                      ).map(([tk, lbl]) => (
+                        <button
+                          key={tk}
+                          type="button"
+                          role="tab"
+                          aria-selected={partitionFilter === tk}
+                          className={`track-pill ${partitionFilter === tk ? 'active' : ''}`}
+                          onClick={() => setPartitionFilter(tk)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="compare-browser-meta mono text-muted">
+                    匹配 {visibleDoneJobs.length} / {allDoneJobs.length} 项已完成任务
+                    {nextAutoSlotIdx !== null && (
+                      <span> · 点选将填入 [{String.fromCharCode(65 + nextAutoSlotIdx)}]</span>
+                    )}
+                  </div>
+
+                  <div className="compare-candidate-list">
+                    {shownCandidates.length === 0 && (
+                      <div className="text-muted" style={{ padding: 20, textAlign: 'center', fontSize: 12.5 }}>
+                        当前筛选条件下没有匹配的已完成任务，试试清空关键词或切换波次。
+                      </div>
+                    )}
+                    {shownCandidates.map(({ job, run }) => {
+                      const idx = activeIds.indexOf(job.job_id);
+                      const isSelected = idx >= 0;
+                      const slotColor = isSelected ? CHART_COLORS.compare[idx % CHART_COLORS.compare.length] : undefined;
+                      const idParts = compactJobId(job.job_id);
+                      const stratShort = job.strategy.split('/').pop() || job.strategy;
+                      const tk = inferTrackInfo(job.strategy);
+                      const waveTag = extractWaveTag(job.job_id);
+                      const sharpeVal = run?.sharpe_rf04 ?? run?.sharpe_rf0;
+                      const disabled = !isSelected && pickingSlot === null && activeIds.length >= 4;
+
+                      return (
+                        <button
+                          key={job.job_id}
+                          type="button"
+                          className={`compare-cand-row ${isSelected ? 'is-selected' : ''}`}
+                          style={isSelected ? { borderColor: slotColor, background: `${slotColor}12` } : undefined}
+                          disabled={disabled}
+                          onClick={() => assignCandidate(job.job_id)}
+                        >
+                          <div className="compare-cand-main">
+                            <div className="compare-cand-top">
+                              <span
+                                className="compare-cand-slot mono"
+                                style={
+                                  isSelected
+                                    ? { background: `${slotColor}28`, color: slotColor, borderColor: `${slotColor}80` }
+                                    : undefined
+                                }
+                              >
+                                {isSelected
+                                  ? `[${String.fromCharCode(65 + idx)}]`
+                                  : nextAutoSlotIdx !== null
+                                    ? `+${String.fromCharCode(65 + nextAutoSlotIdx)}`
+                                    : '满'}
+                              </span>
+                              <span className="mono compare-cand-slug" title={job.job_id}>
+                                {idParts.slugPart}
+                              </span>
+                              {waveTag && <span className="badge badge-queued mono">{waveTag}</span>}
+                              <span className={`badge ${tk.track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}>
+                                {tk.track === 'track2' ? 'T2' : 'T1'}
+                              </span>
+                            </div>
+
+                            {job.notes && (
+                              <div className="compare-cand-notes">{job.notes}</div>
+                            )}
+
+                            <div className="compare-cand-sub mono text-muted">
+                              <span>{stratShort}</span>
+                              <span>{job.start_date.slice(2)}~{job.end_date.slice(2)}</span>
+                              <span title={`派发: ${formatLocalFull(job.created_at)}`}>
+                                <Clock size={10} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                                {formatLocalShort(job.created_at)}
+                                {formatRelativeAge(job.created_at) ? ` (${formatRelativeAge(job.created_at)})` : ''}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="compare-cand-metrics mono">
+                            <div className={`compare-cand-ret ${toneClass(run?.total_return_pct)}`}>
+                              {fmtPct(run?.total_return_pct)}
+                            </div>
+                            <div className="compare-cand-sub-metrics">
+                              <span className="text-neg">
+                                {run?.max_drawdown_pct != null ? `${run.max_drawdown_pct.toFixed(1)}%` : '—'}
+                              </span>
+                              <span className="text-muted">
+                                S {sharpeVal != null ? sharpeVal.toFixed(2) : '—'}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {visibleDoneJobs.length > shownCandidates.length && (
+                    <div style={{ textAlign: 'center', marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setVisibleCount((c) => c + 24)}
+                      >
+                        显示更多（剩余 {visibleDoneJobs.length - shownCandidates.length} 项）
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeIds.length < 2 && (
+                <div className="compare-empty-prompt">
+                  <div style={{ color: 'var(--text-secondary)', marginBottom: 10 }}>
+                    请先为上方 <strong>[A 基准]</strong> 和 <strong>[B 对照]</strong> 选定 2 个已完成任务（已选 {activeIds.length}/2）。
+                  </div>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={pickPresetRecent2}>
+                    <Sparkles size={13} /> 一键填入最近 2 个已完成任务
+                  </button>
+                </div>
+              )}
 
           {err && <div className="alert-box alert-danger">加载对比数据失败：{err}</div>}
 

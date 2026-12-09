@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Activity, ChevronLeft, ChevronRight, Copy, GitCompare, Search, Square, X } from 'lucide-react';
+import { Activity, ChevronLeft, ChevronRight, Clock, Copy, GitCompare, Search, Square, X } from 'lucide-react';
 import type { JobRecord, JobWithRun, OverviewResponse } from '../types';
 import { compactJobId, inferTrackInfo } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
+import { formatLocalFull, formatLocalShort, formatRelativeAge } from '../utils/timeFormat';
 
 export interface JobFilterState {
   track: 'all' | 'live_core' | 'track1' | 'track2' | 'factory' | 'vault';
@@ -201,16 +202,16 @@ export function JobsView({
         </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+      <div className="workspace-bar-scroll">
         <div className="track-workspace-bar" role="tablist" aria-label="双主线工作区切换">
           {(
             [
-              ['all', 'ALL · 全部'],
-              ['live_core', '⭐ 实盘与基准'],
-              ['vault', '🔒 2026 盲测箱'],
-              ['factory', '🏭 Factory 流水线'],
-              ['track1', 'T1 · 实盘主策略'],
-              ['track2', 'T2 · 新想法'],
+              ['all', '全部'],
+              ['live_core', '⭐ 实盘基准'],
+              ['vault', '🔒 2026盲测'],
+              ['factory', '🏭 Factory'],
+              ['track1', 'T1 主线'],
+              ['track2', 'T2 研究'],
             ] as const
           ).map(([tk, label]) => (
             <button
@@ -309,7 +310,7 @@ export function JobsView({
           </div>
         </div>
 
-        {/* Desktop Table (> 768px) */}
+        {/* Desktop Table (> 1024px) */}
         <div className="table-wrap desktop-table-wrap">
           <table className="data-table">
             <thead>
@@ -318,13 +319,13 @@ export function JobsView({
                 <th>任务 ID / 备注</th>
                 <th>状态</th>
                 <th>策略与区间</th>
+                <th>派发时间</th>
                 <th>发起方</th>
                 <th className="num">总收益</th>
                 <th className="num">超额</th>
                 <th className="num">最大回撤</th>
-                <th className="num">夏普 (rf=4%)</th>
-                <th className="num">耗时</th>
-                <th style={{ width: 176 }}>操作</th>
+                <th className="num">夏普</th>
+                <th style={{ width: 156 }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -348,6 +349,15 @@ export function JobsView({
                   job.status === 'queued' &&
                   !job.cancel_requested &&
                   (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
+                const assignShort = formatLocalShort(job.created_at);
+                const assignAge = formatRelativeAge(job.created_at);
+                const assignTip = [
+                  `派发 (Assign): ${formatLocalFull(job.created_at)}`,
+                  run?.started_at ? `开始执行: ${formatLocalFull(run.started_at)}` : null,
+                  run?.finished_at ? `完成时间: ${formatLocalFull(run.finished_at)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n');
 
                 return (
                   <tr key={job.job_id}>
@@ -360,10 +370,15 @@ export function JobsView({
                         aria-label={`选择 ${job.job_id} 用于对比`}
                       />
                     </td>
-                    <td>
+                    <td style={{ maxWidth: 320 }}>
                       <div
                         className="mono"
-                        style={{ fontWeight: 600, color: 'var(--brand-bright)', cursor: 'pointer' }}
+                        style={{
+                          fontWeight: 600,
+                          color: 'var(--brand-bright)',
+                          cursor: 'pointer',
+                          overflowWrap: 'anywhere',
+                        }}
                         onClick={() => onSelectJob(job.job_id)}
                       >
                         {job.job_id}
@@ -416,28 +431,34 @@ export function JobsView({
                         {job.start_date} ~ {job.end_date}
                       </div>
                     </td>
+                    <td title={assignTip} style={{ whiteSpace: 'nowrap' }}>
+                      <div className="mono" style={{ fontSize: 12, color: 'var(--text-primary)' }}>
+                        {assignShort}
+                      </div>
+                      <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                        {assignAge || '—'}
+                        {run?.elapsed_seconds ? ` · ${run.elapsed_seconds.toFixed(0)}s` : ''}
+                      </div>
+                    </td>
                     <td>
                       <div>{job.author}</div>
                       <div className="text-muted" style={{ fontSize: 11 }}>
                         {job.source === 'gui' ? 'Web GUI' : 'GitHub'}
                       </div>
                     </td>
-                    <td className={`num mono ${toneClass(run?.total_return_pct)}`} style={{ fontWeight: 600 }}>
+                    <td className={`num mono ${toneClass(run?.total_return_pct)}`} style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                       {fmtPct(run?.total_return_pct)}
                     </td>
-                    <td className={`num mono ${toneClass(run?.excess_return_pct)}`}>
+                    <td className={`num mono ${toneClass(run?.excess_return_pct)}`} style={{ whiteSpace: 'nowrap' }}>
                       {fmtPct(run?.excess_return_pct)}
                     </td>
-                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
+                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`} style={{ whiteSpace: 'nowrap' }}>
                       {run?.max_drawdown_pct !== undefined && run?.max_drawdown_pct !== null
                         ? `${run.max_drawdown_pct.toFixed(2)}%`
                         : '—'}
                     </td>
-                    <td className="num mono">
+                    <td className="num mono" style={{ whiteSpace: 'nowrap' }}>
                       {run?.sharpe_rf04 !== undefined && run?.sharpe_rf04 !== null ? run.sharpe_rf04.toFixed(2) : '—'}
-                    </td>
-                    <td className="num mono text-muted">
-                      {run?.elapsed_seconds ? `${run.elapsed_seconds.toFixed(0)}s` : '—'}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -472,10 +493,10 @@ export function JobsView({
           </table>
         </div>
 
-        {/* Mobile Cards (<= 768px): Purpose-built card deck with 40px touch targets */}
+        {/* Mobile & iPad Card Deck (<= 1024px: 1-col on phone, 2-col grid on iPad) */}
         <div className="mobile-job-cards">
           {jobs.length === 0 && (
-            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)', gridColumn: '1 / -1' }}>
               没有匹配的回测任务
             </div>
           )}
@@ -494,17 +515,20 @@ export function JobsView({
               job.status === 'queued' &&
               !job.cancel_requested &&
               (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
+            const assignShort = formatLocalShort(job.created_at);
+            const assignAge = formatRelativeAge(job.created_at);
 
             return (
               <article key={job.job_id} className={`mobile-job-card ${checked ? 'is-selected' : ''}`}>
-                <div className="mobile-card-top" onClick={() => onSelectJob(job.job_id)}>
-                  <div className="mobile-card-id-block">
+                <div className="mobile-card-header" onClick={() => onSelectJob(job.job_id)}>
+                  <div className="mobile-card-title-line">
                     <span className="mono mobile-card-slug" title={job.job_id}>
                       {idParts.slugPart}
                     </span>
-                    {idParts.datePart && (
-                      <span className="mono mobile-card-date">{idParts.datePart}</span>
-                    )}
+                    <span className="mono assign-time-chip" title={`派发: ${formatLocalFull(job.created_at)}`}>
+                      <Clock size={11} />
+                      {assignShort}
+                    </span>
                   </div>
                   <div className="mobile-card-badges">
                     <span className={`badge ${tkInfo.track === 'track2' ? 'badge-uploading' : 'badge-queued'}`}>
@@ -516,10 +540,17 @@ export function JobsView({
                       <span className={`badge badge-${job.status}`}>{STATUS_LABEL[job.status] || job.status}</span>
                     )}
                     {recEval.tier !== 'none' && (
-                      <span className={`badge ${recEval.badgeClass}`}>{recEval.failed ? '对账未过' : recEval.tier === 'strict_pass' ? '对账通过' : '净值收敛'}</span>
+                      <span className={`badge ${recEval.badgeClass}`}>
+                        {recEval.failed ? '对账未过' : recEval.tier === 'strict_pass' ? '对账通过' : '净值收敛'}
+                      </span>
                     )}
                     {factorEval.show && (
                       <span className={`badge ${factorEval.badgeClass}`}>{factorEval.shortLabel}</span>
+                    )}
+                    {assignAge && (
+                      <span className="mono text-muted" style={{ fontSize: 11, marginLeft: 'auto' }}>
+                        {assignAge}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -563,9 +594,12 @@ export function JobsView({
                 </div>
 
                 <div className="mobile-card-meta mono">
-                  <span>{stratShort}</span>
+                  <span className="mobile-card-strat">{stratShort}</span>
                   <span>{job.start_date.slice(2)} ~ {job.end_date.slice(2)}</span>
-                  <span>{job.author}{run?.elapsed_seconds ? ` · ${run.elapsed_seconds.toFixed(0)}s` : ''}</span>
+                  <span>
+                    {job.author}
+                    {run?.elapsed_seconds ? ` · ${run.elapsed_seconds.toFixed(0)}s` : ''}
+                  </span>
                 </div>
 
                 <div className="mobile-card-actions">

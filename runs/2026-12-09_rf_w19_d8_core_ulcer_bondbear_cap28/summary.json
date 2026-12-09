@@ -1,0 +1,224 @@
+{
+  "total_return_pct": 123.78,
+  "benchmark_return_pct": 31.02,
+  "excess_return_pct": 70.8,
+  "annualized_return_pct": 7.63,
+  "max_drawdown_pct": -2.64,
+  "max_drawdown_date": "2016-12-15",
+  "calmar_ratio": 2.894,
+  "max_underwater_days": 220,
+  "sharpe_rf0": 2.224,
+  "sharpe_rf04": 1.023,
+  "final_value": 559458.5,
+  "trading_days": 2674,
+  "annual": {
+    "2015": {
+      "strategy_pct": 6.94,
+      "benchmark_pct": 5.58,
+      "excess_pct": 1.36,
+      "max_dd_pct": -2.32
+    },
+    "2016": {
+      "strategy_pct": 9.48,
+      "benchmark_pct": -11.28,
+      "excess_pct": 20.76,
+      "max_dd_pct": -2.64
+    },
+    "2017": {
+      "strategy_pct": 5.88,
+      "benchmark_pct": 21.77,
+      "excess_pct": -15.9,
+      "max_dd_pct": -2.46
+    },
+    "2018": {
+      "strategy_pct": 3.75,
+      "benchmark_pct": -25.31,
+      "excess_pct": 29.06,
+      "max_dd_pct": -1.7
+    },
+    "2019": {
+      "strategy_pct": 9.82,
+      "benchmark_pct": 36.07,
+      "excess_pct": -26.25,
+      "max_dd_pct": -1.36
+    },
+    "2020": {
+      "strategy_pct": 10.26,
+      "benchmark_pct": 27.21,
+      "excess_pct": -16.95,
+      "max_dd_pct": -2.12
+    },
+    "2021": {
+      "strategy_pct": 6.35,
+      "benchmark_pct": -5.2,
+      "excess_pct": 11.54,
+      "max_dd_pct": -2.28
+    },
+    "2022": {
+      "strategy_pct": 1.32,
+      "benchmark_pct": -21.63,
+      "excess_pct": 22.95,
+      "max_dd_pct": -2.45
+    },
+    "2023": {
+      "strategy_pct": 5.07,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.45,
+      "max_dd_pct": -1.52
+    },
+    "2024": {
+      "strategy_pct": 16.19,
+      "benchmark_pct": 14.68,
+      "excess_pct": 1.51,
+      "max_dd_pct": -2.39
+    },
+    "2025": {
+      "strategy_pct": 9.24,
+      "benchmark_pct": 17.66,
+      "excess_pct": -8.42,
+      "max_dd_pct": -1.42
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 10.79,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.39
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 20.37,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -1.42
+    }
+  },
+  "trades": {
+    "count": 499,
+    "total_fee": 942.11,
+    "realized_pnl": 264302.45,
+    "buy_count": 272,
+    "sell_count": 227,
+    "error_count": 0,
+    "warn_count": 2
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/factory/track_d_core_next_v18.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 86,
+    "ewma_weight": 0.6,
+    "ewma_halflife": 36.0,
+    "core_alloc_mode": "hrp_cvar_ulcer_tilt",
+    "cvar_tilt_alpha": 0.45,
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_or_ar_soft",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.27,
+    "corr_trim_frac": 0.35,
+    "ar_soft_floor": 0.74,
+    "ar_z_thresh": 1.35,
+    "max_long_bond_weight": 0.29,
+    "max_credit_bond_weight": 0.16,
+    "max_total_bond_weight": 0.38,
+    "excess_reinvest_frac": 0.58,
+    "bond_bear_mode": "confirmed_ma120",
+    "abs_band": 0.06,
+    "rel_band": 0.18,
+    "include_commodity_quad": true,
+    "include_credit_quad": true,
+    "include_global_polar_quad": false,
+    "include_cb_quad": false,
+    "include_reit_quad": false,
+    "include_em_energy_quad": false,
+    "include_bond_ladder_quad": false,
+    "max_single_weight": 0.28
+  },
+  "elapsed_seconds": 4.88,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG",
+      "159915.XSHE"
+    ],
+    "红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG",
+      "515100.XSHG",
+      "159201.XSHE"
+    ],
+    "利率信用转债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511520.XSHG",
+      "511090.XSHG",
+      "511130.XSHG",
+      "511270.XSHG",
+      "511060.XSHG",
+      "511220.XSHG",
+      "511030.XSHG",
+      "511380.XSHG"
+    ],
+    "黄金商品": [
+      "518880.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "501018.XSHG",
+      "161226.XSHE"
+    ],
+    "海外全球": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "513030.XSHG",
+      "513520.XSHG",
+      "513080.XSHG",
+      "513530.XSHG",
+      "159920.XSHE",
+      "164824.XSHE"
+    ],
+    "公募REITs": [
+      "508056.XSHG",
+      "508000.XSHG",
+      "180101.XSHE",
+      "180201.XSHE",
+      "180801.XSHE"
+    ],
+    "短债盾牌": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Track D: Core 压舱石深化 v18 (红队合规正交融合版)",
+    "category": "factory_track_d"
+  },
+  "job_id": "2026-12-09_rf_w19_d8_core_ulcer_bondbear_cap28",
+  "code_sha": "57c47fa",
+  "author": "Antigravity",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

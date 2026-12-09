@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w19_d9_core_reit_ulcer_bondbear_cap28",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "57c47fa",
+  "updated_at": "2026-12-09T13:21:52Z",
+  "finished_at": "2026-12-09T13:21:52Z",
+  "elapsed_seconds": 4.71,
+  "total_return_pct": 118.6,
+  "max_drawdown_pct": -2.64
+}

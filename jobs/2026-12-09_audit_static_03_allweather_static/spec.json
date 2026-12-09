@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-09_audit_static_03_allweather_static",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/factory/benchmark_static_alloc_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "preset": "allweather_static",
+    "rebal_every_months": 6
+  },
+  "notes": "[GPT Audit #1] 桥水近似静态全天候基准(30股+40债+15金+7.5商品+7.5短融, 半年再平衡)",
+  "created_at": "2026-12-09T14:22:00Z"
+}

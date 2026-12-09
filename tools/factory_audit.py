@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import argparse
 import ast
+import atexit
 import csv
 import datetime as dt
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,8 +89,105 @@ def static_audit_file(path: Path) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# 2. Dynamic Prefix-Truncation Invariance Test (Gold-Standard Lookahead Detector)
+# 2. Dynamic Physical Post-Cutoff Perturbation & Prefix-Truncation Test
+#    (Gold-Standard Lookahead Detector — upgraded per GPT PR #99 audit)
 # ---------------------------------------------------------------------------
+_PERTURBED_DATA_CACHE: dict[tuple[str, str], Path] = {}
+
+
+def _perturb_csv_after_cutoff(
+    src_csv: Path,
+    dst_csv: Path,
+    date_col: str,
+    cutoff_date: str,
+    scale_cols: dict[str, float] | None = None,
+    add_cols: dict[str, float] | None = None,
+) -> None:
+    scale_cols = scale_cols or {}
+    add_cols = add_cols or {}
+    with src_csv.open('r', encoding='utf-8', newline='') as fin, dst_csv.open('w', encoding='utf-8', newline='') as fout:
+        reader = csv.DictReader(fin)
+        if not reader.fieldnames:
+            return
+        writer = csv.DictWriter(fout, fieldnames=reader.fieldnames)
+        writer.writeheader()
+        for row in reader:
+            d = (row.get(date_col) or '')[:10]
+            if d and d > cutoff_date:
+                for col, mult in scale_cols.items():
+                    v = row.get(col)
+                    if v is not None and v != '':
+                        try:
+                            row[col] = f'{float(v) * mult:.6f}'
+                        except ValueError:
+                            pass
+                for col, delta in add_cols.items():
+                    v = row.get(col)
+                    if v is not None and v != '':
+                        try:
+                            row[col] = f'{float(v) + delta:.6f}'
+                        except ValueError:
+                            pass
+            writer.writerow(row)
+
+
+def _get_physically_perturbed_data_dir(src_dir: Path, cutoff_date: str = '2023-03-31') -> Path:
+    """Create (once per process) a temporary data_dir where all post-cutoff prices,
+    volumes, pre-adjustment factors, NAV/premiums, and macro series are physically perturbed.
+
+    If a strategy leaks ANY future data after `cutoff_date` (even via direct CSV reads or
+    full-sample normalization), the long run will diverge from the clean short run on <= cutoff_date.
+    """
+    key = (str(src_dir.resolve()), cutoff_date)
+    cached = _PERTURBED_DATA_CACHE.get(key)
+    if cached is not None and cached.exists():
+        return cached
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix='rf_phys_perturb_'))
+    atexit.register(lambda p=tmp_dir: shutil.rmtree(p, ignore_errors=True))
+
+    perturb_specs: dict[str, tuple[str, dict[str, float], dict[str, float]]] = {
+        'px_index_etf.csv': (
+            'time',
+            {'open': 1.73, 'close': 1.73, 'high_limit': 1.73, 'low_limit': 1.73, 'volume': 2.90, 'money': 2.90, 'factor': 1.37},
+            {},
+        ),
+        'etf_nav_daily.csv': (
+            'time',
+            {'unit_nav': 1.61, 'acc_nav': 1.61},
+            {'premium_rate_pct': 18.5},
+        ),
+        'conbond_daily_median.csv': (
+            'date',
+            {},
+            {'premium_median': 25.0, 'price_median': 35.0},
+        ),
+        'shibor_1w.csv': (
+            'day',
+            {'interest_rate': 2.40},
+            {},
+        ),
+        'margin_total.csv': (
+            'date',
+            {'fin_value': 1.85, 'fin_buy_value': 1.85, 'fin_sec_value': 1.85},
+            {},
+        ),
+    }
+
+    for item in src_dir.iterdir():
+        if item.name == '.cache':
+            continue  # force fresh DataStore cache built strictly from perturbed CSVs
+        dst = tmp_dir / item.name
+        if item.name in perturb_specs and item.is_file():
+            dcol, scols, acols = perturb_specs[item.name]
+            _perturb_csv_after_cutoff(item, dst, dcol, cutoff_date, scols, acols)
+        else:
+            os.symlink(item.resolve(), dst)
+
+    _PERTURBED_DATA_CACHE[key] = tmp_dir
+    return tmp_dir
+
+
 def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None = None) -> list[str]:
     if not (DATA_DIR / 'trade_days.csv').exists() and not (DATA_DIR / 'trade_days.csv.gz').exists():
         return ['Local sample data/jq missing; cannot run prefix-truncation test.']
@@ -96,6 +196,7 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
 
     errors: list[str] = []
     params = dict(params_override or {})
+    perturbed_data_dir = _get_physically_perturbed_data_dir(DATA_DIR, cutoff_date='2023-03-31')
     with tempfile.TemporaryDirectory(prefix='rf_trunc_') as td:
         out_short = Path(td) / 'short'
         out_long = Path(td) / 'long'
@@ -113,7 +214,7 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
             start_date='2023-01-03',
             end_date='2023-05-31',
             initial_cash=250000.0,
-            data_dir=str(DATA_DIR),
+            data_dir=str(perturbed_data_dir),
             out_dir=str(out_long),
             params_override=params,
         )
@@ -128,15 +229,22 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
         if res_long['trades']['count'] == 0 and (not needs_fund or has_fund_data):
             errors.append('Strategy executed 0 trades across 5-month window (dead/no-op strategy).')
 
-        # Compare daily NAV bit-for-bit over [2023-01-03 .. 2023-03-31]
+        # Compare daily strategy return bit-for-bit over [2023-01-03 .. 2023-03-31]
         def read_nav(csv_path: Path) -> dict[str, float]:
             rows: dict[str, float] = {}
             with csv_path.open('r', encoding='utf-8') as f:
-                for row in csv.DictReader(f):
-                    d = row.get('date') or row.get('时间') or ''
+                reader = csv.DictReader(f)
+                fields = set(reader.fieldnames or [])
+                val_col = next(
+                    (c for c in ('策略收益', 'total_value', '总资产', 'nav') if c in fields),
+                    None,
+                )
+                if val_col is None:
+                    raise ValueError(f'No return/NAV column in {csv_path.name}: {sorted(fields)}')
+                for row in reader:
+                    d = (row.get('date') or row.get('时间') or '')[:10]
                     if d and d <= '2023-03-31':
-                        v = float(row.get('total_value') or row.get('总资产') or row.get('nav') or 0.0)
-                        rows[d] = v
+                        rows[d] = float(row[val_col])
             return rows
 
         nav_s = read_nav(out_short / 'result.csv')
@@ -149,11 +257,14 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
             for d in sorted(nav_s.keys()):
                 diff = abs(nav_s[d] - nav_l[d])
                 if diff > 1e-4:
-                    errors.append(f'LOOKAHEAD DETECTED on {d}: short NAV={nav_s[d]:.4f} vs long NAV={nav_l[d]:.4f} (diff={diff:.4f}).')
+                    errors.append(f'LOOKAHEAD DETECTED on {d}: short ret={nav_s[d]:.4f} vs long ret={nav_l[d]:.4f} (diff={diff:.4f}).')
                     break
 
-        # Compare trade log over prefix window
-        def read_trades(csv_path: Path) -> list[tuple[str, str, str, str]]:
+        # Compare trade log over prefix window (engine writes singular `transaction.csv`)
+        def read_trades(out_dir: Path) -> list[tuple[str, str, str, str, str]]:
+            csv_path = out_dir / 'transaction.csv'
+            if not csv_path.exists():
+                csv_path = out_dir / 'transactions.csv'
             if not csv_path.exists():
                 return []
             out = []
@@ -164,13 +275,14 @@ def prefix_truncation_audit(path: Path, params_override: dict[str, Any] | None =
                         out.append((
                             d,
                             str(row.get('code') or row.get('标的') or ''),
-                            str(row.get('side') or row.get('方向') or ''),
-                            str(row.get('amount') or row.get('数量') or ''),
+                            str(row.get('交易类型') or row.get('side') or row.get('方向') or ''),
+                            str(row.get('成交数量') or row.get('amount') or row.get('数量') or ''),
+                            str(row.get('成交价') or row.get('price') or ''),
                         ))
             return out
 
-        tr_s = read_trades(out_short / 'transactions.csv')
-        tr_l = read_trades(out_long / 'transactions.csv')
+        tr_s = read_trades(out_short)
+        tr_l = read_trades(out_long)
         if tr_s != tr_l:
             errors.append(f'LOOKAHEAD DETECTED in prefix trades: short={len(tr_s)} trades vs long={len(tr_l)} trades differ.')
 

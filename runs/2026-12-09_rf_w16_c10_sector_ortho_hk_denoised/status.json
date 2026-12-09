@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_c10_sector_ortho_hk_denoised",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "767986c",
+  "updated_at": "2026-12-09T06:20:32Z",
+  "finished_at": "2026-12-09T06:20:32Z",
+  "elapsed_seconds": 7.59,
+  "total_return_pct": 190.72,
+  "max_drawdown_pct": -10.58
+}

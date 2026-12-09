@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_c11_sector_dyn_credit_breadth",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "767986c",
+  "updated_at": "2026-12-09T06:21:03Z",
+  "finished_at": "2026-12-09T06:21:03Z",
+  "elapsed_seconds": 17.93,
+  "total_return_pct": 132.55,
+  "max_drawdown_pct": -7.87
+}

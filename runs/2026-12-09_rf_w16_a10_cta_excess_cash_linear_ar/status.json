@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_a10_cta_excess_cash_linear_ar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "767986c",
+  "updated_at": "2026-12-09T06:17:08Z",
+  "finished_at": "2026-12-09T06:17:08Z",
+  "elapsed_seconds": 16.47,
+  "total_return_pct": 79.51,
+  "max_drawdown_pct": -5.58
+}

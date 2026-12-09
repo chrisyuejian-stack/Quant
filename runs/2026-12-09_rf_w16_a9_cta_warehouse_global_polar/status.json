@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w16_a9_cta_warehouse_global_polar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 82384,
+  "code_sha": "767986c",
+  "updated_at": "2026-12-09T06:20:14Z",
+  "finished_at": "2026-12-09T06:20:14Z",
+  "elapsed_seconds": 12.17,
+  "total_return_pct": 66.58,
+  "max_drawdown_pct": -3.53
+}

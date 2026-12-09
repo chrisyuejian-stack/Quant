@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
 REGISTRY_PATH = ROOT / 'docs' / 'research_factory' / 'registry.csv'
 LEADERBOARD_PATH = ROOT / 'docs' / 'research_factory' / 'LEADERBOARD.md'
 BRIEF_PATH = ROOT / 'docs' / 'research_factory' / 'BRIEF.md'
+SATURATION_STATE_PATH = ROOT / 'docs' / 'research_factory' / 'saturation_state.json'
 DATA_DIR = ROOT / 'data' / 'jq'
 R2_BASE = 'https://quant.chrisyuejian.app/api/jobs'
 BENCHMARK_RUN_ID = '2026-12-08_cs_v2_78_22_250k_10y'
@@ -621,12 +622,198 @@ def _wave_num(wave: str) -> int:
     return int(m.group(1)) if m else 0
 
 
+def _load_saturation_state() -> dict[str, Any]:
+    default = {
+        'paused': False,
+        'paused_reason': '',
+        'paused_at': '',
+        'unlock_after_wave': 0,
+        'last_resume_reason': '',
+    }
+    if not SATURATION_STATE_PATH.is_file():
+        return default
+    try:
+        raw = json.loads(SATURATION_STATE_PATH.read_text(encoding='utf-8'))
+        if isinstance(raw, dict):
+            default.update(raw)
+    except Exception:
+        pass
+    return default
+
+
+def _save_saturation_state(state: dict[str, Any]) -> None:
+    SATURATION_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SATURATION_STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+def _load_registry_rows() -> list[dict[str, Any]]:
+    if not REGISTRY_PATH.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        with REGISTRY_PATH.open('r', encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                ds_raw = (r.get('blend_d_sharpe') or '').strip()
+                out.append({
+                    'run_id': (r.get('run_id') or '').strip(),
+                    'wave': (r.get('wave') or '').strip(),
+                    'track': (r.get('track') or '').strip().upper(),
+                    'verdict': (r.get('verdict') or '').strip(),
+                    'end_date': (r.get('end_date') or '').strip(),
+                    'cagr_pct': float(r.get('cagr_pct') or 0.0),
+                    'max_dd_pct': float(r.get('max_dd_pct') or 0.0),
+                    'calmar': float(r.get('calmar') or 0.0),
+                    'sharpe_rf0': float(r.get('sharpe_rf0') or 0.0),
+                    'blend_d_sharpe': float(ds_raw) if ds_raw else None,
+                })
+    except Exception:
+        return []
+    return out
+
+
+def evaluate_research_saturation(
+    rows: list[dict[str, Any]],
+    dry_streak_limit: int = 3,
+    min_sharpe_gain: float = 0.03,
+    min_calmar_gain: float = 0.05,
+    min_cagr_gain: float = 0.40,
+    min_dsharpe_gain: float = 0.010,
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Detect diminishing returns across consecutive harvested waves to prevent overfitting loops."""
+    st = dict(state) if state is not None else _load_saturation_state()
+    unlock_after = int(st.get('unlock_after_wave') or 0)
+
+    by_wave: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        wn = _wave_num(r.get('wave', ''))
+        if wn <= 0:
+            continue
+        by_wave[wn].append(r)
+
+    wave_nums = sorted(by_wave.keys())
+    latest_wave = f'w{wave_nums[-1]:02d}' if wave_nums else 'w00'
+
+    if st.get('paused'):
+        return {
+            'paused': True,
+            'paused_reason': str(st.get('paused_reason') or '手动/自动休眠中'),
+            'saturated': False,
+            'consecutive_dry_waves': 0,
+            'dry_streak_limit': dry_streak_limit,
+            'dry_waves': [],
+            'unlock_after_wave': unlock_after,
+            'latest_wave': latest_wave,
+            'last_productive_wave': '',
+            'last_productive_reasons': [],
+        }
+
+    # Track running all-time best per active track (A, C, D, E; Track B frozen)
+    best_shp: dict[str, float] = {}
+    best_cal: dict[str, float] = {}
+    best_cagr: dict[str, float] = {}
+    best_dshp: dict[str, float] = {}
+
+    consecutive_dry = 0
+    dry_waves: list[str] = []
+    last_prod_wave = ''
+    last_prod_reasons: list[str] = []
+
+    for wn in wave_nums:
+        w_label = f'w{wn:02d}'
+        w_rows = by_wave[wn]
+        productive_reasons: list[str] = []
+
+        # Evaluate against strictly prior waves' bests
+        for r in w_rows:
+            tr = str(r.get('track') or '').upper()
+            if tr not in ('A', 'C', 'D', 'E'):
+                continue
+            verdict = str(r.get('verdict') or '')
+            if verdict.startswith('❌') or verdict == '🔒 VAULT_RUN' or str(r.get('end_date') or '') > '2025-12-31':
+                continue
+            shp = float(r.get('sharpe_rf0') or 0.0)
+            cal = float(r.get('calmar') or 0.0)
+            cagr = float(r.get('cagr_pct') or 0.0)
+            dshp = r.get('blend_d_sharpe')
+            dshp_f = float(dshp) if dshp is not None else None
+
+            if tr not in best_shp:
+                productive_reasons.append(f'{tr}:首建基准({shp:.2f})')
+            else:
+                if shp >= best_shp[tr] + min_sharpe_gain:
+                    productive_reasons.append(f'{tr}:Sharpe {best_shp[tr]:.2f}->{shp:.2f}')
+                elif cal >= best_cal[tr] + min_calmar_gain:
+                    productive_reasons.append(f'{tr}:Calmar {best_cal[tr]:.2f}->{cal:.2f}')
+                elif (
+                    cagr >= best_cagr[tr] + min_cagr_gain
+                    and cal >= best_cal[tr] * 0.95
+                    and shp >= best_shp[tr] * 0.92
+                ):
+                    productive_reasons.append(f'{tr}:CAGR {best_cagr[tr]:.2f}%->{cagr:.2f}%')
+                elif dshp_f is not None and tr in best_dshp and dshp_f >= best_dshp[tr] + min_dsharpe_gain:
+                    productive_reasons.append(f'{tr}:ΔShp {best_dshp[tr]:+.3f}->{dshp_f:+.3f}')
+
+        # Update running track records AFTER evaluating wave wn
+        for r in w_rows:
+            tr = str(r.get('track') or '').upper()
+            if tr not in ('A', 'C', 'D', 'E'):
+                continue
+            verdict = str(r.get('verdict') or '')
+            if verdict.startswith('❌') or verdict == '🔒 VAULT_RUN' or str(r.get('end_date') or '') > '2025-12-31':
+                continue
+            shp = float(r.get('sharpe_rf0') or 0.0)
+            cal = float(r.get('calmar') or 0.0)
+            cagr = float(r.get('cagr_pct') or 0.0)
+            dshp = r.get('blend_d_sharpe')
+            best_shp[tr] = max(best_shp.get(tr, -1e9), shp)
+            best_cal[tr] = max(best_cal.get(tr, -1e9), cal)
+            best_cagr[tr] = max(best_cagr.get(tr, -1e9), cagr)
+            if dshp is not None:
+                best_dshp[tr] = max(best_dshp.get(tr, -1e9), float(dshp))
+
+        if wn <= unlock_after:
+            continue
+
+        if productive_reasons:
+            consecutive_dry = 0
+            dry_waves = []
+            last_prod_wave = w_label
+            last_prod_reasons = productive_reasons[:3]
+        else:
+            consecutive_dry += 1
+            dry_waves.append(w_label)
+
+    return {
+        'paused': False,
+        'paused_reason': '',
+        'saturated': consecutive_dry >= dry_streak_limit,
+        'consecutive_dry_waves': consecutive_dry,
+        'dry_streak_limit': dry_streak_limit,
+        'dry_waves': dry_waves,
+        'unlock_after_wave': unlock_after,
+        'latest_wave': latest_wave,
+        'last_productive_wave': last_prod_wave,
+        'last_productive_reasons': last_prod_reasons,
+    }
+
+
 def _write_brief(rows: list[dict[str, Any]], track_counts: dict[str, int]) -> None:
-    """Write a compact (<4 KB) Automation startup briefing to save ~90% context tokens."""
+    """Write a compact (<8 KB) Automation startup briefing to save ~90% context tokens."""
     waves = sorted({r['wave'] for r in rows}, key=_wave_num)
     latest_wave = waves[-1] if waves else 'w00'
     latest_num = _wave_num(latest_wave)
     recent_waves = {w for w in waves if _wave_num(w) >= max(1, latest_num - 1)}
+    sat = evaluate_research_saturation(rows)
+    sat_badge = (
+        f"⏸️ 已休眠（{sat['paused_reason']}）"
+        if sat['paused']
+        else (
+            f"🛑 已达饱和熔断（连续 {sat['consecutive_dry_waves']}/{sat['dry_streak_limit']} 干波：{','.join(sat['dry_waves'])}）"
+            if sat['saturated']
+            else f"🟢 活跃推进中（连续无突破干波：{sat['consecutive_dry_waves']}/{sat['dry_streak_limit']} | 最近突破：{sat['last_productive_wave'] or '—'}）"
+        )
+    )
 
     lines = [
         '# Quant Research Factory — 极简启动简报（BRIEF）',
@@ -634,6 +821,7 @@ def _write_brief(rows: list[dict[str, Any]], track_counts: dict[str, int]) -> No
         '> 由 `tools/factory_audit.py harvest` 自动生成（严控 < 8 KB，Automation 开局只读本文件 + `STATE.md`，**禁止全量读取** 140+ KB `registry.csv` 或 70+ KB `LEADERBOARD.md`）。',
         f'> 累计已收割：**{len(rows)}** 项 | 最新已收割波次：**{latest_wave}** | 分布：'
         + ' / '.join(f'{k}:{v}' for k, v in sorted(track_counts.items())),
+        f'> **饱和熔断仪**：{sat_badge}',
         '> **硬红线**：① Track B 已永久冻结；② 日常任务强制 `end_date <= 2025-12-31`（严禁借 2026 盲测调参）；③ 严禁改动冻结基准 `BENCHMARK_V2`（9年 `+9.24% / -6.22% / Shp 1.597`）；④ 每波 12~60 项，50%+ 算力用于二维高原/2x-3x成本/多资金/多起点打假压测与 Phase 3 新资产。',
         '',
         '## 各活跃赛道现役 Top 3 Champion（Track B 已冻结）',
@@ -691,13 +879,14 @@ def _write_brief(rows: list[dict[str, Any]], track_counts: dict[str, int]) -> No
         '- 收割并刷新简报：`python3 tools/factory_audit.py harvest`',
         '- 一键生成压测矩阵：`python3 tools/factory_audit.py gen-stress --wave wXX --track e --start-idx 1 --strategy ... --costs 1,2,3 --cashes 100000,250000,1000000`',
         '- 衰减与拥挤度体检：`python3 tools/factory_audit.py health <run_id_1> [run_id_2 ...]`',
+        '- 休眠/重启工厂：`python3 tools/factory_audit.py pause|resume --reason "..."`',
         '',
     ])
     BRIEF_PATH.write_text('\n'.join(lines), encoding='utf-8')
 
 
 # ---------------------------------------------------------------------------
-# 4. 1-Second Fast-Exit Gatekeeper (`ready`)
+# 4. 1-Second Fast-Exit Gatekeeper (`ready`) & Saturation Pause/Resume
 # ---------------------------------------------------------------------------
 def _list_dispatched_wave_jobs() -> dict[str, list[str]]:
     by_wave: dict[str, list[str]] = defaultdict(list)
@@ -757,8 +946,38 @@ def _load_registered_ids() -> set[str]:
     return out
 
 
+def cmd_pause(reason: str) -> int:
+    st = _load_saturation_state()
+    st['paused'] = True
+    st['paused_reason'] = reason.strip() or '研究达到边际饱和，自动休眠等待新数据或新方向'
+    st['paused_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    _save_saturation_state(st)
+    print(f"STATUS: FACTORY_PAUSED | reason={st['paused_reason']}")
+    return 0
+
+
+def cmd_resume(reason: str) -> int:
+    rows = _load_registry_rows()
+    latest_num = max((_wave_num(r.get('wave', '')) for r in rows), default=0)
+    st = _load_saturation_state()
+    st['paused'] = False
+    st['paused_reason'] = ''
+    st['paused_at'] = ''
+    st['unlock_after_wave'] = latest_num
+    st['last_resume_reason'] = reason.strip() or '手动重启工厂并重置干波计数'
+    _save_saturation_state(st)
+    print(f"STATUS: FACTORY_RESUMED | unlock_after_wave=w{latest_num:02d} | reason={st['last_resume_reason']}")
+    return 0
+
+
 def cmd_ready(exit_nonzero_when_waiting: bool = False) -> int:
-    """Fast (<0.3s) wave readiness check so idle Automation sessions exit immediately."""
+    """Fast (<0.3s) wave readiness & research saturation gatekeeper."""
+    st = _load_saturation_state()
+    if st.get('paused'):
+        reason = st.get('paused_reason') or '工厂已休眠'
+        print(f'STATUS: FACTORY_PAUSED | reason={reason} | action=EXIT_IDLE_UNTIL_RESUME')
+        return 3 if exit_nonzero_when_waiting else 0
+
     by_wave = _list_dispatched_wave_jobs()
     if not by_wave:
         print('STATUS: NO_ACTIVE_WAVE | action=DISPATCH_NEW_WAVE')
@@ -774,8 +993,8 @@ def cmd_ready(exit_nonzero_when_waiting: bool = False) -> int:
     for jid in wave_jobs:
         if jid in terminal:
             continue
-        st = _git_show_json(jid, 'status.json')
-        if isinstance(st, dict) and st.get('status') in ('done', 'failed', 'cancelled'):
+        st_j = _git_show_json(jid, 'status.json')
+        if isinstance(st_j, dict) and st_j.get('status') in ('done', 'failed', 'cancelled'):
             terminal.add(jid)
         else:
             pending.append(jid)
@@ -790,11 +1009,26 @@ def cmd_ready(exit_nonzero_when_waiting: bool = False) -> int:
         return 2 if exit_nonzero_when_waiting else 0
 
     if unharvested:
-        print(f'STATUS: READY_TO_HARVEST | wave={latest_wave} | done={done_n}/{total_n} | unharvested={len(unharvested)} | next=harvest_and_dispatch')
+        print(f'STATUS: READY_TO_HARVEST | wave={latest_wave} | done={done_n}/{total_n} | unharvested={len(unharvested)} | next=harvest_and_check_saturation')
         return 0
 
+    rows = _load_registry_rows()
+    sat = evaluate_research_saturation(rows, state=st)
+    if sat['saturated']:
+        dry_str = ','.join(sat['dry_waves'])
+        print(
+            f"STATUS: RESEARCH_SATURATED | wave={latest_wave} | "
+            f"dry_streak={sat['consecutive_dry_waves']}/{sat['dry_streak_limit']} ({dry_str}) | "
+            f"last_productive={sat['last_productive_wave'] or 'none'} | "
+            f"action=WRITE_CONVERGENCE_REPORT_AND_PAUSE"
+        )
+        return 3 if exit_nonzero_when_waiting else 0
+
     next_w = f'w{_wave_num(latest_wave) + 1:02d}'
-    print(f'STATUS: READY_TO_DISPATCH | wave={latest_wave} | done={done_n}/{total_n} | unharvested=0 | next={next_w}')
+    print(
+        f"STATUS: READY_TO_DISPATCH | wave={latest_wave} | done={done_n}/{total_n} | unharvested=0 | "
+        f"dry_streak={sat['consecutive_dry_waves']}/{sat['dry_streak_limit']} | next={next_w}"
+    )
     return 0
 
 
@@ -1123,6 +1357,12 @@ def main() -> int:
     p_hl.add_argument('--check-legs', action='store_true', help='Treat run_ids as constituent legs and warn if 120d corr > 0.55')
     p_hl.add_argument('--out', default=None, help='Optional Markdown output path')
 
+    p_pause = sub.add_parser('pause', help='Pause factory dispatch (auto-pause on saturation or manual sleep)')
+    p_pause.add_argument('--reason', default='研究达到边际饱和，自动休眠等待新数据或新方向')
+
+    p_res = sub.add_parser('resume', help='Resume factory dispatch and reset dry-wave saturation counter')
+    p_res.add_argument('--reason', default='新数据或新研究方向已解锁，重置干波计数')
+
     args = ap.parse_args()
     if args.cmd == 'audit-code':
         params = json.loads(args.params)
@@ -1159,6 +1399,10 @@ def main() -> int:
             out_path=args.out,
             check_legs=bool(args.check_legs),
         )
+    if args.cmd == 'pause':
+        return cmd_pause(args.reason)
+    if args.cmd == 'resume':
+        return cmd_resume(args.reason)
     return 0
 
 

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w24_e14_e7_sector_em_phase3_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "bd253f7",
+  "updated_at": "2026-12-09T18:27:30Z",
+  "finished_at": "2026-12-09T18:27:30Z",
+  "elapsed_seconds": 26.69,
+  "total_return_pct": 101.06,
+  "max_drawdown_pct": -4.42
+}

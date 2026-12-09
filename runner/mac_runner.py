@@ -25,6 +25,7 @@ import fcntl
 import glob
 import json
 import os
+import py_compile
 import shutil
 import socket
 import subprocess
@@ -156,15 +157,132 @@ def ensure_runner_branch(watch_branch: str, results_branch: str):
         run_cmd(['git', 'checkout', '-f', '-B', results_branch, f'origin/{watch_branch}'])
 
 
-def commit_results_locally(paths_to_add: List[str], message: str) -> bool:
+def commit_results_locally(paths_to_add: List[str], message: str, repo_root: str = REPO_ROOT) -> bool:
+    added = False
     for p in paths_to_add:
-        if os.path.exists(os.path.join(REPO_ROOT, p)):
-            run_cmd(['git', 'add', p], check=False)
-    st = run_cmd(['git', 'status', '--porcelain'], check=False)
+        if os.path.exists(os.path.join(repo_root, p)):
+            run_cmd(['git', 'add', p], cwd=repo_root, check=False)
+            added = True
+    if not added:
+        return False
+    st = run_cmd(['git', 'diff', '--cached', '--name-only'], cwd=repo_root, check=False)
     if not (st.stdout or '').strip():
         return False
-    run_cmd(['git', 'commit', '-m', message], check=True)
+    run_cmd(['git', 'commit', '-m', message], cwd=repo_root, check=True)
     return True
+
+
+_RECONCILE_ALLOWED_FILES = ('status.json', 'summary.json', 'reconcile.json')
+
+
+def _read_json_safe(path: str) -> Optional[dict]:
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            obj = json.load(f)
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def reconcile_uncommitted_runs(
+    results_branch: str,
+    repo_root: str = REPO_ROOT,
+    push: bool = True,
+) -> dict:
+    """
+    Self-heal orphaned locally completed/failed/cancelled runs that are on disk
+    (e.g. after a mid-batch restart before RUNNER_GIT_BATCH_SIZE=20 flushed)
+    but were never committed to runner-results.
+    """
+    p_oth = run_cmd(
+        ['git', 'ls-files', '--others', '--exclude-standard', '--', 'runs/'],
+        cwd=repo_root,
+        check=False,
+    )
+    p_mod = run_cmd(
+        ['git', 'ls-files', '--modified', '--', 'runs/'],
+        cwd=repo_root,
+        check=False,
+    )
+    raw_paths = []
+    for out in ((p_oth.stdout or ''), (p_mod.stdout or '')):
+        for line in out.splitlines():
+            line = line.strip()
+            if line:
+                raw_paths.append(line)
+
+    candidate_jobs = set()
+    for rel in raw_paths:
+        parts = rel.replace('\\', '/').split('/')
+        if len(parts) == 3 and parts[0] == 'runs' and parts[2] in _RECONCILE_ALLOWED_FILES:
+            candidate_jobs.add(parts[1])
+
+    if not candidate_jobs:
+        return {'reconciled_jobs': [], 'committed': False, 'pushed': False}
+
+    head_sha = (run_cmd(['git', 'rev-parse', '--short', 'HEAD'], cwd=repo_root, check=False).stdout or '').strip() or 'local'
+    reconciled_jobs: List[str] = []
+    notes: List[str] = []
+    paths_to_add: List[str] = []
+
+    for job_id in sorted(candidate_jobs):
+        rdir = os.path.join(repo_root, 'runs', job_id)
+        summary = _read_json_safe(os.path.join(rdir, 'summary.json'))
+        status = _read_json_safe(os.path.join(rdir, 'status.json'))
+        st_val = str((status or {}).get('status') or '')
+        is_terminal = isinstance(summary, dict) or st_val in ('done', 'failed', 'cancelled')
+        if not is_terminal:
+            continue
+
+        if isinstance(summary, dict):
+            spec = (
+                _read_json_safe(os.path.join(repo_root, 'jobs', job_id, 'spec.json'))
+                or _read_json_safe(os.path.join(rdir, 'spec.json'))
+                or {}
+            )
+            sha = str((status or {}).get('code_sha') or '') or head_sha
+            fin_ts = str((status or {}).get('finished_at') or (status or {}).get('updated_at') or '')
+            run_date = fin_ts[:10] if len(fin_ts) >= 10 and fin_ts[4] == '-' and fin_ts[7] == '-' else None
+            append_runs_index(job_id, spec, summary, sha, repo_root=repo_root, run_date=run_date)
+            notes.append(
+                f'{job_id} ({summary.get("total_return_pct")}% / {summary.get("max_drawdown_pct")}%)'
+            )
+        else:
+            notes.append(f'{job_id} ({st_val})')
+
+        for fn in _RECONCILE_ALLOWED_FILES:
+            rel_f = os.path.join('runs', job_id, fn)
+            if os.path.isfile(os.path.join(repo_root, rel_f)):
+                paths_to_add.append(rel_f)
+        reconciled_jobs.append(job_id)
+
+    if not reconciled_jobs:
+        return {'reconciled_jobs': [], 'committed': False, 'pushed': False}
+
+    idx_rel = os.path.join('runs', 'index.csv')
+    if os.path.isfile(os.path.join(repo_root, idx_rel)):
+        paths_to_add.append(idx_rel)
+
+    uniq_paths = list(dict.fromkeys(paths_to_add))
+    n = len(notes)
+    preview = ', '.join(notes[:3])
+    suffix = f' 等 {n} 项' if n > 3 else ''
+    msg = f'[runner] 自动补交 {n} 项本地已完成未入库任务: {preview}{suffix}'
+
+    committed = False
+    pushed = False
+    try:
+        committed = commit_results_locally(uniq_paths, msg, repo_root=repo_root)
+        if committed:
+            print(f'[GIT RECONCILE] ✅ 自动补交 {n} 项孤儿结果至 {results_branch}: {preview}{suffix}', flush=True)
+            if push:
+                pushed, _ = push_results_branch(results_branch)
+    except Exception as e:
+        print(f'[GIT WARN] 孤儿结果自动补交跳过 ({n} 项): {e}', flush=True)
+
+    return {'reconciled_jobs': reconciled_jobs, 'committed': committed, 'pushed': pushed}
 
 
 def push_results_branch(results_branch: str) -> Tuple[bool, Optional[str]]:
@@ -288,8 +406,15 @@ def find_pending_jobs(
     return jobs
 
 
-def append_runs_index(job_id: str, spec: dict, summary: dict, code_sha: str):
-    idx_path = os.path.join(REPO_ROOT, 'runs', 'index.csv')
+def append_runs_index(
+    job_id: str,
+    spec: dict,
+    summary: dict,
+    code_sha: str,
+    repo_root: str = REPO_ROOT,
+    run_date: Optional[str] = None,
+):
+    idx_path = os.path.join(repo_root, 'runs', 'index.csv')
     os.makedirs(os.path.dirname(idx_path), exist_ok=True)
     header = ['run_id', 'date', 'author', 'code_sha', 'params', 'data_version', 'segment', 'total_return', 'max_drawdown', 'notes']
     existing_ids = set()
@@ -308,7 +433,7 @@ def append_runs_index(job_id: str, spec: dict, summary: dict, code_sha: str):
         w = csv.writer(f)
         w.writerow([
             job_id,
-            dt.date.today().strftime('%Y-%m-%d'),
+            run_date or dt.date.today().strftime('%Y-%m-%d'),
             spec.get('author', 'Runner'),
             code_sha,
             json.dumps(spec.get('params_override', {}), ensure_ascii=False),
@@ -971,12 +1096,14 @@ def run_once(
     if sync_github or need_strategy_sync:
         try:
             ensure_runner_branch(watch_branch, results_branch)
+            # Self-heal any locally completed runs left uncommitted (e.g. mid-batch restart)
+            reconcile_uncommitted_runs(results_branch, push=False)
             code_sha = _current_code_sha()
             if hb_daemon is not None:
                 hb_daemon.update_state(code_sha=code_sha, data_summary=data_summary)
             # Auto-rebuild web/dist & hot-restart Local Hub whenever main updates web/ or local_hub.py
             maybe_auto_refresh_local_hub(state_file=state_file, repo_root=REPO_ROOT)
-            # Flush any locally committed results from a prior transient GitHub outage
+            # Flush any locally committed results from a prior transient GitHub outage or reconcile
             push_results_branch(results_branch)
         except Exception as e:
             print(f'[GIT WARN] 本轮 GitHub 同步跳过（心跳与本地队列不受影响）: {e}', flush=True)
@@ -1014,7 +1141,8 @@ def run_once(
         try:
             committed_now = commit_results_locally(uniq_paths, msg)
         except Exception as ge:
-            print(f'[GIT WARN] 批次提交 runner-results 跳过 ({n_notes} 项): {ge}', flush=True)
+            print(f'[GIT WARN] 批次提交 runner-results 跳过（保留待补交列表，{n_notes} 项）: {ge}', flush=True)
+            return False
         batch_staged.clear()
         batch_notes.clear()
         if committed_now:
@@ -1063,6 +1191,26 @@ def run_once(
         hb_daemon.pulse_once()
 
 
+def _runner_code_fingerprint(repo_root: str = REPO_ROOT) -> Tuple[str, str]:
+    return (
+        _git_object_sha('HEAD:runner/mac_runner.py', repo_root=repo_root),
+        _git_object_sha('HEAD:runner/cf_client.py', repo_root=repo_root),
+    )
+
+
+def _runner_sources_compile_ok(repo_root: str = REPO_ROOT) -> bool:
+    for rel in ('runner/mac_runner.py', 'runner/cf_client.py'):
+        full = os.path.join(repo_root, rel)
+        if not os.path.isfile(full):
+            return False
+        try:
+            py_compile.compile(full, doraise=True)
+        except Exception as e:
+            print(f'[RUNNER WARN] 检测到 {rel} 语法校验失败，跳过自重启: {e}', flush=True)
+            return False
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description='Mac mini autonomous backtest runner')
     ap.add_argument('--watch-branch', default=os.environ.get('RUNNER_WATCH_BRANCH', 'main'))
@@ -1092,6 +1240,7 @@ def main():
 
     cf = CFClient(secrets_path=args.secrets_file)
     run_cmd(['git', 'config', 'user.name', 'MacRunner'], check=False)
+    startup_fp = _runner_code_fingerprint()
 
     # Start ONE process-wide persistent heartbeat daemon BEFORE any GitHub network call!
     hb_daemon = HeartbeatDaemon(
@@ -1105,6 +1254,7 @@ def main():
     )
     hb_daemon.start()
 
+    need_self_exec = False
     try:
         if args.loop > 0 and not args.once:
             last_git_sync = 0.0
@@ -1132,6 +1282,16 @@ def main():
                     )
                     if do_git:
                         last_git_sync = time.monotonic()
+                        if os.environ.get('RUNNER_AUTO_SELF_RESTART', '1').strip() != '0':
+                            cur_fp = _runner_code_fingerprint()
+                            if any(startup_fp) and any(cur_fp) and cur_fp != startup_fp:
+                                if _runner_sources_compile_ok():
+                                    print(
+                                        f'[{now_iso()}] 🔄 检测到 runner 源码更新 ({startup_fp[0][:8]}->{cur_fp[0][:8]})，空闲热重启加载新版本...',
+                                        flush=True,
+                                    )
+                                    need_self_exec = True
+                                    break
                 except Exception as e:
                     print(f'[RUNNER ERROR] {e}\n{traceback.format_exc()}', flush=True)
                 time.sleep(poll_every)
@@ -1149,6 +1309,15 @@ def main():
             )
     finally:
         hb_daemon.stop()
+        try:
+            lock_fp.close()
+        except Exception:
+            pass
+
+    if need_self_exec:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
 if __name__ == '__main__':

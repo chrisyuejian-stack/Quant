@@ -1,0 +1,16 @@
+{
+  "job_id": "2026-12-09_audit_static_02_permanent_25x4",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/factory/benchmark_static_alloc_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "preset": "permanent_25x4",
+    "rebal_every_months": 6
+  },
+  "notes": "[GPT Audit #1] 经典永久组合静态基准(25短融+25国债+25黄金+25股, 半年再平衡)",
+  "created_at": "2026-12-09T14:22:00Z"
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w10_a4_cta_bond_excess_short_hurdle",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8c97e28",
+  "updated_at": "2026-12-09T01:26:06Z",
+  "finished_at": "2026-12-09T01:26:06Z",
+  "elapsed_seconds": 2.88,
+  "total_return_pct": 148.88,
+  "max_drawdown_pct": -6.34
+}

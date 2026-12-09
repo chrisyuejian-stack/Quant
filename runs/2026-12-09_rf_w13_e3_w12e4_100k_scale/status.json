@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_e3_w12e4_100k_scale",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "883626a",
+  "updated_at": "2026-12-09T04:47:38Z",
+  "finished_at": "2026-12-09T04:47:38Z",
+  "elapsed_seconds": 8.85,
+  "total_return_pct": 124.48,
+  "max_drawdown_pct": -4.42
+}

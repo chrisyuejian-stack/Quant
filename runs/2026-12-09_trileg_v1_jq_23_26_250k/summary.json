@@ -1,0 +1,144 @@
+{
+  "total_return_pct": 38.46,
+  "benchmark_return_pct": 20.51,
+  "excess_return_pct": 14.89,
+  "annualized_return_pct": 9.49,
+  "max_drawdown_pct": -4.11,
+  "max_drawdown_date": "2026-02-02",
+  "calmar_ratio": 2.311,
+  "max_underwater_days": 130,
+  "sharpe_rf0": 2.056,
+  "sharpe_rf04": 1.159,
+  "final_value": 346157.0,
+  "trading_days": 876,
+  "annual": {
+    "2023": {
+      "strategy_pct": 5.61,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.99,
+      "max_dd_pct": -1.44
+    },
+    "2024": {
+      "strategy_pct": 10.96,
+      "benchmark_pct": 14.68,
+      "excess_pct": -3.72,
+      "max_dd_pct": -1.75
+    },
+    "2025": {
+      "strategy_pct": 14.82,
+      "benchmark_pct": 17.66,
+      "excess_pct": -2.85,
+      "max_dd_pct": -2.53
+    },
+    "2026": {
+      "strategy_pct": 2.91,
+      "benchmark_pct": 0.78,
+      "excess_pct": 2.13,
+      "max_dd_pct": -4.11
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 13.28,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.75
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2026-08-14",
+      "strategy_pct": 22.23,
+      "benchmark_pct": 47.07,
+      "max_dd_pct": -4.11
+    }
+  },
+  "trades": {
+    "count": 552,
+    "total_fee": 576.21,
+    "realized_pnl": 91232.83,
+    "buy_count": 277,
+    "sell_count": 275,
+    "error_count": 0,
+    "warn_count": 4
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py",
+  "start_date": "2023-01-03",
+  "end_date": "2026-08-14",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 4.4,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1 (冻结冠军 w11_e4 · 聚宽独立单文件)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-09_trileg_v1_jq_23_26_250k",
+  "code_sha": "55e29fe",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

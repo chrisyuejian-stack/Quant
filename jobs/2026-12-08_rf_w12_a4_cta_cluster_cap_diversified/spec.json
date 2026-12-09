@@ -1,0 +1,32 @@
+{
+  "job_id": "2026-12-08_rf_w12_a4_cta_cluster_cap_diversified",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_a_tsmom_cta_v12.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "comm11_credit",
+    "bond_bucket_mode": "multi_bucket",
+    "bond_hurdle_mode": "excess_short_bond",
+    "bond_hurdle_win": 60,
+    "max_bond_slots": 1,
+    "max_cn_slots": 2,
+    "max_comm_slots": 2,
+    "max_fx_slots": 2,
+    "trend_windows": "24,60,120,240",
+    "vol_mode": "downside_ewma30",
+    "trend_mode": "dual_speed_agree",
+    "risk_mode": "erc_ortho",
+    "select_top_k": 5,
+    "ortho_cn_tilt": 0.25,
+    "concentrate_alpha": 0.5,
+    "target_vol_ann": 0.075,
+    "max_single_weight": 0.26,
+    "rebal_band": 0.025
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track A] 跨资产宏观聚类席位上限(股2/债1/商2/外2)防动量抱团压低corr<=0.40 [2026封存]"
+}

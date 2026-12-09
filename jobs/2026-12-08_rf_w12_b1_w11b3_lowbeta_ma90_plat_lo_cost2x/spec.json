@@ -1,0 +1,30 @@
+{
+  "job_id": "2026-12-08_rf_w12_b1_w11b3_lowbeta_ma90_plat_lo_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v12.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "lowbeta_div_fcf",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "allweather_blend",
+    "stock_trend_gate": "ma90",
+    "gate_budget_mode": "double_shrink",
+    "stock_gate_win": 72,
+    "hold_num": 8,
+    "rebalance_weeks": 6,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 48,
+    "mom_window": 96,
+    "equity_vol_target": 0.042,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.3,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track B] w11_b3(lowbeta_div_fcf+MA90+allweather)-18%紧高原+2x成本 [2026封存]"
+}

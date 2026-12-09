@@ -1,0 +1,30 @@
+{
+  "job_id": "2026-12-08_rf_w12_b2_w11b4_ma90_dyn_plat_hi_cost2x",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_b_ortho_alpha_v12.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "large_mid_300_500",
+    "alpha_family": "qarp_div_cf",
+    "weight_mode": "inv_vol",
+    "shield_park_mode": "allweather_dyn_bond",
+    "stock_trend_gate": "ma90",
+    "gate_budget_mode": "double_shrink",
+    "stock_gate_win": 108,
+    "hold_num": 14,
+    "rebalance_weeks": 6,
+    "buffer_rank_mult": 2.2,
+    "vol_window": 72,
+    "mom_window": 144,
+    "equity_vol_target": 0.06,
+    "max_per_industry": 2,
+    "rebal_band_pct": 0.4,
+    "cost_stress_mult": 2.0
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave12 Track B] w11_b4(QARP+MA90+dyn_bond)+18%宽松高原+2x成本 [2026封存]"
+}

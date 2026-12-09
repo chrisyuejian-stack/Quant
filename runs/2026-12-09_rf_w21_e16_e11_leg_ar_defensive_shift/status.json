@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w21_e16_e11_leg_ar_defensive_shift",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "63a3e6c",
+  "updated_at": "2026-12-09T15:23:58Z",
+  "finished_at": "2026-12-09T15:23:58Z",
+  "elapsed_seconds": 31.08,
+  "total_return_pct": 117.51,
+  "max_drawdown_pct": -4.18
+}

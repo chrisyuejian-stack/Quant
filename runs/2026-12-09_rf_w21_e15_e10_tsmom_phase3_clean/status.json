@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w21_e15_e10_tsmom_phase3_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "63a3e6c",
+  "updated_at": "2026-12-09T15:23:20Z",
+  "finished_at": "2026-12-09T15:23:20Z",
+  "elapsed_seconds": 20.08,
+  "total_return_pct": 111.47,
+  "max_drawdown_pct": -4.3
+}

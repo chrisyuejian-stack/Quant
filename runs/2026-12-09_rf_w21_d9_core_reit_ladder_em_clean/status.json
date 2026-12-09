@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w21_d9_core_reit_ladder_em_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "63a3e6c",
+  "updated_at": "2026-12-09T15:20:38Z",
+  "finished_at": "2026-12-09T15:20:38Z",
+  "elapsed_seconds": 6.25,
+  "total_return_pct": 103.85,
+  "max_drawdown_pct": -2.59
+}

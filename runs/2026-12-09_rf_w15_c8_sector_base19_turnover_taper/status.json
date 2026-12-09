@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_c8_sector_base19_turnover_taper",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "8bb04af",
+  "updated_at": "2026-12-09T05:43:38Z",
+  "finished_at": "2026-12-09T05:43:38Z",
+  "elapsed_seconds": 6.86,
+  "total_return_pct": 190.44,
+  "max_drawdown_pct": -9.42
+}

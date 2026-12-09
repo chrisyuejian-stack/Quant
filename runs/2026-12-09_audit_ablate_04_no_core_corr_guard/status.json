@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_audit_ablate_04_no_core_corr_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "3754e89",
+  "updated_at": "2026-12-09T15:48:09Z",
+  "finished_at": "2026-12-09T15:48:09Z",
+  "elapsed_seconds": 8.32,
+  "total_return_pct": 114.84,
+  "max_drawdown_pct": -4.15
+}

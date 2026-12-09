@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_audit_ablate_06_sector_short_only",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "3754e89",
+  "updated_at": "2026-12-09T15:48:39Z",
+  "finished_at": "2026-12-09T15:48:39Z",
+  "elapsed_seconds": 8.01,
+  "total_return_pct": 109.05,
+  "max_drawdown_pct": -4.13
+}

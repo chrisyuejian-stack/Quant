@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_audit_ablate_05_no_tsmom_hurdle_dual",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "3754e89",
+  "updated_at": "2026-12-09T15:48:24Z",
+  "finished_at": "2026-12-09T15:48:24Z",
+  "elapsed_seconds": 8.44,
+  "total_return_pct": 106.14,
+  "max_drawdown_pct": -4.18
+}

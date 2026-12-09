@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_d2_d2_commodity_corr_plat_hi_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "412c6cc",
+  "updated_at": "2026-12-09T00:22:12Z",
+  "finished_at": "2026-12-09T00:22:12Z",
+  "elapsed_seconds": 2.31,
+  "total_return_pct": 89.62,
+  "max_drawdown_pct": -3.76
+}

@@ -88,3 +88,8 @@
    - 任何拟晋级 Champion 或实盘模拟盘策略，需定期运行 `python3 tools/factory_audit.py health <run_ids...> [--check-legs]` 核查 **1Y/2Y/3Y 滚动 Sharpe、年化衰减斜率、CUSUM 下行漂移、回撤余量与跨腿 Absorption Ratio**；
    - **个人资金实盘红绿灯节拍**：月度只对账不改代码；季度看红绿灯（黄灯：`1Y Sharpe < 0.30` 或回撤破历史 1.5x 或 120d 跨腿相关性 `> 0.55`；红灯：回撤破历史 2.0x 或 1Y/2Y 双失速）；6~12 个月才评估大版本换代。
    - Wave 14+ 鼓励在策略内部直接调用 `engine/crowding_monitor.py` 提供的严格因果 `compute_turnover_crowding_pct`（成交额占比拥挤分位）与 `compute_cross_asset_absorption`（跨资产吸收率守卫），作为系统性拥挤去杠杆保护。
+3. **研究边际饱和自动停机熔断（Research Saturation Circuit Breaker）**：
+   - 严禁在现有资产池被榨干后继续空转微调参数（避免多重检验过拟合与 Token 浪费）；
+   - `tools/factory_audit.py ready` 自动统计活跃赛道（`A/C/D/E`）的连续无实质突破波次（**干波连击 `dry_streak`**，有效突破标准：`ΔSharpe >= +0.03`、`ΔCalmar >= +0.05`、高质量 `ΔCAGR >= +0.40%` 或 `ΔBlendSharpe >= +0.010`）；
+   - 当 **`dry_streak >= 3`** 时，`ready` 输出 `STATUS: RESEARCH_SATURATED`，Automation 必须停止派发新波次、出具收敛总结并执行 `python3 tools/factory_audit.py pause` 进入自动休眠；后续所有定时唤醒遇到 `FACTORY_PAUSED` 均 0.3 秒秒退；
+   - 待导入 Phase 3 新资产或 User 给定新研究方向后，执行 `python3 tools/factory_audit.py resume --reason "..."` 即可一键唤醒并重置干波计数。

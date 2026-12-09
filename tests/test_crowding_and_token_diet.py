@@ -141,6 +141,56 @@ class TestCrowdingAndTokenDiet(unittest.TestCase):
             finally:
                 fa.ROOT = old_root
 
+    def test_research_saturation_circuit_breaker_and_pause_resume(self):
+        # Construct 5 synthetic waves: w01 baseline, w02 strong lift, w03/w04/w05 cosmetic micro-tweaks (3 dry waves!)
+        def _row(wave: str, track: str, shp: float, cal: float, cagr: float, dshp: float = 0.10):
+            return {
+                'run_id': f'2026-12-09_rf_{wave}_{track.lower()}1',
+                'wave': wave, 'track': track, 'verdict': '🔬 PLATEAU_PENDING',
+                'end_date': '2025-12-31', 'cagr_pct': cagr, 'max_dd_pct': -4.5,
+                'calmar': cal, 'sharpe_rf0': shp, 'blend_d_sharpe': dshp,
+            }
+
+        rows = [
+            _row('w01', 'E', 1.80, 1.80, 8.0, 0.10),
+            _row('w02', 'E', 1.95, 2.00, 9.0, 0.14),  # productive (+0.15 Sharpe)
+            _row('w03', 'E', 1.96, 2.01, 9.1, 0.141),  # dry 1
+            _row('w04', 'E', 1.94, 1.99, 9.0, 0.139),  # dry 2
+        ]
+        s2 = fa.evaluate_research_saturation(rows, state={'paused': False, 'unlock_after_wave': 0})
+        self.assertFalse(s2['saturated'])
+        self.assertEqual(s2['consecutive_dry_waves'], 2)
+        self.assertEqual(s2['last_productive_wave'], 'w02')
+
+        # Add 3rd consecutive dry wave -> triggers saturation circuit breaker!
+        rows.append(_row('w05', 'E', 1.97, 2.02, 9.15, 0.142))
+        s3 = fa.evaluate_research_saturation(rows, state={'paused': False, 'unlock_after_wave': 0})
+        self.assertTrue(s3['saturated'])
+        self.assertEqual(s3['consecutive_dry_waves'], 3)
+        self.assertEqual(s3['dry_waves'], ['w03', 'w04', 'w05'])
+
+        # Resuming after w05 resets dry streak to 0
+        s_resumed = fa.evaluate_research_saturation(rows, state={'paused': False, 'unlock_after_wave': 5})
+        self.assertFalse(s_resumed['saturated'])
+        self.assertEqual(s_resumed['consecutive_dry_waves'], 0)
+
+        # Pause / resume state file round-trip
+        with tempfile.TemporaryDirectory() as td:
+            old_state = fa.SATURATION_STATE_PATH
+            try:
+                fa.SATURATION_STATE_PATH = Path(td) / 'saturation_state.json'
+                fa.cmd_pause('test saturation pause')
+                st_p = fa._load_saturation_state()
+                self.assertTrue(st_p['paused'])
+                self.assertIn('test saturation pause', st_p['paused_reason'])
+
+                fa.cmd_resume('phase 3 unlocked')
+                st_r = fa._load_saturation_state()
+                self.assertFalse(st_r['paused'])
+                self.assertEqual(st_r['last_resume_reason'], 'phase 3 unlocked')
+            finally:
+                fa.SATURATION_STATE_PATH = old_state
+
 
 if __name__ == '__main__':
     unittest.main()

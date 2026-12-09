@@ -1,0 +1,21 @@
+{
+  "job_id": "2026-12-09_rf_w19_e5_v11_clean4_dyn2_t2_iso_cap28",
+  "author": "Antigravity",
+  "created_at": "2026-12-09T13:10:10Z",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v18.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.35,
+    "w_tsmom": 0.45,
+    "w_sector": 0.2,
+    "tsmom_bond_pool_mode": "v11_clean4",
+    "sector_park_bond_mode": "dyn2",
+    "portfolio_max_single_etf": 0.28,
+    "use_iso_biweekly": true
+  },
+  "notes": "[Factory W19] Track E v18归因1: 纯净V1.1(v11_clean4+dyn2)+精确T-2+ISO+cap28(隔离v17债池污染)"
+}

@@ -1,0 +1,28 @@
+{
+  "job_id": "2026-12-09_rf_w19_e1_w18e12_cost2p0x",
+  "author": "Antigravity",
+  "created_at": "2026-12-09T13:09:41Z",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v17.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.35,
+    "w_tsmom": 0.45,
+    "w_sector": 0.2,
+    "portfolio_max_single_etf": 0.28,
+    "use_iso_biweekly": true,
+    "sector_pool_mode": "base19_div_reit_clean",
+    "sector_shield_park_mode": "allweather_dyn_credit",
+    "sector_crowding_mode": "turnover_taper",
+    "sector_crowding_pct_thresh": 85.0,
+    "core_include_bond_ladder_quad": true,
+    "core_corr_guard_mode": "downside_or_ar_soft",
+    "core_ar_z_thresh": 1.35,
+    "core_ar_soft_floor": 0.74,
+    "cost_stress_mult": 2.0
+  },
+  "notes": "[Factory W19] w18_e12红队精简版全维压测(2x/3x+10万+2018) | 成本弹性 cost_stress_mult=2.0"
+}

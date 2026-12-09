@@ -38,6 +38,7 @@ export const specSchema = z
     reconcile_against: repoPath.nullable().optional(),
     notes: z.string().max(10000).default(""),
     cancel_requested: z.boolean().optional(),
+    created_at: z.string().max(64).optional(),
   })
   .refine(
     (s) => s.start_date <= s.end_date,

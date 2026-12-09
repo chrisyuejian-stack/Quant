@@ -36,8 +36,9 @@ import {
   formatLocalFull,
   formatLocalShort,
   formatRelativeAge,
+  getEffectiveAssignIso,
+  getSortTimestampMs,
   matchesWorkspacePartition,
-  parseTimestampMs,
   type WorkspacePartition,
 } from '../utils/timeFormat';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
@@ -171,8 +172,8 @@ export function CompareView({
         const vb = b.run?.max_drawdown_pct ?? -1e9;
         return vb - va; // Closer to 0 (e.g. -3%) beats deeper (-15%)
       }
-      const ta = parseTimestampMs(a.job.created_at) ?? 0;
-      const tb = parseTimestampMs(b.job.created_at) ?? 0;
+      const ta = getSortTimestampMs(a.job, a.run);
+      const tb = getSortTimestampMs(b.job, b.run);
       if (tb !== ta) return tb - ta;
       return b.job.job_id.localeCompare(a.job.job_id);
     });
@@ -564,7 +565,7 @@ export function CompareView({
 
   function pickPresetRecent2() {
     const sorted = [...allDoneJobs].sort(
-      (a, b) => (parseTimestampMs(b.job.created_at) ?? 0) - (parseTimestampMs(a.job.created_at) ?? 0),
+      (a, b) => getSortTimestampMs(b.job, b.run) - getSortTimestampMs(a.job, a.run),
     );
     const ids = sorted.slice(0, 2).map((x) => x.job.job_id);
     if (ids.length >= 2) {
@@ -767,9 +768,9 @@ export function CompareView({
                       </div>
                       <div className="compare-slot-sub mono text-muted">
                         <span>{stratShort || jid}</span>
-                        {rec?.job.created_at && (
-                          <span title={`派发: ${formatLocalFull(rec.job.created_at)}`}>
-                            派发 {formatLocalShort(rec.job.created_at)}
+                        {rec && getEffectiveAssignIso(rec.job, rec.run) && (
+                          <span title={`派发: ${formatLocalFull(getEffectiveAssignIso(rec.job, rec.run))}`}>
+                            派发 {formatLocalShort(getEffectiveAssignIso(rec.job, rec.run))}
                           </span>
                         )}
                       </div>
@@ -993,10 +994,12 @@ export function CompareView({
                             <div className="compare-cand-sub mono text-muted">
                               <span>{stratShort}</span>
                               <span>{job.start_date.slice(2)}~{job.end_date.slice(2)}</span>
-                              <span title={`派发: ${formatLocalFull(job.created_at)}`}>
+                              <span title={`派发: ${formatLocalFull(getEffectiveAssignIso(job, run))}`}>
                                 <Clock size={10} style={{ verticalAlign: '-1px', marginRight: 3 }} />
-                                {formatLocalShort(job.created_at)}
-                                {formatRelativeAge(job.created_at) ? ` (${formatRelativeAge(job.created_at)})` : ''}
+                                派发 {formatLocalShort(getEffectiveAssignIso(job, run))}
+                                {formatRelativeAge(getEffectiveAssignIso(job, run))
+                                  ? ` (${formatRelativeAge(getEffectiveAssignIso(job, run))})`
+                                  : ''}
                               </span>
                             </div>
                           </div>

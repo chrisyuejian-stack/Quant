@@ -3,7 +3,13 @@ import { Activity, ChevronLeft, ChevronRight, Clock, Copy, GitCompare, Search, S
 import type { JobRecord, JobWithRun, OverviewResponse } from '../types';
 import { compactJobId, inferTrackInfo } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
-import { formatLocalFull, formatLocalShort, formatRelativeAge } from '../utils/timeFormat';
+import {
+  formatLocalFull,
+  formatLocalShort,
+  formatLocalTimeOnly,
+  formatRelativeAge,
+  getEffectiveAssignIso,
+} from '../utils/timeFormat';
 
 export interface JobFilterState {
   track: 'all' | 'live_core' | 'track1' | 'track2' | 'factory' | 'vault';
@@ -349,10 +355,11 @@ export function JobsView({
                   job.status === 'queued' &&
                   !job.cancel_requested &&
                   (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
-                const assignShort = formatLocalShort(job.created_at);
-                const assignAge = formatRelativeAge(job.created_at);
+                const assignIso = getEffectiveAssignIso(job, run);
+                const assignShort = formatLocalShort(assignIso);
+                const assignAge = formatRelativeAge(assignIso);
                 const assignTip = [
-                  `派发 (Assign): ${formatLocalFull(job.created_at)}`,
+                  `派发 (Assign): ${formatLocalFull(assignIso)}`,
                   run?.started_at ? `开始执行: ${formatLocalFull(run.started_at)}` : null,
                   run?.finished_at ? `完成时间: ${formatLocalFull(run.finished_at)}` : null,
                 ]
@@ -433,10 +440,10 @@ export function JobsView({
                     </td>
                     <td title={assignTip} style={{ whiteSpace: 'nowrap' }}>
                       <div className="mono" style={{ fontSize: 12, color: 'var(--text-primary)' }}>
-                        {assignShort}
+                        派发 {assignShort}
                       </div>
                       <div className="mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
-                        {assignAge || '—'}
+                        {run?.started_at ? `开跑 ${formatLocalTimeOnly(run.started_at).slice(0, 5)}` : assignAge || '—'}
                         {run?.elapsed_seconds ? ` · ${run.elapsed_seconds.toFixed(0)}s` : ''}
                       </div>
                     </td>
@@ -515,8 +522,9 @@ export function JobsView({
               job.status === 'queued' &&
               !job.cancel_requested &&
               (!runnerOnline || (Number.isFinite(queuedAgeMs) && queuedAgeMs > 5 * 60_000));
-            const assignShort = formatLocalShort(job.created_at);
-            const assignAge = formatRelativeAge(job.created_at);
+            const assignIso = getEffectiveAssignIso(job, run);
+            const assignShort = formatLocalShort(assignIso);
+            const assignAge = formatRelativeAge(assignIso);
 
             return (
               <article key={job.job_id} className={`mobile-job-card ${checked ? 'is-selected' : ''}`}>
@@ -525,9 +533,9 @@ export function JobsView({
                     <span className="mono mobile-card-slug" title={job.job_id}>
                       {idParts.slugPart}
                     </span>
-                    <span className="mono assign-time-chip" title={`派发: ${formatLocalFull(job.created_at)}`}>
+                    <span className="mono assign-time-chip" title={`派发: ${formatLocalFull(assignIso)}`}>
                       <Clock size={11} />
-                      {assignShort}
+                      派发 {assignShort}
                     </span>
                   </div>
                   <div className="mobile-card-badges">

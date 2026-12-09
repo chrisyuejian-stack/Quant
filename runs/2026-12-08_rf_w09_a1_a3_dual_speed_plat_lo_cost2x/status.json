@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w09_a1_a3_dual_speed_plat_lo_cost2x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "bbd6048",
+  "updated_at": "2026-12-09T00:20:01Z",
+  "finished_at": "2026-12-09T00:20:01Z",
+  "elapsed_seconds": 4.91,
+  "total_return_pct": 90.14,
+  "max_drawdown_pct": -3.27
+}

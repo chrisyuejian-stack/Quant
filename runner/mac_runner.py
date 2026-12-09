@@ -25,6 +25,7 @@ import fcntl
 import glob
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -40,6 +41,10 @@ from runner.cf_client import CFClient, HeartbeatDaemon, ProgressReporter
 
 UI_JSON_ARTIFACTS = ('curve.json', 'positions.json', 'signals.json', 'transactions.json')
 RAW_ARCHIVAL_ARTIFACTS = ('log.txt', 'result.csv', 'transaction.csv', 'position.csv')
+
+_LOCAL_HUB_REFRESH_LOCK = threading.Lock()
+_LOCAL_HUB_WEB_BUILD_IN_FLIGHT = False
+_LOCAL_HUB_FAILED_WEB_SHA = ''
 
 
 def run_cmd(cmd, cwd=REPO_ROOT, check=True):
@@ -749,6 +754,183 @@ def execute_job(
         _write_runner_state(state_file, cf.runner_id, 'idle', None, code_sha, data_summary)
 
 
+def _git_object_sha(spec: str, repo_root: str = REPO_ROOT) -> str:
+    p = run_cmd(['git', 'rev-parse', '--verify', spec], cwd=repo_root, check=False)
+    return (p.stdout or '').strip() if p.returncode == 0 else ''
+
+
+def _read_stamp(path: str) -> dict:
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            raw = json.load(f)
+        return raw if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+
+def _build_env_with_homebrew() -> dict:
+    env = dict(os.environ)
+    extra = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
+    cur = env.get('PATH', '')
+    parts = [p for p in cur.split(os.pathsep) if p]
+    for p in reversed(extra):
+        if p not in parts:
+            parts.insert(0, p)
+    env['PATH'] = os.pathsep.join(parts)
+    return env
+
+
+def _rebuild_local_web_bg(
+    repo_root: str,
+    stamp_path: str,
+    web_tree_sha: str,
+    pkg_lock_sha: str,
+    need_npm_install: bool,
+):
+    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT, _LOCAL_HUB_FAILED_WEB_SHA
+    web_dir = os.path.join(repo_root, 'web')
+    env = _build_env_with_homebrew()
+    npm_bin = shutil.which('npm', path=env.get('PATH', ''))
+    try:
+        if not npm_bin:
+            print('[LOCAL HUB WARN] 未检测到 npm，跳过 web/dist 自动重建。', flush=True)
+            _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+            return
+        t0 = time.time()
+        if need_npm_install:
+            print(f'[LOCAL HUB] 检测到前端依赖变更，后台执行 npm install...', flush=True)
+            p_inst = subprocess.run(
+                [npm_bin, 'install', '--no-audit', '--no-fund'],
+                cwd=web_dir,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            if p_inst.returncode != 0:
+                print(
+                    f'[LOCAL HUB WARN] npm install 失败 (rc={p_inst.returncode}): {(p_inst.stderr or p_inst.stdout)[-400:]}',
+                    flush=True,
+                )
+                _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+                return
+
+        p_bld = subprocess.run(
+            [npm_bin, 'run', 'build'],
+            cwd=web_dir,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+        if p_bld.returncode != 0:
+            print(
+                f'[LOCAL HUB WARN] web/dist 自动重建失败 (rc={p_bld.returncode}): {(p_bld.stderr or p_bld.stdout)[-400:]}',
+                flush=True,
+            )
+            _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+            return
+
+        with _LOCAL_HUB_REFRESH_LOCK:
+            st = _read_stamp(stamp_path)
+            st['web_tree_sha'] = web_tree_sha
+            st['pkg_lock_sha'] = pkg_lock_sha
+            st['web_built_at'] = now_iso()
+            _atomic_write_json(stamp_path, st)
+            _LOCAL_HUB_FAILED_WEB_SHA = ''
+        print(
+            f'[LOCAL HUB] ✅ web/dist 自动热重建完成 ({time.time() - t0:.1f}s, tree={web_tree_sha[:8]}) -> http://127.0.0.1:8787 刷新即生效',
+            flush=True,
+        )
+    except Exception as e:
+        print(f'[LOCAL HUB WARN] web/dist 自动重建异常: {e}', flush=True)
+        _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+    finally:
+        with _LOCAL_HUB_REFRESH_LOCK:
+            _LOCAL_HUB_WEB_BUILD_IN_FLIGHT = False
+
+
+def maybe_auto_refresh_local_hub(
+    state_file: str = '',
+    repo_root: str = REPO_ROOT,
+    wait: bool = False,
+) -> dict:
+    """Detect web/ or runner/local_hub.py updates on main and auto-rebuild web/dist + hot-restart Local Hub."""
+    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT
+    if os.environ.get('RUNNER_AUTO_REBUILD_WEB', '1').strip() == '0':
+        return {'web_triggered': False, 'hub_restarted': False}
+
+    base_dir = os.path.dirname(os.path.abspath(state_file)) if state_file else os.path.expanduser('~/jqsim')
+    stamp_path = os.path.join(base_dir, 'local_hub_build_stamp.json')
+    web_dir = os.path.join(repo_root, 'web')
+    dist_index = os.path.join(web_dir, 'dist', 'index.html')
+
+    web_tree_sha = _git_object_sha('HEAD:web', repo_root=repo_root)
+    pkg_lock_sha = _git_object_sha('HEAD:web/package-lock.json', repo_root=repo_root)
+    hub_blob_sha = _git_object_sha('HEAD:runner/local_hub.py', repo_root=repo_root)
+
+    web_triggered = False
+    hub_restarted = False
+    build_thread: Optional[threading.Thread] = None
+
+    with _LOCAL_HUB_REFRESH_LOCK:
+        st = _read_stamp(stamp_path)
+
+        # 1. Hot-restart com.quant.jqsim-local-hub on macOS when runner/local_hub.py changes
+        prev_hub = str(st.get('hub_blob_sha') or '')
+        if hub_blob_sha and hub_blob_sha != prev_hub:
+            if sys.platform == 'darwin' and prev_hub:
+                label = f'gui/{os.getuid()}/com.quant.jqsim-local-hub'
+                p_k = subprocess.run(['launchctl', 'kickstart', '-k', label], capture_output=True, text=True)
+                if p_k.returncode == 0:
+                    hub_restarted = True
+                    print(f'[LOCAL HUB] 🔄 检测到 runner/local_hub.py 更新，已自动热重启 {label}', flush=True)
+                else:
+                    print(f'[LOCAL HUB WARN] 热重启 {label} 跳过: {(p_k.stderr or "").strip()}', flush=True)
+            st['hub_blob_sha'] = hub_blob_sha
+            st['hub_checked_at'] = now_iso()
+            try:
+                _atomic_write_json(stamp_path, st)
+            except Exception:
+                pass
+
+        # 2. Non-blocking background rebuild of web/dist when web/ tree changes or dist/index.html missing
+        prev_web = str(st.get('web_tree_sha') or '')
+        prev_lock = str(st.get('pkg_lock_sha') or '')
+        dist_missing = os.path.isdir(web_dir) and not os.path.isfile(dist_index)
+        need_web = bool(
+            web_tree_sha
+            and os.path.isdir(web_dir)
+            and (web_tree_sha != prev_web or dist_missing)
+            and web_tree_sha != _LOCAL_HUB_FAILED_WEB_SHA
+            and not _LOCAL_HUB_WEB_BUILD_IN_FLIGHT
+        )
+        if need_web:
+            need_install = (not os.path.isdir(os.path.join(web_dir, 'node_modules'))) or (
+                bool(pkg_lock_sha) and pkg_lock_sha != prev_lock
+            )
+            _LOCAL_HUB_WEB_BUILD_IN_FLIGHT = True
+            web_triggered = True
+            print(
+                f'[LOCAL HUB] 检测到 web/ 更新 (tree={web_tree_sha[:8]})，启动后台非阻塞重建 web/dist...',
+                flush=True,
+            )
+            build_thread = threading.Thread(
+                target=_rebuild_local_web_bg,
+                args=(repo_root, stamp_path, web_tree_sha, pkg_lock_sha, need_install),
+                name='local-hub-web-rebuild',
+                daemon=True,
+            )
+            build_thread.start()
+
+    if wait and build_thread is not None:
+        build_thread.join(timeout=300.0)
+
+    return {'web_triggered': web_triggered, 'hub_restarted': hub_restarted}
+
+
 def run_once(
     watch_branch: str,
     results_branch: str,
@@ -792,6 +974,8 @@ def run_once(
             code_sha = _current_code_sha()
             if hb_daemon is not None:
                 hb_daemon.update_state(code_sha=code_sha, data_summary=data_summary)
+            # Auto-rebuild web/dist & hot-restart Local Hub whenever main updates web/ or local_hub.py
+            maybe_auto_refresh_local_hub(state_file=state_file, repo_root=REPO_ROOT)
             # Flush any locally committed results from a prior transient GitHub outage
             push_results_branch(results_branch)
         except Exception as e:

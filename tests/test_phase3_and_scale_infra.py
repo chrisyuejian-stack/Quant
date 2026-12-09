@@ -167,6 +167,62 @@ class TestPhase3AndScaleInfra(unittest.TestCase):
             self.assertLess(len(selected), len(all_files))
             self.assertLessEqual(len(selected), 25)
 
+    def test_local_hub_auto_rebuild_and_hot_restart_hook(self):
+        from runner import mac_runner as mr
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / 'repo'
+            web_dir = repo / 'web'
+            (web_dir / 'node_modules').mkdir(parents=True)
+            (web_dir / 'dist').mkdir(parents=True)
+            (web_dir / 'dist' / 'index.html').write_text('<html>old</html>', encoding='utf-8')
+            state_file = str(Path(td) / 'state' / 'runner_state.json')
+
+            sha_map = {
+                'HEAD:web': 'web_sha_v1',
+                'HEAD:web/package-lock.json': 'lock_sha_v1',
+                'HEAD:runner/local_hub.py': 'hub_sha_v1',
+            }
+            calls: list[list[str]] = []
+
+            def fake_subproc(cmd, **kwargs):
+                calls.append(list(cmd))
+                res = mock.Mock()
+                res.returncode = 0
+                res.stdout = 'ok'
+                res.stderr = ''
+                return res
+
+            mr._LOCAL_HUB_FAILED_WEB_SHA = ''
+            with mock.patch.object(mr, '_git_object_sha', side_effect=lambda spec, repo_root='': sha_map.get(spec, '')), \
+                 mock.patch.object(mr.shutil, 'which', return_value='/opt/homebrew/bin/npm'), \
+                 mock.patch.object(mr.subprocess, 'run', side_effect=fake_subproc), \
+                 mock.patch.object(mr.sys, 'platform', 'darwin'):
+                # 1. First run: web/ tree changed -> runs npm install + npm run build (since lock not yet stamped)
+                r1 = mr.maybe_auto_refresh_local_hub(state_file=state_file, repo_root=str(repo), wait=True)
+                self.assertTrue(r1['web_triggered'])
+                self.assertFalse(r1['hub_restarted'])
+                self.assertEqual(len(calls), 2)
+                self.assertIn('install', calls[0])
+                self.assertIn('build', calls[1])
+
+                # 2. Second run with same SHAs: 100% no-op
+                calls.clear()
+                r2 = mr.maybe_auto_refresh_local_hub(state_file=state_file, repo_root=str(repo), wait=True)
+                self.assertFalse(r2['web_triggered'])
+                self.assertFalse(r2['hub_restarted'])
+                self.assertEqual(calls, [])
+
+                # 3. Third run: web/ changed (same lock!) + local_hub.py changed -> skips npm install, runs build + kickstarts hub
+                sha_map['HEAD:web'] = 'web_sha_v2'
+                sha_map['HEAD:runner/local_hub.py'] = 'hub_sha_v2'
+                r3 = mr.maybe_auto_refresh_local_hub(state_file=state_file, repo_root=str(repo), wait=True)
+                self.assertTrue(r3['web_triggered'])
+                self.assertTrue(r3['hub_restarted'])
+                self.assertTrue(any('kickstart' in c for c in calls))
+                self.assertTrue(any('build' in c for c in calls))
+                self.assertFalse(any('install' in c for c in calls))
+
 
 if __name__ == '__main__':
     unittest.main()

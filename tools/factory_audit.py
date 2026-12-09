@@ -13,8 +13,10 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import datetime as dt
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,7 @@ if str(ROOT) not in sys.path:
 
 REGISTRY_PATH = ROOT / 'docs' / 'research_factory' / 'registry.csv'
 LEADERBOARD_PATH = ROOT / 'docs' / 'research_factory' / 'LEADERBOARD.md'
+BRIEF_PATH = ROOT / 'docs' / 'research_factory' / 'BRIEF.md'
 DATA_DIR = ROOT / 'data' / 'jq'
 R2_BASE = 'https://quant.chrisyuejian.app/api/jobs'
 BENCHMARK_RUN_ID = '2026-12-08_cs_v2_78_22_250k_10y'
@@ -606,7 +609,476 @@ def harvest(refresh_r2: bool = False) -> None:
     lines.append('')
 
     LEADERBOARD_PATH.write_text('\n'.join(lines), encoding='utf-8')
-    print(f'Harvested {len(rows)} factory runs -> {REGISTRY_PATH.relative_to(ROOT)} & {LEADERBOARD_PATH.relative_to(ROOT)}')
+    _write_brief(rows, track_counts)
+    print(
+        f'Harvested {len(rows)} factory runs -> {REGISTRY_PATH.relative_to(ROOT)}, '
+        f'{LEADERBOARD_PATH.relative_to(ROOT)} & {BRIEF_PATH.relative_to(ROOT)}'
+    )
+
+
+def _wave_num(wave: str) -> int:
+    m = re.search(r'(\d+)', str(wave or ''))
+    return int(m.group(1)) if m else 0
+
+
+def _write_brief(rows: list[dict[str, Any]], track_counts: dict[str, int]) -> None:
+    """Write a compact (<4 KB) Automation startup briefing to save ~90% context tokens."""
+    waves = sorted({r['wave'] for r in rows}, key=_wave_num)
+    latest_wave = waves[-1] if waves else 'w00'
+    latest_num = _wave_num(latest_wave)
+    recent_waves = {w for w in waves if _wave_num(w) >= max(1, latest_num - 1)}
+
+    lines = [
+        '# Quant Research Factory — 极简启动简报（BRIEF）',
+        '',
+        '> 由 `tools/factory_audit.py harvest` 自动生成（严控 < 8 KB，Automation 开局只读本文件 + `STATE.md`，**禁止全量读取** 140+ KB `registry.csv` 或 70+ KB `LEADERBOARD.md`）。',
+        f'> 累计已收割：**{len(rows)}** 项 | 最新已收割波次：**{latest_wave}** | 分布：'
+        + ' / '.join(f'{k}:{v}' for k, v in sorted(track_counts.items())),
+        '> **硬红线**：① Track B 已永久冻结；② 日常任务强制 `end_date <= 2025-12-31`（严禁借 2026 盲测调参）；③ 严禁改动冻结基准 `BENCHMARK_V2`（9年 `+9.24% / -6.22% / Shp 1.597`）；④ 每波 12~60 项，50%+ 算力用于二维高原/2x-3x成本/多资金/多起点打假压测与 Phase 3 新资产。',
+        '',
+        '## 各活跃赛道现役 Top 3 Champion（Track B 已冻结）',
+        '| 赛道 | Run ID | 结论 | 年化 | MaxDD | Calmar | Sharpe | 探索 | 验证 | 相关(v2) | ΔSharpe |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ]
+
+    for tr in ('E', 'A', 'C', 'D'):
+        cands = [
+            r for r in rows
+            if r['track'] == tr and not r['verdict'].startswith('❌') and r['verdict'] != '🔒 VAULT_RUN'
+        ]
+        cands.sort(key=lambda x: (-float(x['sharpe_rf0']), -float(x['calmar'])))
+        for r in cands[:3]:
+            ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.4f}"
+            cr = '—' if r['corr_v2'] == '' else f"{float(r['corr_v2']):.3f}"
+            lines.append(
+                f"| {tr} | `{r['run_id']}` | {r['verdict']} | {r['cagr_pct']:+.2f}% | {r['max_dd_pct']:.2f}% | "
+                f"{r['calmar']:.3f} | {r['sharpe_rf0']:.3f} | {r['disc_ret_pct']:+.1f}% | {r['val_ret_pct']:+.1f}% | {cr} | {ds} |"
+            )
+
+    lines.append('')
+    latest_rows = [r for r in rows if r['wave'] == latest_wave]
+    lines.append(f'## 最新已收割波次 `{latest_wave}` 摘要（{len(latest_rows)} 项）')
+    if latest_rows:
+        lines.append('| Run ID | 赛道 | 结论 | 年化 | MaxDD | Calmar | Sharpe | 验证(`23~25`) | ΔSharpe |')
+        lines.append('|---|---|---|---:|---:|---:|---:|---:|---:|')
+        for r in latest_rows:
+            ds = '—' if r['blend_d_sharpe'] is None else f"{r['blend_d_sharpe']:+.4f}"
+            lines.append(
+                f"| `{r['run_id']}` | {r['track']} | {r['verdict']} | {r['cagr_pct']:+.2f}% | {r['max_dd_pct']:.2f}% | "
+                f"{r['calmar']:.3f} | {r['sharpe_rf0']:.3f} | {r['val_ret_pct']:+.1f}% | {ds} |"
+            )
+    else:
+        lines.append('_暂无已收割波次。_')
+
+    pending_plateau = [
+        r for r in rows
+        if r['wave'] in recent_waves and r['track'] != 'B' and r['verdict'].startswith('🔬')
+    ]
+    lines.append('')
+    lines.append(f'## 近两波待压测闭环候选（{len(pending_plateau)} 项）')
+    if pending_plateau:
+        for r in sorted(pending_plateau, key=lambda x: (-float(x['sharpe_rf0']), x['run_id']))[:8]:
+            lines.append(
+                f"- `{r['run_id']}` ({r['track']}): {r['cagr_pct']:+.2f}% / {r['max_dd_pct']:.2f}% / Shp {r['sharpe_rf0']:.3f} (`{Path(r['strategy']).name}`)"
+            )
+    else:
+        lines.append('- _无待闭环项。_')
+
+    lines.extend([
+        '',
+        '## 省 Token 快捷指令',
+        '- 1 秒门卫检查：`python3 tools/factory_audit.py ready`',
+        '- 收割并刷新简报：`python3 tools/factory_audit.py harvest`',
+        '- 一键生成压测矩阵：`python3 tools/factory_audit.py gen-stress --wave wXX --track e --start-idx 1 --strategy ... --costs 1,2,3 --cashes 100000,250000,1000000`',
+        '- 衰减与拥挤度体检：`python3 tools/factory_audit.py health <run_id_1> [run_id_2 ...]`',
+        '',
+    ])
+    BRIEF_PATH.write_text('\n'.join(lines), encoding='utf-8')
+
+
+# ---------------------------------------------------------------------------
+# 4. 1-Second Fast-Exit Gatekeeper (`ready`)
+# ---------------------------------------------------------------------------
+def _list_dispatched_wave_jobs() -> dict[str, list[str]]:
+    by_wave: dict[str, list[str]] = defaultdict(list)
+    jobs_dir = ROOT / 'jobs'
+    if not jobs_dir.is_dir():
+        return {}
+    for p in sorted(jobs_dir.glob('*_rf_w*/spec.json')):
+        jid = p.parent.name
+        wave, _ = _parse_wave_track(jid)
+        if _wave_num(wave) > 0:
+            by_wave[wave].append(jid)
+    return dict(by_wave)
+
+
+def _list_terminal_runs() -> set[str]:
+    done: set[str] = set()
+    # 1. origin/runner-results (fast single git ls-tree)
+    try:
+        out = subprocess.check_output(
+            ['git', 'ls-tree', '-r', '--name-only', 'origin/runner-results', 'runs/'],
+            cwd=str(ROOT),
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        for line in out.splitlines():
+            # Format: runs/<job_id>/summary.json or runs/<job_id>/status.json
+            parts = line.strip().split('/')
+            if len(parts) == 3 and parts[0] == 'runs' and parts[2] == 'summary.json':
+                done.add(parts[1])
+    except Exception:
+        pass
+    # 2. Local runs/ fallback
+    runs_dir = ROOT / 'runs'
+    if runs_dir.is_dir():
+        for p in runs_dir.glob('*/status.json'):
+            try:
+                st = json.loads(p.read_text(encoding='utf-8'))
+                if st.get('status') in ('done', 'failed', 'cancelled'):
+                    done.add(p.parent.name)
+            except Exception:
+                pass
+    return done
+
+
+def _load_registered_ids() -> set[str]:
+    if not REGISTRY_PATH.exists():
+        return set()
+    out: set[str] = set()
+    try:
+        with REGISTRY_PATH.open('r', encoding='utf-8') as f:
+            for row in csv.DictReader(f):
+                rid = (row.get('run_id') or '').strip()
+                if rid:
+                    out.add(rid)
+    except Exception:
+        pass
+    return out
+
+
+def cmd_ready(exit_nonzero_when_waiting: bool = False) -> int:
+    """Fast (<0.3s) wave readiness check so idle Automation sessions exit immediately."""
+    by_wave = _list_dispatched_wave_jobs()
+    if not by_wave:
+        print('STATUS: NO_ACTIVE_WAVE | action=DISPATCH_NEW_WAVE')
+        return 0
+
+    latest_wave = max(by_wave.keys(), key=_wave_num)
+    wave_jobs = sorted(by_wave[latest_wave])
+    terminal = _list_terminal_runs()
+    registered = _load_registered_ids()
+
+    # Check failed/cancelled jobs in origin/runner-results that have status.json but no summary.json
+    pending: list[str] = []
+    for jid in wave_jobs:
+        if jid in terminal:
+            continue
+        st = _git_show_json(jid, 'status.json')
+        if isinstance(st, dict) and st.get('status') in ('done', 'failed', 'cancelled'):
+            terminal.add(jid)
+        else:
+            pending.append(jid)
+
+    done_n = len(wave_jobs) - len(pending)
+    total_n = len(wave_jobs)
+    unharvested = [j for j in wave_jobs if j in terminal and j not in registered]
+
+    if pending:
+        preview = ', '.join(pending[:4]) + (' ...' if len(pending) > 4 else '')
+        print(f'STATUS: WAITING_MAC_MINI | wave={latest_wave} | done={done_n}/{total_n} | pending={len(pending)} ({preview})')
+        return 2 if exit_nonzero_when_waiting else 0
+
+    if unharvested:
+        print(f'STATUS: READY_TO_HARVEST | wave={latest_wave} | done={done_n}/{total_n} | unharvested={len(unharvested)} | next=harvest_and_dispatch')
+        return 0
+
+    next_w = f'w{_wave_num(latest_wave) + 1:02d}'
+    print(f'STATUS: READY_TO_DISPATCH | wave={latest_wave} | done={done_n}/{total_n} | unharvested=0 | next={next_w}')
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# 5. Batch Stress-Matrix Spec Generator (`gen-stress`)
+# ---------------------------------------------------------------------------
+def _parse_scalar(val: str) -> Any:
+    s = val.strip()
+    low = s.lower()
+    if low == 'true':
+        return True
+    if low == 'false':
+        return False
+    try:
+        if '.' in s or 'e' in low:
+            return float(s)
+        return int(s)
+    except ValueError:
+        return s
+
+
+def _slug_val(val: Any) -> str:
+    s = str(val).replace('-', 'm').replace('.', 'p')
+    return re.sub(r'[^a-zA-Z0-9]+', '', s)[:16] or 'v'
+
+
+def _parse_grid_arg(raw: str | None) -> tuple[str, list[Any]] | None:
+    if not raw:
+        return None
+    if '=' not in raw:
+        raise ValueError(f'Invalid --grid format (expected key=v1,v2,...): {raw}')
+    k, vals = raw.split('=', 1)
+    parsed = [_parse_scalar(v) for v in vals.split(',') if v.strip() != '']
+    if not parsed:
+        raise ValueError(f'Empty values in --grid: {raw}')
+    return k.strip(), parsed
+
+
+def cmd_gen_stress(args: argparse.Namespace) -> int:
+    if str(args.end_date) > '2025-12-31':
+        print(f'[ERROR] Sealed Vault guard: end_date={args.end_date} > 2025-12-31 is forbidden.', file=sys.stderr)
+        return 1
+
+    strat_rel = str(args.strategy).strip()
+    if not (ROOT / strat_rel).is_file():
+        print(f'[ERROR] Strategy file not found: {strat_rel}', file=sys.stderr)
+        return 1
+
+    base_params: dict[str, Any] = json.loads(args.base_params or '{}')
+    wave = str(args.wave).lower()
+    if not re.fullmatch(r'w\d{2}', wave):
+        print(f'[ERROR] Wave must match wXX (e.g. w14), got: {wave}', file=sys.stderr)
+        return 1
+    track = str(args.track).lower()
+    if track not in ('a', 'c', 'd', 'e'):
+        print(f'[ERROR] Track must be one of a/c/d/e (Track B is frozen), got: {track}', file=sys.stderr)
+        return 1
+
+    date_prefix = str(args.date or dt.date.today().strftime('%Y-%m-%d'))
+    base_start = str(args.start_date)
+    base_end = str(args.end_date)
+    base_cash = float(args.initial_cash)
+    bench = str(args.benchmark)
+    author = str(args.author)
+
+    # Build scenario tuples: (slug, start_date, initial_cash, params_override, note)
+    scenarios: list[tuple[str, str, float, dict[str, Any], str]] = []
+
+    g1 = _parse_grid_arg(args.grid)
+    g2 = _parse_grid_arg(args.grid2)
+    if g1 and g2:
+        k1, vs1 = g1
+        k2, vs2 = g2
+        for v1 in vs1:
+            for v2 in vs2:
+                p = dict(base_params)
+                p[k1] = v1
+                p[k2] = v2
+                slug = f'{args.slug_prefix}_{_slug_val(k1)}{_slug_val(v1)}_{_slug_val(k2)}{_slug_val(v2)}'
+                scenarios.append((slug, base_start, base_cash, p, f'2D高原 {k1}={v1}, {k2}={v2}'))
+    elif g1:
+        k1, vs1 = g1
+        for v1 in vs1:
+            p = dict(base_params)
+            p[k1] = v1
+            slug = f'{args.slug_prefix}_{_slug_val(k1)}{_slug_val(v1)}'
+            scenarios.append((slug, base_start, base_cash, p, f'1D高原 {k1}={v1}'))
+
+    if args.costs:
+        cost_key = str(args.cost_param)
+        for c_raw in str(args.costs).split(','):
+            if not c_raw.strip():
+                continue
+            cv = _parse_scalar(c_raw)
+            p = dict(base_params)
+            p[cost_key] = cv
+            slug = f'{args.slug_prefix}_cost{_slug_val(cv)}x'
+            scenarios.append((slug, base_start, base_cash, p, f'成本弹性 {cost_key}={cv}'))
+
+    if args.cashes:
+        for cash_raw in str(args.cashes).split(','):
+            if not cash_raw.strip():
+                continue
+            cv = float(cash_raw.strip())
+            tag = f'{int(cv // 1000)}k' if cv < 1_000_000 else f'{cv / 1_000_000:.1f}m'.replace('.0m', 'm').replace('.', 'p')
+            slug = f'{args.slug_prefix}_cash{tag}'
+            scenarios.append((slug, base_start, cv, dict(base_params), f'资金规模压测 {int(cv):,}'))
+
+    if args.starts:
+        for st_raw in str(args.starts).split(','):
+            sd = st_raw.strip()
+            if not sd:
+                continue
+            slug = f'{args.slug_prefix}_st{sd[:4]}'
+            scenarios.append((slug, sd, base_cash, dict(base_params), f'多起点压测 start={sd}'))
+
+    if not scenarios:
+        print('[ERROR] No stress dimensions provided (specify --grid, --costs, --cashes, or --starts).', file=sys.stderr)
+        return 1
+
+    created: list[str] = []
+    idx = int(args.start_idx)
+    for slug, sd, cash_v, params_v, note in scenarios:
+        clean_slug = re.sub(r'[^a-zA-Z0-9_]+', '_', slug).strip('_')[:38]
+        job_id = f'{date_prefix}_rf_{wave}_{track}{idx}_{clean_slug}'
+        spec = {
+            'job_id': job_id,
+            'author': author,
+            'strategy': strat_rel,
+            'start_date': sd,
+            'end_date': base_end,
+            'initial_cash': cash_v,
+            'benchmark': bench,
+            'price_mode': 'open',
+            'params_override': params_v,
+            'notes': f'[Factory {wave.upper()}] {args.notes_prefix} | {note}'.strip(' |'),
+        }
+        if args.dry_run:
+            print(f'[DRY-RUN] {job_id}: start={sd} cash={int(cash_v)} params={json.dumps(params_v, ensure_ascii=False)}')
+        else:
+            out_dir = ROOT / 'jobs' / job_id
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / 'spec.json').write_text(json.dumps(spec, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        created.append(job_id)
+        idx += 1
+
+    mode_lbl = 'Previewed' if args.dry_run else 'Generated'
+    print(f'{mode_lbl} {len(created)} stress-matrix job specs ({created[0]} .. {created[-1]})')
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# 6. Factor Decay, Half-Life & Crowding Health Audit (`health`)
+# ---------------------------------------------------------------------------
+def _load_daily_returns_any(run_id: str) -> dict[str, float] | None:
+    # 1. Local runs/<run_id>/curve.json
+    c_path = ROOT / 'runs' / run_id / 'curve.json'
+    if c_path.is_file():
+        try:
+            data = json.loads(c_path.read_text(encoding='utf-8'))
+            dates = data.get('dates') or []
+            vals = data.get('total_value') or data.get('strategy_nav') or []
+            is_pct = False
+            if not vals:
+                vals = data.get('strategy_ret') or data.get('strategy_pct') or []
+                is_pct = True
+            if dates and len(dates) == len(vals):
+                rets: dict[str, float] = {}
+                prev = (1.0 + float(vals[0]) / 100.0) if is_pct else float(vals[0])
+                for d, v in zip(dates[1:], vals[1:]):
+                    cur = (1.0 + float(v) / 100.0) if is_pct else float(v)
+                    if prev > 0:
+                        rets[str(d)[:10]] = (cur / prev) - 1.0
+                    prev = cur
+                if rets:
+                    return rets
+        except Exception:
+            pass
+
+    # 2. Local runs/<run_id>/result.csv
+    r_path = ROOT / 'runs' / run_id / 'result.csv'
+    if r_path.is_file():
+        try:
+            rows = []
+            with r_path.open('r', encoding='utf-8') as f:
+                for row in csv.DictReader(f):
+                    d = (row.get('date') or row.get('时间') or '')[:10]
+                    v = row.get('total_value') or row.get('总资产') or row.get('nav')
+                    if d and v is not None:
+                        rows.append((d, float(v)))
+            if len(rows) >= 2:
+                rets = {}
+                for (d0, v0), (d1, v1) in zip(rows[:-1], rows[1:]):
+                    if v0 > 0:
+                        rets[d1] = (v1 / v0) - 1.0
+                if rets:
+                    return rets
+        except Exception:
+            pass
+
+    # 3. Remote Cloudflare R2 curve.json
+    return _fetch_curve_daily_returns(run_id)
+
+
+def cmd_health(
+    run_ids: list[str],
+    ref_max_dd: float | None = None,
+    out_path: str | None = None,
+    check_legs: bool = False,
+) -> int:
+    import pandas as pd
+    from engine.crowding_monitor import analyze_strategy_decay, compute_cross_asset_absorption
+
+    series_map: dict[str, pd.Series] = {}
+    reports: dict[str, dict[str, Any]] = {}
+
+    for rid in run_ids:
+        rets = _load_daily_returns_any(rid)
+        if not rets:
+            reports[rid] = {'traffic_light': '⚪ NO_CURVE', 'reasons': ['未在本地 runs/ 或 Cloudflare R2 找到 curve.json']}
+            continue
+        series_map[rid] = pd.Series(rets).sort_index()
+
+    # Cross-leg correlation & Absorption Ratio when >= 2 strategies/legs are evaluated together
+    corr_summary: dict[str, Any] | None = None
+    latest_corr_120: float | None = None
+    if len(series_map) >= 2:
+        df_ret = pd.DataFrame(series_map).dropna(how='all').sort_index()
+        ab_60 = compute_cross_asset_absorption(df_ret, corr_win=60, z_win=252)
+        ab_120 = compute_cross_asset_absorption(df_ret, corr_win=120, z_win=252)
+        fin_60 = ab_60.dropna(subset=['mean_pairwise_corr'])
+        fin_120 = ab_120.dropna(subset=['mean_pairwise_corr'])
+        if not fin_120.empty:
+            latest_corr_120 = float(fin_120['mean_pairwise_corr'].iloc[-1])
+        if not fin_60.empty or not fin_120.empty:
+            corr_summary = {
+                'corr_60d': round(float(fin_60['mean_pairwise_corr'].iloc[-1]), 3) if not fin_60.empty else None,
+                'ar_60d': round(float(fin_60['absorption_ratio'].iloc[-1]), 3) if not fin_60.empty else None,
+                'ar_z_60d': round(float(fin_60['absorption_zscore'].iloc[-1]), 2) if (not fin_60.empty and pd.notna(fin_60['absorption_zscore'].iloc[-1])) else None,
+                'corr_120d': round(latest_corr_120, 3) if latest_corr_120 is not None else None,
+                'corr_120d_max': round(float(fin_120['mean_pairwise_corr'].max()), 3) if not fin_120.empty else None,
+            }
+
+    for rid, ser in series_map.items():
+        reports[rid] = analyze_strategy_decay(
+            ser,
+            ref_max_dd_pct=ref_max_dd,
+            corr_warning=latest_corr_120 if check_legs else None,
+        )
+
+    lines = [
+        '# 策略有效期、滚动衰减与拥挤度体检报告（Health Check）',
+        '',
+        '| Run ID | 状态灯 | 区间 | 全期Sharpe | 1Y滚动Shp | 2Y滚动Shp | 3Y滚动Shp | 衰减斜率/年 | 当前DD / MaxDD | CUSUM | 诊断说明 |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|',
+    ]
+    for rid in run_ids:
+        rep = reports[rid]
+        if 'n_days' not in rep:
+            lines.append(f"| `{rid}` | {rep['traffic_light']} | — | — | — | — | — | — | — | — | {'; '.join(rep['reasons'])} |")
+            continue
+        f_opt = lambda v, fmt='{:.2f}': '—' if v is None else fmt.format(v)
+        lines.append(
+            f"| `{rid}` | {rep['traffic_light']} | {rep['start_date'][:4]}~{rep['end_date'][:4]} ({rep['n_days']}d) | "
+            f"{rep['full_sharpe']:.2f} | {f_opt(rep['rolling_1y_sharpe'])} | {f_opt(rep['rolling_2y_sharpe'])} | "
+            f"{f_opt(rep['rolling_3y_sharpe'])} | {f_opt(rep['decay_slope_per_yr'], '{:+.2f}')} | "
+            f"{rep['current_dd_pct']:.2f}% / {rep['full_max_dd_pct']:.2f}% | {rep['cusum_downward']:.1f} | "
+            f"{'; '.join(rep['reasons'])} |"
+        )
+
+    if corr_summary:
+        lines.extend([
+            '',
+            '## 跨腿相关性与系统性拥挤度（Absorption Ratio）',
+            f"- 60 日平均成对相关性：`{corr_summary['corr_60d']}` | 60 日吸收率 AR：`{corr_summary['ar_60d']}`（252 日 Z-Score：`{corr_summary['ar_z_60d']}`）",
+            f"- 120 日平均成对相关性：`{corr_summary['corr_120d']}`（历史峰值：`{corr_summary['corr_120d_max']}`，独立子腿警戒线 `> 0.55`）",
+        ])
+
+    text = '\n'.join(lines) + '\n'
+    if out_path:
+        Path(out_path).write_text(text, encoding='utf-8')
+        print(f'Wrote health report -> {out_path}')
+    print(text)
+    return 0
 
 
 def main() -> int:
@@ -617,8 +1089,39 @@ def main() -> int:
     p_aud.add_argument('files', nargs='+')
     p_aud.add_argument('--params', default='{}', help='JSON params_override for dynamic test')
 
-    p_harv = sub.add_parser('harvest', help='Harvest origin/runner-results factory runs into registry & leaderboard')
+    p_harv = sub.add_parser('harvest', help='Harvest origin/runner-results factory runs into registry, leaderboard & BRIEF.md')
     p_harv.add_argument('--refresh-r2', action='store_true', help='Re-fetch all R2 curves ignoring registry.csv cache')
+
+    p_rdy = sub.add_parser('ready', help='1-second gatekeeper: check if latest wave is ready to harvest/dispatch')
+    p_rdy.add_argument('--exit-nonzero-when-waiting', action='store_true')
+
+    p_gs = sub.add_parser('gen-stress', help='Generate batch stress-matrix job specs (2D plateau/costs/cashes/starts)')
+    p_gs.add_argument('--wave', required=True, help='Wave code, e.g. w14')
+    p_gs.add_argument('--track', required=True, choices=['a', 'c', 'd', 'e'])
+    p_gs.add_argument('--start-idx', type=int, default=1)
+    p_gs.add_argument('--strategy', required=True, help='Repo-relative strategy path')
+    p_gs.add_argument('--slug-prefix', default='stress')
+    p_gs.add_argument('--base-params', default='{}', help='Base JSON params_override')
+    p_gs.add_argument('--grid', default=None, help='1D param grid: key=v1,v2,v3')
+    p_gs.add_argument('--grid2', default=None, help='Optional 2nd param grid for 2D plateau: key2=u1,u2,u3')
+    p_gs.add_argument('--costs', default=None, help='Comma-separated cost multipliers, e.g. 1.0,2.0,3.0')
+    p_gs.add_argument('--cost-param', default='cost_mult', help='Param key name for --costs')
+    p_gs.add_argument('--cashes', default=None, help='Comma-separated initial cash values, e.g. 100000,250000,1000000')
+    p_gs.add_argument('--starts', default=None, help='Comma-separated start dates, e.g. 2015-01-05,2017-01-03,2018-01-02')
+    p_gs.add_argument('--start-date', default='2017-01-03')
+    p_gs.add_argument('--end-date', default='2025-12-31')
+    p_gs.add_argument('--initial-cash', type=float, default=250000.0)
+    p_gs.add_argument('--benchmark', default='000300.XSHG')
+    p_gs.add_argument('--author', default='Antigravity')
+    p_gs.add_argument('--date', default=None, help='Job ID date prefix YYYY-MM-DD (default today)')
+    p_gs.add_argument('--notes-prefix', default='重型压测矩阵')
+    p_gs.add_argument('--dry-run', action='store_true')
+
+    p_hl = sub.add_parser('health', help='Evaluate rolling Sharpe decay, CUSUM drift & cross-asset crowding/absorption')
+    p_hl.add_argument('run_ids', nargs='+')
+    p_hl.add_argument('--ref-max-dd', type=float, default=None, help='Optional reference historical MaxDD pct (e.g. -4.15)')
+    p_hl.add_argument('--check-legs', action='store_true', help='Treat run_ids as constituent legs and warn if 120d corr > 0.55')
+    p_hl.add_argument('--out', default=None, help='Optional Markdown output path')
 
     args = ap.parse_args()
     if args.cmd == 'audit-code':
@@ -645,6 +1148,17 @@ def main() -> int:
     if args.cmd == 'harvest':
         harvest(refresh_r2=bool(getattr(args, 'refresh_r2', False)))
         return 0
+    if args.cmd == 'ready':
+        return cmd_ready(exit_nonzero_when_waiting=bool(args.exit_nonzero_when_waiting))
+    if args.cmd == 'gen-stress':
+        return cmd_gen_stress(args)
+    if args.cmd == 'health':
+        return cmd_health(
+            args.run_ids,
+            ref_max_dd=args.ref_max_dd,
+            out_path=args.out,
+            check_legs=bool(args.check_legs),
+        )
     return 0
 
 

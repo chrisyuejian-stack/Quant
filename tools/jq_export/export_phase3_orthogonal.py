@@ -16,8 +16,8 @@ Phase 3 正交新大类资产扩容导出脚本（聚宽研究环境 Jupyter 一
   5. `phase3_manifest.json` + 自动打包 `jq_phase3_orthogonal.tar.gz`。
 
 下载回 Mac mini 后部署命令（零覆盖、即插即用）：
-  tar -xzf ~/Downloads/jq_phase3_orthogonal.tar.gz -C ~/jqsim/data/jq/
-  rm -rf ~/jqsim/data/jq/.cache
+  tar -xzf ~/Downloads/jq_phase3_orthogonal.tar.gz -C ~/jqsim/data/
+  rm -rf ~/jqsim/data/.cache
 ================================================================================
 """
 import builtins
@@ -360,7 +360,7 @@ def main():
             tf.add(os.path.join(OUT_DIR, fname), arcname=fname)
     tar_mb = os.path.getsize(TAR_NAME) / (1024 * 1024)
     print(f'[5/5] 全部完成! 耗时 {time.time() - t0:.1f}s -> 请在左侧文件栏下载: {TAR_NAME} ({tar_mb:.2f} MB)')
-    print('Mac mini 解压命令: tar -xzf ~/Downloads/jq_phase3_orthogonal.tar.gz -C ~/jqsim/data/jq/ && rm -rf ~/jqsim/data/jq/.cache')
+    print('Mac mini 解压命令: tar -xzf ~/Downloads/jq_phase3_orthogonal.tar.gz -C ~/jqsim/data/ && rm -rf ~/jqsim/data/.cache')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w25_e2_w24e5_cash100k",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "b23ed1b",
+  "updated_at": "2026-12-09T19:37:41Z",
+  "finished_at": "2026-12-09T19:37:41Z",
+  "elapsed_seconds": 20.13,
+  "total_return_pct": 126.55,
+  "max_drawdown_pct": -4.66
+}

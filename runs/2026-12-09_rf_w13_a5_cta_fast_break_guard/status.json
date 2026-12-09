@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w13_a5_cta_fast_break_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "3b5ce89",
+  "updated_at": "2026-12-09T04:45:17Z",
+  "finished_at": "2026-12-09T04:45:17Z",
+  "elapsed_seconds": 2.8,
+  "total_return_pct": 135.58,
+  "max_drawdown_pct": -7.16
+}

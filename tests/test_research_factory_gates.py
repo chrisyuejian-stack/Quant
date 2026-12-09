@@ -1069,6 +1069,72 @@ def test_wave12_v12_and_track_e_v11_guards():
     assert mod_e._calc_fast_exit_mult(pd.Series(np.linspace(9.0, 12.0, 40)), fast_ma_win=30) == 1.0
 
 
+def test_wave13_v13_and_track_e_v12_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
 
+    rng = np.random.default_rng(1313)
 
+    # Track A v13: fast_break_guard penalizes negative 24d momentum + split EU/JP/CB universe contains 511380/513030/513520
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v13.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v13_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    up_then_dip = pd.Series(np.concatenate([np.linspace(100.0, 140.0, 235), np.linspace(140.0, 130.0, 25)]))
+    sc_base, _ = mod_a._calc_trend_score(up_then_dip, [24, 60, 120, 240], 0.14, 'dual_speed_agree', fast_break_guard=False)
+    sc_brake, _ = mod_a._calc_trend_score(up_then_dip, [24, 60, 120, 240], 0.14, 'dual_speed_agree', fast_break_guard=True, fast_break_mult=0.35)
+    assert sc_base > 0.0 and abs(sc_brake - sc_base * 0.35) < 1e-9
+    cb_eu_jp = {c for _, cands in mod_a.UNIVERSE_NON_BOND_SPLIT_CB for c in cands}
+    assert {'511380.XSHG', '513030.XSHG', '513520.XSHG'}.issubset(cb_eu_jp)
+
+    # Track C v13: causal vol-shock multiplier compresses acute spikes + excess_sortino prefers positive skew
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v13.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v13_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    quiet_r = rng.normal(0.0, 0.008, size=102)
+    shock_r = rng.normal(0.0, 0.032, size=20)
+    mkt_px = pd.Series(3500.0 * np.exp(np.cumsum(np.concatenate([quiet_r, shock_r]))))
+    mult_shock = mod_c._calc_vol_shock_mult(mkt_px, mode='mkt_vol_ratio', thresh=1.35, floor=0.45)
+    assert 0.45 <= mult_shock < 0.90
+    calm_px = pd.Series(3500.0 * np.exp(np.cumsum(rng.normal(0.0, 0.008, size=125))))
+    assert mod_c._calc_vol_shock_mult(calm_px, mode='mkt_vol_ratio', thresh=1.35, floor=0.45) == 1.0
+
+    # Track D v13: true HRP non-degeneracy for both lw_ewma & lw_downside36 + bond-bear detection + crisis vol state
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(
+        rng.normal(0.0, vols, size=(72, 6)),
+        columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'],
+    )
+    p_d = FACTORY_DIR / 'track_d_core_next_v13.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v13_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    for cm in ('lw_ewma', 'lw_downside36'):
+        w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, cov_mode=cm)
+        assert w_d[3] > 2.5 * w_d[0], f'Track D v13 HRP ({cm}) degenerated: {w_d}'
+    assert mod_d._is_bond_bear(pd.Series(np.linspace(105.0, 95.0, 95)), switch_ma=90) is True
+    assert mod_d._is_bond_bear(pd.Series(np.linspace(95.0, 105.0, 95)), switch_ma=90) is False
+    crash_shocks = np.array([-0.045, 0.015, -0.050, 0.010, -0.040, -0.035, 0.020, -0.048, -0.030, -0.042])
+    crash_px = pd.Series(3500.0 * np.exp(np.cumsum(np.concatenate([rng.normal(0.0005, 0.008, 112), crash_shocks]))))
+    assert mod_d._detect_crisis_vol_state(crash_px, trigger_ratio=1.85, release_ratio=1.35, was_active=False) is True
+    assert mod_d._detect_crisis_vol_state(calm_px, trigger_ratio=1.85, release_ratio=1.35, was_active=False) is False
+
+    # Track E v12: true Core HRP + Sector lw_downside20 HRP non-degeneracy & skew preference
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v12.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v12_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.50, ewma_halflife=30.0)
+    assert w_e[3] > 2.5 * w_e[0], f'Track E v12 Core HRP degenerated: {w_e}'
+    pos_skew = np.where(np.arange(60) % 10 == 0, 0.04, -0.004)
+    neg_skew = -pos_skew
+    skew_df = pd.DataFrame({'POS.XSHG': pos_skew, 'NEG.XSHG': neg_skew})
+    w_skew = mod_e._solve_sector_hrp_weights(skew_df, hrp_cov_mode='lw_downside20')
+    assert w_skew['POS.XSHG'] > w_skew['NEG.XSHG']
 

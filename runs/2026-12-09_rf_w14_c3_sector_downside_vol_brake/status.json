@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w14_c3_sector_downside_vol_brake",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "36ad8fe",
+  "updated_at": "2026-12-09T05:19:21Z",
+  "finished_at": "2026-12-09T05:19:21Z",
+  "elapsed_seconds": 5.16,
+  "total_return_pct": 193.58,
+  "max_drawdown_pct": -9.45
+}

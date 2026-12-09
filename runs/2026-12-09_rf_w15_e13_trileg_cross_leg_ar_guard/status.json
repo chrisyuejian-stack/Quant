@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_e13_trileg_cross_leg_ar_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "2f84aae",
+  "updated_at": "2026-12-09T05:47:27Z",
+  "finished_at": "2026-12-09T05:47:27Z",
+  "elapsed_seconds": 15.0,
+  "total_return_pct": 135.09,
+  "max_drawdown_pct": -4.56
+}

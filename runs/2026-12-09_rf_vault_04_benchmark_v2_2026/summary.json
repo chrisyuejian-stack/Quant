@@ -1,0 +1,117 @@
+{
+  "total_return_pct": -0.45,
+  "benchmark_return_pct": -13.73,
+  "excess_return_pct": 15.39,
+  "annualized_return_pct": -0.49,
+  "max_drawdown_pct": -6.12,
+  "max_drawdown_date": "2026-11-25",
+  "calmar_ratio": -0.08,
+  "max_underwater_days": 143,
+  "sharpe_rf0": -0.063,
+  "sharpe_rf04": -0.792,
+  "final_value": 248869.5,
+  "trading_days": 224,
+  "annual": {
+    "2026": {
+      "strategy_pct": -0.45,
+      "benchmark_pct": -13.73,
+      "excess_pct": 13.28,
+      "max_dd_pct": -6.12
+    }
+  },
+  "segments": {
+    "bull_2024_2026": {
+      "start": "2026-01-05",
+      "end": "2026-08-14",
+      "strategy_pct": 1.25,
+      "benchmark_pct": 0.78,
+      "max_dd_pct": -5.29
+    }
+  },
+  "trades": {
+    "count": 163,
+    "total_fee": 748.92,
+    "realized_pnl": -1387.59,
+    "buy_count": 88,
+    "sell_count": 75,
+    "error_count": 0,
+    "warn_count": 484
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/004_core_satellite_live/core_satellite_v2_jq_standalone.py",
+  "start_date": "2026-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 7.95,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core-A股宽基": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "512100.XSHG"
+    ],
+    "Core-红利价值": [
+      "510880.XSHG",
+      "515080.XSHG",
+      "512890.XSHG"
+    ],
+    "Core-利率国债": [
+      "511260.XSHG",
+      "511010.XSHG",
+      "511090.XSHG",
+      "511380.XSHG"
+    ],
+    "Core-黄金商品": [
+      "518880.XSHG",
+      "159934.XSHE",
+      "159985.XSHE"
+    ],
+    "Core-海外QDII": [
+      "513500.XSHG",
+      "513100.XSHG",
+      "159920.XSHE",
+      "513030.XSHG"
+    ],
+    "Core-短融盾牌": [
+      "511360.XSHG"
+    ],
+    "Sat-成长轮动": [
+      "159915.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512660.XSHG"
+    ],
+    "货币现金": [
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "Core+Satellite 一体化实盘单文件 v2 (78% HRP v4+长债顶30%转短融 + 22% V2.25 反转低换手)",
+    "category": "core_satellite"
+  },
+  "job_id": "2026-12-09_rf_vault_04_benchmark_v2_2026",
+  "code_sha": "a7969db",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

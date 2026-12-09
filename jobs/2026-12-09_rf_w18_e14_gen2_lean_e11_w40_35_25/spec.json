@@ -1,0 +1,24 @@
+{
+  "job_id": "2026-12-09_rf_w18_e14_gen2_lean_e11_w40_35_25",
+  "author": "Antigravity",
+  "created_at": "2026-12-09T11:51:41Z",
+  "strategy": "track2_research/factory/track_e_trileg_portfolio_v17.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.4,
+    "w_tsmom": 0.35,
+    "w_sector": 0.25,
+    "portfolio_max_single_etf": 0.28,
+    "use_iso_biweekly": true,
+    "sector_pool_mode": "base19_div_reit_clean",
+    "sector_shield_park_mode": "allweather_dyn_credit",
+    "sector_crowding_mode": "turnover_taper",
+    "sector_crowding_pct_thresh": 85.0,
+    "core_include_bond_ladder_quad": true
+  },
+  "notes": "[Factory W18] Track E v17 配比检验: e11单变量调整三腿权重为40/35/25(提Core与9/9去噪Sector权)"
+}

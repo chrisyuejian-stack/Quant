@@ -1452,3 +1452,43 @@ def test_wave17_v17_and_track_e_v16_guards():
     trim_e, ar_e, _ = mod_e._compute_core_soft_absorption_trim(shock_df, corr_win=60, z_win=252, z_thresh=9.0, soft_floor=0.74, hard_floor=0.85)
     assert ar_e >= 0.85 and trim_e >= 0.30
 
+
+def test_wave18_redteam_charter7_guards():
+    import datetime
+    import importlib.util
+
+    # Track E v17: portfolio-level single-ETF hard cap parks excess into shield & preserves shield/cash exemption
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v17.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v17_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    assert abs(mod_e.LOT_BUFFER - 1.02) < 1e-9
+
+    class _Unit:
+        paused = False
+        last_price = 100.0
+
+    cur = {c: _Unit() for c in ('518880.XSHG', '511260.XSHG', '511360.XSHG', '511880.XSHG')}
+    raw_comb = {'518880.XSHG': 0.36, '511260.XSHG': 0.32, '511360.XSHG': 0.30}
+    capped = mod_e._apply_portfolio_single_cap(raw_comb, cur, max_single_etf=0.28)
+    assert abs(capped['518880.XSHG'] - 0.28) < 1e-9
+    assert abs(capped['511260.XSHG'] - 0.28) < 1e-9
+    assert abs(capped['511360.XSHG'] - 0.42) < 1e-9
+    assert abs(sum(capped.values()) - sum(raw_comb.values())) < 1e-9
+
+    # Exact T-2 trade-date resolution helper falls back cleanly without raising
+    t2 = mod_e._resolve_t2_trade_date(datetime.date(2025, 1, 10))
+    assert t2 < datetime.date(2025, 1, 10)
+
+    # Track D v18: unified LOT_BUFFER and exact T-2 helper present
+    p_d = FACTORY_DIR / 'track_d_core_next_v18.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v18_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    assert abs(mod_d.LOT_BUFFER - 1.02) < 1e-9
+    assert callable(mod_d.rebalance_core_v18)
+    assert mod_d._resolve_t2_trade_date(datetime.date(2025, 1, 10)) < datetime.date(2025, 1, 10)
+
+

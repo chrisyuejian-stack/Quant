@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w12_b4_lowbeta_ma90_dyn_bond_eq09",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "35f2a8e",
+  "updated_at": "2026-12-09T03:18:44Z",
+  "finished_at": "2026-12-09T03:18:44Z",
+  "elapsed_seconds": 3.14,
+  "total_return_pct": 59.45,
+  "max_drawdown_pct": -16.85
+}

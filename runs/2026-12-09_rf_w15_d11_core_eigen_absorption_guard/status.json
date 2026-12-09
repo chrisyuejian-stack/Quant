@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_d11_core_eigen_absorption_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "36c7100",
+  "updated_at": "2026-12-09T05:44:19Z",
+  "finished_at": "2026-12-09T05:44:19Z",
+  "elapsed_seconds": 4.72,
+  "total_return_pct": 124.86,
+  "max_drawdown_pct": -4.52
+}

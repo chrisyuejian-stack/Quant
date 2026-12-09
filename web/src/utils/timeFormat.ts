@@ -67,3 +67,37 @@ export function matchesWorkspacePartition(job: JobRecord, partition: WorkspacePa
   const tk = inferTrackInfo(job.strategy).track;
   return tk === partition;
 }
+
+/**
+ * Resolve authoritative assign/dispatch timestamp:
+ * - Prefer job.created_at when valid and not artificially later than run.started_at (legacy Git sync).
+ * - Fallback to run.started_at / run.finished_at / job.updated_at so assign time is never missing or bogus.
+ */
+export function getEffectiveAssignIso(
+  job: Pick<JobRecord, 'created_at' | 'updated_at'>,
+  run?: { started_at?: string | null; finished_at?: string | null } | null,
+): string | null {
+  const cMs = parseTimestampMs(job.created_at);
+  const sMs = parseTimestampMs(run?.started_at);
+  const fMs = parseTimestampMs(run?.finished_at);
+  if (cMs !== null) {
+    if (sMs !== null && cMs > sMs + 60_000) return run!.started_at!;
+    if (sMs === null && fMs !== null && cMs > fMs + 60_000) return run!.finished_at!;
+    return job.created_at;
+  }
+  return run?.started_at || run?.finished_at || job.updated_at || null;
+}
+
+/** Chronological sort key (ms): prefers actual execution start, falls back to assign time. */
+export function getSortTimestampMs(
+  job: Pick<JobRecord, 'created_at' | 'updated_at'>,
+  run?: { started_at?: string | null; finished_at?: string | null } | null,
+): number {
+  return (
+    parseTimestampMs(run?.started_at) ??
+    parseTimestampMs(run?.finished_at) ??
+    parseTimestampMs(job.created_at) ??
+    parseTimestampMs(job.updated_at) ??
+    0
+  );
+}

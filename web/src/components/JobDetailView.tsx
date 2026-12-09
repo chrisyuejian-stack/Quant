@@ -33,7 +33,7 @@ import {
   type LinePattern,
 } from '../utils/chartTheme';
 import { evaluateFactorOverlay, evaluateReconcile } from '../utils/reconcileStatus';
-import { formatLocalFull, formatLocalTimeOnly, formatRelativeAge } from '../utils/timeFormat';
+import { formatLocalFull, formatLocalTimeOnly, formatRelativeAge, getEffectiveAssignIso } from '../utils/timeFormat';
 import { ReferenceIndexSelect, SeriesLegendBar } from './ChartLegendBar';
 import { EChartBox } from './EChartBox';
 import { RiskEngineeringPanel } from './RiskEngineeringPanel';
@@ -1125,8 +1125,10 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           <div className="detail-timeline-strip mono">
             <span className="detail-timeline-item">
               <Clock size={12} />
-              <strong>派发</strong> {formatLocalFull(job.created_at)}
-              {formatRelativeAge(job.created_at) ? ` (${formatRelativeAge(job.created_at)})` : ''}
+              <strong>派发</strong> {formatLocalFull(getEffectiveAssignIso(job, run))}
+              {formatRelativeAge(getEffectiveAssignIso(job, run))
+                ? ` (${formatRelativeAge(getEffectiveAssignIso(job, run))})`
+                : ''}
             </span>
             {run?.started_at && (
               <span className="detail-timeline-item">

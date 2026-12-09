@@ -157,6 +157,29 @@ class TestPhase3AndScaleInfra(unittest.TestCase):
             vault_ids = {x['job']['job_id'] for x in store.query_jobs(track='vault', limit=500)['items']}
             self.assertEqual(vault_ids, {'2026-12-09_rf_vault_04_w11_e4'})
 
+            # Verify chronological order & status.json timestamp derivation (git reset mtime clobber protection)
+            r_old = repo / 'runs' / '2026-12-08_t1_v219'
+            r_old.mkdir(parents=True)
+            (r_old / 'status.json').write_text(json.dumps({
+                'status': 'done', 'started_at': '2026-12-08T10:00:00Z', 'finished_at': '2026-12-08T10:00:05Z',
+            }), encoding='utf-8')
+            r_new = repo / 'runs' / '2026-12-09_rf_w13_e1'
+            r_new.mkdir(parents=True)
+            (r_new / 'status.json').write_text(json.dumps({
+                'status': 'done', 'started_at': '2026-12-09T09:00:00Z', 'finished_at': '2026-12-09T09:00:05Z',
+            }), encoding='utf-8')
+            # Remove created_at from spec to simulate legacy git-reset file
+            p_old = jobs_dir / '2026-12-08_t1_v219' / 'spec.json'
+            sp_old = json.loads(p_old.read_text(encoding='utf-8'))
+            sp_old.pop('created_at', None)
+            p_old.write_text(json.dumps(sp_old), encoding='utf-8')
+
+            ordered = [x['job']['job_id'] for x in store.query_jobs(limit=500)['items']]
+            # Queued jobs come before done jobs; among done jobs, newer started_at (w13_e1) precedes older (t1_v219)
+            self.assertLess(ordered.index('2026-12-09_rf_w13_e1'), ordered.index('2026-12-08_t1_v219'))
+            t1_det = store.build_job_detail('2026-12-08_t1_v219')
+            self.assertEqual(t1_det['job']['created_at'], '2026-12-08T10:00:00Z')
+
     def test_incremental_factory_dynamic_gate_selects_subset_by_default(self):
         all_files = sorted((Path(rf_gates.FACTORY_DIR)).glob('*.py'))
         with mock.patch.dict(os.environ, {'RF_FULL_TRUNCATION_AUDIT': '0'}, clear=False):

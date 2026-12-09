@@ -251,6 +251,14 @@ class LocalHubStore:
         reconcile_obj = _read_json(os.path.join(rdir, 'reconcile.json')) if os.path.isdir(rdir) else None
         live_obj = _read_json(os.path.join(rdir, '.live.json')) if os.path.isdir(rdir) else None
 
+        # When spec.json lacks explicit created_at (e.g. git reset clobbered file mtime),
+        # prefer authoritative run started_at / finished_at from status.json over bogus file mtime.
+        has_explicit_created = bool(spec.get('created_at'))
+        if not has_explicit_created and isinstance(status_obj, dict):
+            run_ts = status_obj.get('started_at') or status_obj.get('finished_at') or status_obj.get('updated_at')
+            if isinstance(run_ts, str) and run_ts.strip():
+                created_at = run_ts.strip()
+
         cancel_flag = bool(spec.get('cancel_requested')) or os.path.isfile(
             os.path.join(self.local_queue_dir, f'{job_id}.cancel')
         )
@@ -321,7 +329,17 @@ class LocalHubStore:
             d = self.build_job_detail(jid, entry)
             if d:
                 items.append(d)
-        items.sort(key=lambda x: (str(x['job'].get('created_at') or ''), str(x['job']['job_id'])), reverse=True)
+
+        def _sort_key(x: dict):
+            j = x['job']
+            r = x.get('run') or {}
+            st = j.get('status')
+            # Running/uploading first (2), queued second (1), terminal third (0) when reverse=True
+            prio = 2 if st in ('running', 'uploading') else (1 if st == 'queued' else 0)
+            ts = str(r.get('started_at') or r.get('finished_at') or j.get('created_at') or '')
+            return (prio, ts, str(j.get('created_at') or ''), str(j['job_id']))
+
+        items.sort(key=_sort_key, reverse=True)
         return items
 
     def get_overview(self) -> dict:

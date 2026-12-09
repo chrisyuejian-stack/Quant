@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_c9_sector_panoramic23_crowding_fix",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "f23bde1",
+  "updated_at": "2026-12-09T05:43:54Z",
+  "finished_at": "2026-12-09T05:43:54Z",
+  "elapsed_seconds": 7.46,
+  "total_return_pct": 168.43,
+  "max_drawdown_pct": -8.02
+}

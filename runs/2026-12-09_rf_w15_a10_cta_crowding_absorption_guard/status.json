@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w15_a10_cta_crowding_absorption_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "4d99b57",
+  "updated_at": "2026-12-09T05:39:13Z",
+  "finished_at": "2026-12-09T05:39:13Z",
+  "elapsed_seconds": 9.49,
+  "total_return_pct": 111.14,
+  "max_drawdown_pct": -4.26
+}

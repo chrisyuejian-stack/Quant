@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-09_trileg_v1_jq_17_26_250k",
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[TriLeg V1 10年逐比特核验] 冻结冠军 w11_e4 独立单文件 2017~2026 (25万) 对标 rf_vault_03_w11e4_17_26 (+124.79%/-4.15%)"
+}

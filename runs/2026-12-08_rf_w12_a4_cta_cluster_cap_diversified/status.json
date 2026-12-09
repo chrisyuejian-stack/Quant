@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w12_a4_cta_cluster_cap_diversified",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "03cfd5d",
+  "updated_at": "2026-12-09T03:17:51Z",
+  "finished_at": "2026-12-09T03:17:51Z",
+  "elapsed_seconds": 2.69,
+  "total_return_pct": 131.03,
+  "max_drawdown_pct": -5.88
+}

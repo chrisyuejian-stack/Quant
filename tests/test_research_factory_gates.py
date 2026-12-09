@@ -1653,3 +1653,28 @@ def test_wave21_v20_guards():
     recs = [(dt, float(c + rng.normal(0.0, 0.001)), float(c + rng.normal(0.0, 0.001)), float(c + rng.normal(0.0, 0.001))) for dt, c in zip(dates_a[:90], common[:90])]
     wc, wt, ws = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='ar_defensive_shift', max_shift=0.07)
     assert abs(wc - 0.42) < 1e-9 and abs(wt - 0.40) < 1e-9 and abs(ws - 0.18) < 1e-9
+
+
+def test_wave22_v21_guards():
+    import importlib.util
+
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v21.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v21_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+
+    em_clean = set(mod_e.SECTOR_POOL_EM_CLEAN)
+    assert em_clean == {'164824.XSHE', '513880.XSHG', '159509.XSHE', '159518.XSHE'}
+    assert em_clean.issubset(mod_e.PREMIUM_GUARD_CODES)
+    for c in em_clean:
+        assert c.startswith(mod_e.CROSS_TZ_QDII_PREFIXES), f'{c} missing T-2 prefix guard'
+
+    prev = {'510880.XSHG': 0.30, '512890.XSHG': 0.28, '511260.XSHG': 0.40}
+    nxt = {'510880.XSHG': 0.34, '515100.XSHG': 0.24, '511260.XSHG': 0.38}
+    out = mod_e._apply_sector_rebal_band(prev, nxt, band=0.08)
+    assert '512890.XSHG' not in out  # exited tw=0 drops immediately without band delay
+    assert abs(out['510880.XSHG'] - 0.30) < 1e-9  # |0.34 - 0.30| <= 0.08 holds previous weight
+    assert abs(out['515100.XSHG'] - 0.24) < 1e-9  # new entry adopts target weight immediately
+    assert abs(out['511260.XSHG'] - 0.40) < 1e-9  # |0.38 - 0.40| <= 0.08 holds previous weight
+

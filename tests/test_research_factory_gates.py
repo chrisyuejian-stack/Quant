@@ -1390,3 +1390,65 @@ def test_wave16_v16_and_track_e_v15_guards():
     wc, wt, ws = mod_e._compute_dynamic_leg_weights((0.35, 0.40, 0.25), recs, corr_win=60, mode='inv_corr_ar_tilt', strength=0.35, max_shift=0.10)
     assert abs(wc + wt + ws - 1.0) < 1e-9 and wt > 0.40
 
+
+def test_wave17_v17_and_track_e_v16_guards():
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(1717)
+
+    # Track A v17: clean REIT+India+HKDiv universe keeps 164824/508056/513690 and drops 501018/161226 crude/silver noise
+    p_a = FACTORY_DIR / 'track_a_tsmom_cta_v17.py'
+    spec_a = importlib.util.spec_from_file_location('track_a_v17_mod', str(p_a))
+    mod_a = importlib.util.module_from_spec(spec_a)
+    assert spec_a and spec_a.loader
+    spec_a.loader.exec_module(mod_a)
+    clean_a = {c for _, cands in mod_a.UNIVERSE_NON_BOND_REIT_INDIA_CLEAN for c in cands}
+    assert {'164824.XSHE', '508056.XSHG', '513690.XSHG'}.issubset(clean_a)
+    assert '501018.XSHG' not in clean_a and '161226.XSHE' not in clean_a
+
+    # Track C v17: clean div+REIT pool drops 513180/513050 & OR-gate absorption triggers on sustained high AR
+    p_c = FACTORY_DIR / 'track_c_sector_etf_v17.py'
+    spec_c = importlib.util.spec_from_file_location('track_c_v17_mod', str(p_c))
+    mod_c = importlib.util.module_from_spec(spec_c)
+    assert spec_c and spec_c.loader
+    spec_c.loader.exec_module(mod_c)
+    assert '513180.XSHG' not in mod_c.SECTOR_POOL_DIV_REIT_CLEAN and '508056.XSHG' in mod_c.SECTOR_POOL_DIV_REIT_CLEAN
+    n_c = 340
+    dates_c = pd.bdate_range('2022-01-03', periods=n_c)
+    common = rng.normal(0.0, 0.015, size=n_c)
+    px_c = {
+        f'S{i}.XSHG': pd.Series(100.0 * np.exp(np.cumsum(common + rng.normal(0.0, 0.002, size=n_c))), index=dates_c)
+        for i in range(3)
+    }
+    assert mod_c._compute_sector_absorption_mult(px_c, corr_win=60, z_win=252, z_thresh=9.0, level_thresh=0.80, corr_thresh=0.72, cap_mult=0.75) == 0.75
+
+    # Track D v17: Phase 3 bond ladder codes covered by bond sleeve caps & hrp_cvar_ulcer_tilt non-degenerate
+    p_d = FACTORY_DIR / 'track_d_core_next_v17.py'
+    spec_d = importlib.util.spec_from_file_location('track_d_v17_mod', str(p_d))
+    mod_d = importlib.util.module_from_spec(spec_d)
+    assert spec_d and spec_d.loader
+    spec_d.loader.exec_module(mod_d)
+    assert {'511270.XSHG', '511060.XSHG', '511130.XSHG'}.issubset(mod_d.RATE_LONG_BOND_CODES)
+    assert '511030.XSHG' in mod_d.CREDIT_BOND_CODES
+    vols = np.array([0.22, 0.20, 0.15, 0.03, 0.12, 0.17]) / np.sqrt(252.0)
+    rets_d = pd.DataFrame(rng.normal(0.0, vols, size=(86, 6)), columns=['510300.XSHG', '510500.XSHG', '510880.XSHG', '511260.XSHG', '518880.XSHG', '513500.XSHG'])
+    w_d, _ = mod_d._compute_core_weights_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, alloc_mode='hrp_cvar_ulcer_tilt', cvar_tilt_alpha=0.45)
+    assert w_d[3] > 2.5 * w_d[0]
+
+    # Track E v16: Core soft absorption trim triggers under sustained crowding & dual-tail HRP non-degenerate
+    p_e = FACTORY_DIR / 'track_e_trileg_portfolio_v16.py'
+    spec_e = importlib.util.spec_from_file_location('track_e_v16_mod', str(p_e))
+    mod_e = importlib.util.module_from_spec(spec_e)
+    assert spec_e and spec_e.loader
+    spec_e.loader.exec_module(mod_e)
+    w_e = mod_e._solve_core_hrp_from_rets(rets_d, ewma_weight=0.60, ewma_halflife=36.0, alloc_mode='hrp_cvar_ulcer_tilt', cvar_tilt_alpha=0.45)
+    assert w_e[3] > 2.5 * w_e[0]
+    shock_df = pd.DataFrame(
+        {f'A{i}.XSHG': common + rng.normal(0.0, 0.002, size=n_c) for i in range(4)},
+        index=dates_c,
+    )
+    trim_e, ar_e, _ = mod_e._compute_core_soft_absorption_trim(shock_df, corr_win=60, z_win=252, z_thresh=9.0, soft_floor=0.74, hard_floor=0.85)
+    assert ar_e >= 0.85 and trim_e >= 0.30
+

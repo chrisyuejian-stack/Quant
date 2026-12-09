@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_e9_gen2_lean_plus_d12_bond_ladder",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "afece0f",
+  "updated_at": "2026-12-09T12:07:09Z",
+  "finished_at": "2026-12-09T12:07:09Z",
+  "elapsed_seconds": 9.04,
+  "total_return_pct": 94.16,
+  "max_drawdown_pct": -3.79
+}

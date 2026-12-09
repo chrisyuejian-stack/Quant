@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_c9_sector_dyn_credit_or_ar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:26:03Z",
+  "finished_at": "2026-12-09T08:26:03Z",
+  "elapsed_seconds": 15.29,
+  "total_return_pct": 157.23,
+  "max_drawdown_pct": -10.29
+}

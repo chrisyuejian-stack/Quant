@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_c10_sector_div_reit_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:23:14Z",
+  "finished_at": "2026-12-09T08:23:14Z",
+  "elapsed_seconds": 10.36,
+  "total_return_pct": 172.62,
+  "max_drawdown_pct": -7.64
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_a9_cta_phase3_reit_india_clean",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:22:18Z",
+  "finished_at": "2026-12-09T08:22:18Z",
+  "elapsed_seconds": 10.57,
+  "total_return_pct": 90.76,
+  "max_drawdown_pct": -4.0
+}

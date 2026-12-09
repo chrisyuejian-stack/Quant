@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_d10_core_ulcer_or_ar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:26:16Z",
+  "finished_at": "2026-12-09T08:26:16Z",
+  "elapsed_seconds": 6.28,
+  "total_return_pct": 129.64,
+  "max_drawdown_pct": -2.85
+}

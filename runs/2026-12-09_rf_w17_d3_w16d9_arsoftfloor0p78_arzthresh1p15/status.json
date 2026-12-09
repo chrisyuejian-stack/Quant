@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_d3_w16d9_arsoftfloor0p78_arzthresh1p15",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:27:42Z",
+  "finished_at": "2026-12-09T08:27:42Z",
+  "elapsed_seconds": 5.71,
+  "total_return_pct": 125.59,
+  "max_drawdown_pct": -2.88
+}

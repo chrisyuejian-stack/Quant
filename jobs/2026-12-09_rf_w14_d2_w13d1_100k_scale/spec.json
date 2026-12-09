@@ -1,0 +1,32 @@
+{
+  "job_id": "2026-12-09_rf_w14_d2_w13d1_100k_scale",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_d_core_next_v14.py",
+  "start_date": "2015-01-05",
+  "end_date": "2025-12-31",
+  "initial_cash": 100000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cov_window": 72,
+    "ewma_weight": 0.6,
+    "ewma_halflife": 36.0,
+    "core_alloc_mode": "hrp",
+    "equity_only_corr_guard": true,
+    "corr_guard_mode": "downside_days",
+    "corr_exclude_commodities": true,
+    "corr_spike_thresh": 0.27,
+    "corr_trim_frac": 0.35,
+    "max_long_bond_weight": 0.29,
+    "max_credit_bond_weight": 0.16,
+    "max_total_bond_weight": 0.38,
+    "excess_reinvest_frac": 0.58,
+    "bond_bear_mode": "none",
+    "abs_band": 0.06,
+    "rel_band": 0.18,
+    "include_commodity_quad": true,
+    "include_credit_quad": true
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave14 Track D] w13_d1 10万实盘小资金颗粒度压测与零拒单验收 [2026封存]"
+}

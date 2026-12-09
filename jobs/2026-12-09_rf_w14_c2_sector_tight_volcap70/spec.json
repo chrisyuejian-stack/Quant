@@ -1,0 +1,33 @@
+{
+  "job_id": "2026-12-09_rf_w14_c2_sector_tight_volcap70",
+  "author": "Antigravity",
+  "strategy": "track2_research/factory/track_c_sector_etf_v14.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "pool_mode": "base19",
+    "rot_mode": "decorr_excess_sharpe",
+    "alloc_mode": "hrp",
+    "hrp_cov_mode": "lw_downside20",
+    "vol_shock_mode": "none",
+    "breadth_mode": "none",
+    "shield_park_mode": "allweather_dyn_bond",
+    "decorr_penalty": 0.2,
+    "lookback_win": 55,
+    "lookback_win2": 110,
+    "abs_ma_window": 64,
+    "fast_exit_ma": 28,
+    "top_k": 3,
+    "vol_scale_target": 0.15,
+    "port_vol_cap": 0.07,
+    "cov_mode": "ewma20",
+    "mkt_ma_window": 108,
+    "mkt_bear_cap": 0.48,
+    "rebal_band": 0.04
+  },
+  "reconcile_against": null,
+  "notes": "[RF Wave14 Track C] 7.0%紧组合方差封顶+55/110敏捷视窗1x净费压降回撤至-8%内冲Calmar>=1.45 [2026封存]"
+}

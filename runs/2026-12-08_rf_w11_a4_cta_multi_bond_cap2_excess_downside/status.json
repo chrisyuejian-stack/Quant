@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w11_a4_cta_multi_bond_cap2_excess_downside",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "7e96fa1",
+  "updated_at": "2026-12-09T02:18:08Z",
+  "finished_at": "2026-12-09T02:18:08Z",
+  "elapsed_seconds": 2.83,
+  "total_return_pct": 124.07,
+  "max_drawdown_pct": -5.89
+}

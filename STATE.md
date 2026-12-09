@@ -4,8 +4,8 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
 
 ## 当前主导
-- **Antigravity**：已完成 Quant Research Factory **Wave 15 全量收割（47/47，累计 313 项：`1 ⚓ / 244 🔬 / 36 ⚖️ / 32 ❌`，连续 14 波 295 项零报错零拒单）**、**《Wave 13–15 阶段战报》（`docs/research_factory/reports/wave_15_report.md`）** 归档与健康体检（`w15_c8/e12/e3/a10/d4` 全数 `🟢 GREEN`，`--check-legs` 定位出 `0.67~0.73 / AR=0.82` 持续拥挤导致 `AR Z-Score` 钝化盲区，并实证 `px_phase3_etf` 尚未解压至 Mac mini）；在严格遵守 `<= 2025-12-31` 信息防火墙与冻结 Track B 前提下派发 **Wave 16（45 项：`A10/C11/D10/E14`，其中 31 项 / 68.9% 为 `gen-stress` 压测矩阵 + 14 项 `v16`/`v15` 新假设）**。
-- **上一棒 Gemini-Mac**：此前通过 PR #78/#79 交付 **Token 瘦身三件套（`ready` / `BRIEF.md` / `gen-stress`）**、**严格因果拥挤度/衰减体检模块（`engine/crowding_monitor.py`）**、**饱和熔断器（`RESEARCH_SATURATED` / `pause` / `resume`）** 与 **Phase 3 正交资产导出器（`tools/jq_export/export_phase3_orthogonal.py`）**。
+- **Antigravity**：已完成 Quant Research Factory **Wave 16 全量收割（45/45，累计 358 项：`1 ⚓ / 287 🔬 / 37 ⚖️ / 33 ❌`，连续 15 波 340 项零报错零拒单）**、Champion 衰减与跨腿体检（`w16_d9/c1/e10/e8/e13/a9` 全数 `🟢 GREEN`，`w16_d9` 刷新全库 Calmar 至 **`2.707`**），并定位两项关键根因：① Mac mini 已落地 `px_phase3_etf`（实证 `161226/501018/164824` 进入 `comm13_split_cb`）；② 修复 `tools/factory_audit.py gen-stress` 默认 `--cost-param` 为 `cost_stress_mult`；在严格遵守 `<= 2025-12-31` 信息防火墙与冻结 Track B 前提下派发 **Wave 17（46 项：`A10/C10/D12/E14`，其中 30 项 / 65.2% 为 `gen-stress` 压测矩阵 + 16 项 `v17`/`e_v16` 新假设）**。
+- **上一棒 Gemini-Mac / Antigravity**：此前交付 Token 瘦身三件套（`ready`/`BRIEF.md`/`gen-stress`）、`engine/crowding_monitor.py`、饱和熔断器与 `docs/research_factory/reports/wave_15_report.md`。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md` 与双盲引擎审计 `docs/engine_audit/review_grok_engine.md`）
@@ -20,25 +20,25 @@
   - **聚宽云端 vs Mac mini 实盘对账（`2023-01-03 ~ 2026-08-14`, 25万）**：聚宽 **`+39.38%`（年化 `+9.94%`, MaxDD `-4.09%` @ `2026-02-02`, 夏普 `1.311`, 波动 `4.5%`, 539 笔 / ¥530.87）** vs Mac mini **`+38.46%`（年化 `+9.49%`, MaxDD `-4.11%` @ `2026-02-02`, 552 笔 / ¥576.21）**，**876 日日频相关系数 `0.999261`**，期末持仓分文对齐；10 年 25 万逐比特 `0.00%` 误差（`+124.79% / -4.15% / 10/10 正年`），10 年 10 万实测 `+118.97% / -4.11% / Calmar 2.008 / 10/10 正年`。
   - **模拟盘静音版 `v1.1` 发布**：`track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_jq_standalone.py`（保留 `v1` 完整不动；新增 100 股整手下单预检消除百元债 ETF `<100` 噪音日志 + `on_daily_first_init` 支持年中/周中任意交易日启动模拟盘当日 09:30 自动建仓）。
 - 2026-12-08 [Gemini-Laptop] **实盘基准 `BENCHMARK_V2`（`core_satellite_v2_jq_standalone.py`, `main` @ `3dbff69`）保持冻结对照**（9 年 `+119.09%/-6.22%` 9/9 全正、23~26 `+62.27%/-4.36%` 700 笔）。
-- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 15 全量收割（47/47，累计 313 项）+《Wave 13–15 阶段战报》归档 + 健康体检并派发 Wave 16（45 项：`A10/C11/D10/E14`）**：
-  - **Wave 15 核心实证与诊断**：
-    1. **Track E 双里程碑**：**`w14_e8` 全数通关 9 项压测**（2D 腿权高原 `+9.84%~+10.32%`、`2x` `+9.78%`、**`3x` `+9.36% / -4.57% / Shp 1.971 / 9/9`**、`100k` `+9.82%`、`1M` `+10.29%`、`2018` `+8.95% / 8/8`）；**`w15_e12`**（`35% w14_d3 + 40% w14_a2 + 25% w14_c3`）刷新全库 Calmar 纪录至 **`2.343`（`+9.64% / -4.11% / Shp 2.103 / 验证 +50.55%`）**；
-    2. **Track C `w15_c8` 登顶 Sharpe #1 & `w15_c9` 止跌踩踏**：**`w15_c8`**（`base19 + downside_vol_ratio + turnover_taper`）达 **`+12.64% / -9.42% / Calmar 1.342 / Sharpe 1.499 / Shp(4%) 1.009 / 验证回撤 -5.07%`**；**`w15_c9`**（`panoramic23 + turnover_taper`）将 MaxDD 压至 **`-8.02% / Calmar 1.452`**；`w15_c5`（`st2018` `6/8`）提示加强熊市广度防线；
-    3. **Track A & D 强压测 + `w15_d4` 跃迁**：`w14_a2` 过全 5 项压测、`w15_a10`（拥挤+AR守卫）达 **`-4.26% DD / Shp 1.666 / 1Y Shp 3.72 / 11/11`**；`w14_d3` 过全 9 项压测，且 **`w15_d4`（`cov86 + cvar45` @ `2x` 成本）逆势创 `+7.75% / -4.43% / Calmar 1.748 / Shp 2.000 / 363 笔`**；
-    4. **健康体检与 Phase 3 诊断**：`w15_c8/e12/e3/a10/d4` 单体均 **`🟢 GREEN`**，但 `--check-legs`（`w14_d3, w15_a10, w15_c9`）仍报 `60d corr=0.732, 120d corr=0.674, AR=0.822` `🟡 YELLOW`（持续高位压低 `AR Z=0.84 < 1.20` 导致 `w15_e13` 未触发）；且 `w15_d12` 与 `w15_d11` 逐比特相同证实 **`px_phase3_etf` 尚未在聚宽导出解压至 Mac mini**；同步优化 `tools/factory_audit.py` `_write_brief` 确保 40+ 项波次下 `BRIEF.md` 恒稳 `< 8 KB`（7.3 KB）；
-  - **已派发 Wave 16（45 项：`A10/C11/D10/E14`，68.9% `gen-stress` 压测矩阵 + 14 项新假设，全部 `<= 2025-12-31` & 冻结 Track B）**：
-    - 压测闭环（31 项 via `gen-stress`）：`w15_a10`（`target_vol 0.085/0.095 + 2x/3x + 100k/1M + 2018`）、`w15_c8`（`thresh 85 + 2x/3x + 100k/1M + 2018`）& `w15_c9`（`2x/100k`）、`w15_d4`（恢复 `1x` 基线 + `ewma_weight 0.45/0.75 + 2x/3x + 100k/1M + 2018`）、`w15_e12`（`w_core 0.30/0.40 + 2x/3x + 100k/1M + 2018`）& `w15_e13`（`2x/100k`）；
-    - 新假设变体（14 项，`track_{a,c,d}_*_v16.py` & `track_e_trileg_portfolio_v15.py`）：重点验证 **连续线性拥挤度衰减（`linear_taper`）**、**Mac mini 仓内已有全球正交资产（`513080 法国 / 513530 港红利 / 561580 央企红利 / 513180 恒生科技 / 513050 中概 / 511010 5Y国债 / 511380 转债`）与 Phase 3 自动探测**、**CVaR+Ulcer 双尾惩罚**、**Track E 三腿全 W15 冠军耦合 + `comm11` 修复 2022**，以及 **动态逆相关跨腿调权（`inv_corr_ar_tilt`）+ OR-门跨腿吸收率守卫**。
+- 2026-12-09 [Antigravity] **「量化自动化研究工厂（Quant Research Factory）」完成 Wave 16 全量收割（45/45，累计 358 项）+ 健康体检 + 根因修复并派发 Wave 17（46 项：`A10/C10/D12/E14`）**：
+  - **Wave 16 核心实证与根因诊断**：
+    1. **Track D 历史级突破 `w16_d9` & `w15_d4` 稳健验证**：**`w16_d9`**（`downside_or_ar_soft` OR-门软吸收率 + `bond_bear_mode='none'`）刷新全库 Calmar 纪录至 **`2.707`（`+7.78% / -2.87% MaxDD / Sharpe 2.242 / Shp(4%) 1.054 / 11/11 正年 / 2020:+11.7%(-2.3%) / 2022:+1.2%(-2.4%) / 🟢 GREEN`）**；反面教训 `w16_d8`（同时混入原油/欧亚港/可转债/印度）在 2020-03 回撤 `-9.40%` 被 `❌ KILLED`；`w15_d4` 通过 `ewma_weight`/多资金/2018 压测；
+    2. **Track C `w16_c1` 登顶 Sharpe #1 & 2022 拆解线索**：**`w16_c1`**（`crowding_pct_thresh=85.0`）创 Track C 新高 **Sharpe `1.502`（`+12.65% / val +79.78% / 🟢 GREEN`）**；`w16_c11`（`allweather_dyn_credit + breadth + ar`）在 2022 逆势斩获 `+7.0% (-2.4% DD)` 但双节流阀伤及 2024（`+1.8%`），`w16_c10` 证伪 `513180/513050` 高 Beta 噪声（`8/9 -> 7/9`）；
+    3. **Track E `9/9` 双冠军 & Track A Phase 3 落地实证**：**`w16_e10`**（`w14_e8 + sector turnover_taper`）达 **`+9.96% / -4.58% / Cal 2.173 / Shp 2.120 / 9/9 / 🟢 GREEN`**，**`w15_e13`/`w16_e8`** 达 **`+10.01% / -4.56% / Cal 2.196 / Shp 2.101 / 9/9 / 🟢 GREEN`**；`w16_a9`（`comm16_warehouse_global`）将 MaxDD 压至 `-3.53% (11/11, corr_v2=0.381)`；同时对比 `w15_a10`（589 笔）vs `w16_a3`（621 笔）确认 **Mac mini 已部署 `px_phase3_etf`**，`501018/161226` 噪声拉低了 `comm13_split_cb`；
+    4. **工具链除虫**：发现 Wave 16 `gen-stress` 默认传递 `cost_mult` 而各策略读取 `g.cost_stress_mult`，导致 Wave 16 `2x/3x` 成本与 `1x` 同值；已在 `tools/factory_audit.py` 将默认 `--cost-param` 修正为 `cost_stress_mult` 并在 `v17/e_v16` 策略中双兼容 `cost_stress_mult`/`cost_mult`；
+  - **已派发 Wave 17（46 项：`A10/C10/D12/E14`，65.2% `gen-stress` 压测矩阵 + 16 项新假设，全部 `<= 2025-12-31` & 冻结 Track B）**：
+    - 压测闭环（30 项 via `gen-stress --cost-param cost_stress_mult`）：`w16_d9`（`ar_soft_floor 0.70/0.78 × ar_z_thresh 1.15/1.55` + 真实 `2x/3x` 成本 + `100k/1M` + `2018`）、`w16_c1`（`pct_thresh 80/88` + 真实 `2x/3x` + `100k/1M` + `2018`）、`w15_a10`（`target_vol 0.065/0.080` + 真实 `2x/3x`）与 `w16_a9`（`target_vol=0.105` + `2x` + `2018`）、`w16_e10`（真实 `2x/3x` + `100k/1M` + `2018`）与 `w15_e13`（真实 `2x/3x`）；
+    - 新假设变体（16 项，`track_{a,c,d}_*_v17.py` & `track_e_trileg_portfolio_v16.py`）：重点验证 **将 `w16_d9`（Calmar `2.707`）Core 腿正式并入 Track E `w16_e10`/`w15_e13` 三强耦合（`w17_e8..e14`）**、**Track D `CVaR+Ulcer` 双尾协同与手术刀式 Phase 3 REITs / 细分久期债梯（`511010/511270/511030/511130`）**、**Track C 单变量拆解 `allweather_dyn_credit`（修复 2022 不误伤 2024）+ OR-门吸收率 + 去噪红利/REITs 池**，以及 **Track A 去噪 Phase 3（`comm14_reit_india_clean` 剔原油白银）与适配 N=16+ `ar_hard_thresh=0.75`**。
 
 ## 进行中的运行（runs）
-- **Quant Research Factory Wave 16（45 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
-  - `2026-12-09_rf_w16_{a1..a10,c1..c11,d1..d10,e1..e14}`
+- **Quant Research Factory Wave 17（46 项，待 Mac mini 自动执行，`<= 2025-12-31`）**：
+  - `2026-12-09_rf_w17_{a1..a10,c1..c10,d1..d12,e1..e14}`
 
 ## 接下来的队列（按优先级）
 1. **[上线模拟盘：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 粘贴 `track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.1_jq_standalone.py` 在聚宽开启模拟盘（支持任意交易日首日 09:30 自动建仓、0 噪音日志），持续跟踪真实样本外表现。
-2. **[User 可选动作：部署 Phase 3 正交新大类资产包]** 在聚宽研究环境运行 `tools/jq_export/export_phase3_orthogonal.py` 并于 Mac mini 执行 `tar -xzf ~/Downloads/jq_phase3_orthogonal.tar.gz -C ~/jqsim/data/jq/ && rm -rf ~/jqsim/data/jq/.cache`，即可零改码激活公募 REITs、印度、原油、白银与 30Y/公司债。
-3. **[收割 Wave 16（45 项）并推进 Wave 17]** 运行 `python3 tools/factory_audit.py ready` → `harvest` → `health --check-legs`，验收 `w15_c8` / `w15_e12` / `w15_a10` / `w15_d4` 压测闭环、`w16_e10..e14` 跨腿逆相关调权与 `9/9` 正年突破，然后派发 Wave 17。
-4. **[备选并行对照]** 视 User 需求，可同步将 `core_satellite_v2_jq_standalone.py` 或 `w09_e1` 上聚宽模拟盘双轨实测对照。
+2. **[收割 Wave 17（46 项）并出具《Wave 16–18》周期前筹备]** 运行 `python3 tools/factory_audit.py ready` → `harvest` → `health --check-legs`，验收 `w16_d9` / `w16_c1` / `w16_e10` / `w15_e13` 真实成本闭环与 `w17_e8..e14`（`w16_d9` Core 耦合 Track E）突破，然后派发 Wave 18（满 3 波将归档 `wave_18_report.md` 阶段战报）。
+3. **[备选并行对照]** 视 User 需求，可同步将 `core_satellite_v2_jq_standalone.py` 或 `w09_e1` 上聚宽模拟盘双轨实测对照。
+
 
 
 

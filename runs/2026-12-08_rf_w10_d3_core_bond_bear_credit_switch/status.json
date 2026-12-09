@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-08_rf_w10_d3_core_bond_bear_credit_switch",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 13397,
+  "code_sha": "969732c",
+  "updated_at": "2026-12-09T01:28:02Z",
+  "finished_at": "2026-12-09T01:28:02Z",
+  "elapsed_seconds": 2.47,
+  "total_return_pct": 95.89,
+  "max_drawdown_pct": -4.19
+}

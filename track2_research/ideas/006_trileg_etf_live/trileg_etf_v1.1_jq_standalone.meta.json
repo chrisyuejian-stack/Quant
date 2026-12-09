@@ -1,0 +1,38 @@
+{
+  "label": "全ETF三腿母组合 v1.1 (冻结w11_e4·聚宽模拟盘静音版)",
+  "version": "TriLeg-v1.1",
+  "category": "trileg_etf_live",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "reconcile_against": null,
+  "description": "零外部依赖聚宽模拟盘静音直贴单文件 v1.1（冻结 Generation-1 2026 盲测总冠军 w11_e4，已完成聚宽 0.999261 双端对账）：策略逻辑与 v1 完全一致，新增 100 股整手下单预检（彻底消除 511260/511360 不足 1 手 ERROR 日志）及任意交易日启动模拟盘首日自动建仓。",
+  "params": [
+    {
+      "name": "w_core",
+      "label": "Core 压舱石权重",
+      "type": "number",
+      "default": 0.35,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "name": "w_tsmom",
+      "label": "TSMOM 趋势腿权重",
+      "type": "number",
+      "default": 0.45,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "name": "w_sector",
+      "label": "18 行业轮动腿权重",
+      "type": "number",
+      "default": 0.20,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_c8_c10_no_crowding_ablation",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7197dc1",
+  "updated_at": "2026-12-09T11:58:14Z",
+  "finished_at": "2026-12-09T11:58:14Z",
+  "elapsed_seconds": 5.43,
+  "total_return_pct": 183.05,
+  "max_drawdown_pct": -7.04
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_c10_c10_top4_diversify",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7197dc1",
+  "updated_at": "2026-12-09T11:56:18Z",
+  "finished_at": "2026-12-09T11:56:18Z",
+  "elapsed_seconds": 9.1,
+  "total_return_pct": 161.41,
+  "max_drawdown_pct": -7.69
+}

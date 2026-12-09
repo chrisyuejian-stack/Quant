@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_c9_c10_park_dyn_bond_ablation",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7197dc1",
+  "updated_at": "2026-12-09T11:58:29Z",
+  "finished_at": "2026-12-09T11:58:29Z",
+  "elapsed_seconds": 7.49,
+  "total_return_pct": 189.47,
+  "max_drawdown_pct": -7.64
+}

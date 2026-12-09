@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w18_d15_core_ulcer_reit_ladder_or_ar",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7197dc1",
+  "updated_at": "2026-12-09T11:59:39Z",
+  "finished_at": "2026-12-09T11:59:39Z",
+  "elapsed_seconds": 5.09,
+  "total_return_pct": 111.11,
+  "max_drawdown_pct": -2.87
+}

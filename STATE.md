@@ -4,7 +4,9 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Gemini-Mac（三方盲审全闭环版 `TriLeg ETF V1.2.1 Safe` & `V1.2.1 Agg` 落地与 6 项复验派发）**：已完成 Grok（`PR #131`）+ DeepSeek（`PR #132`）+ GPT（`PR #133`）三方独立红队盲审交叉复核，新建零依赖聚宽直贴升级版 [`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py) 与 [`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py)（旧版 `v1.1` / `v1.2` 原样只读冻结），100% 闭环全部 6 项硬核代码缺陷（GPT P1-01 硬顶不吞清仓+查返回值+T+1整手；Grok P0-1/GPT P1-04 显式 `_TIER_CONFIG` 双向档位热迁移；GPT P1-02 Core 债熊无条件绕过偏离带；GPT P1-03/Grok P1-3/P1-4 TSMOM & Sector 最终权重层统一溢价降权+主路径 `unit_net_value` 无单位歧义+拒绝负年龄 fail-closed；Grok P1-2 空半仓区分 `None/{}`；Grok P1-1 非调仓强减现金即泊短融 + GPT §3.4 成功后写日期锁 + DeepSeek P2 移除可转债 `511380` + 聚宽 pandas 0.23 零 `.to_numpy()`），通过端到端反例单测 `tests/test_trileg_v121_redteam_closure.py`，并派发 6 项 Mac mini 复验与真实收盘持仓峰值审计（`2026-12-09_v121_01..06_*`，全部 `<= 2025-12-31`）。
+- **Gemini-Mac（三方盲审全闭环定稿：`TriLeg ETF V1.2.1 Safe` & `V1.2.1 Agg` 6/6 复验与真实收盘峰值审计圆满收官）**：已完成 Grok（`PR #131`）+ DeepSeek（`PR #132`）+ GPT（`PR #133`）全部 6 项 P0/P1/P2 硬核缺陷闭环（`PR #134`, `tests/test_trileg_v121_redteam_closure.py` 6/6 端到端反例与双截止日物理扰动全绿，聚宽云端 pandas 0.23 零 `.to_numpy()`）并完成 6 项 Mac mini 复验（`v121_01..06`, **全部 0 报错 0 告警**）与 `position.csv` **真实收盘价**单券峰值独立审计（彻底闭环 GPT P1-05）：
+  - **中间档主力定稿 [`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py)** (`1c4a14e`)：9 年 **`+8.54% / -4.22% / Vol 3.89% / Cal 2.02 / Shp4 1.10 / 9/9 全正`**（`2.5x` 对齐聚宽默认滑点 `+8.05% / -4.13% / Cal 1.95`；`2016Q4` 债熊起测 **`+8.36% / -4.22% / 10/10 全正`**）；**2,186 日真收盘单券峰值仅 `24.86%`（`>28.01%` 为 `0` 日）**；
+  - **激进档官方定稿 [`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py)** (`1c4a14e`)：9 年 **`+10.35% / -6.07% / Vol 5.59% / Cal 1.71 / Shp4 1.07 / 8/9`**（修复后波动更低、Calmar/Shp4 反升；`2.5x` 滑点 `+9.59% / -6.10% / Cal 1.57`；`10万` `+10.23% / -6.02% / Cal 1.70`）；**2,186 日真收盘单券峰值仅 `28.51%`（25万）/ `28.44%`（10万），`>28.5%` 容忍带为 `0` 日**。
 - **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，累计 968 项，零报错零淘汰）** 并触发 `dry_streak=3/3` 饱和熔断自动休眠（[`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
@@ -17,18 +19,18 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与金融工程研究工作站。
 
 ## 进行中
-- 2026-12-09 [User / Gemini-Mac] **【三方盲审闭环升级版 `V1.2.1 Safe` & `V1.2.1 Agg`】**：
+- 2026-12-09 [User / Gemini-Mac] **【三方盲审全闭环最终定稿 `V1.2.1` 三档实盘直贴版】**：
   - **保守档**：`70% V1.2.1 Safe + 30% 511360 短融`；
-  - **中间档主力**：[`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py)；
-  - **激进档定稿**：[`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py)（`10/60/30` 趋势主导）。
+  - **中间档主力**：[`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py)（`+8.54% / -4.22% / Cal 2.02 / 9/9`，真收盘单券峰值 `24.86%`）；
+  - **激进档定稿**：[`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py)（`10/60/30`：`+10.35% / -6.07% / Cal 1.71 / 8/9`，真收盘单券峰值 `28.51%`，支持 `V1.1 ↔ Safe ↔ Agg` 双向安全热迁移）。
 - 2026-12-09 [User / Gemini-Mac] **现役冻结对照 `TriLeg ETF V1.1`**、**`V1.2 Safe/Agg`** 与 **`BENCHMARK_V2`** 保持原样只读冻结。
 - 2026-12-09 [Antigravity] **Quant Research Factory Wave 29 饱和休眠（968 项，`FACTORY_PAUSED`）** 保持休眠（详见 [`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 
 ## 进行中的运行（runs）
-- `2026-12-09_v121_01..06_*`（6 项 `TriLeg V1.2.1 Safe` & `V1.2.1 Agg` 三方红队全闭环复验：`Safe` 默认/`2.5x`/`2016Q4` + `Agg` 默认/`2.5x`/`10万`，全部 `<= 2025-12-31`，收割时同步从 `position.csv` 独立核算真实收盘价单券峰值以闭环 GPT P1-05）。
+- 无（`V1.2.1` 6 项复验与真实收盘价单券峰值独立审计全部收官；自动化工厂保持 `FACTORY_PAUSED` 休眠）。
 
 ## 接下来的队列（按优先级）
-1. **[收割 `v121_01..06` 复验与真实收盘价单券峰值审计]** 核对修复前后零收益异常跳变与真实收盘单券峰值后，提供最新 `V1.2.1 Safe` / `V1.2.1 Agg` 供聚宽双端对账及并行模拟盘上线。
+1. **[聚宽双端对账与并行模拟盘上线]** 由 User 将 [`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py) 与 [`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py) 贴入聚宽开展云端对账及并行模拟盘长期跟踪。
 2. **[按需专项重启（唤醒工厂条件）]** 保持 `FACTORY_PAUSED` 休眠，待 User 决定导入全新正交大类资产（可转债/期权/期指等）或正式授权解封 `2026` 盲测箱时再唤醒。
 3. **[Mac mini 本地一次性重启]** User 下次回到 Mac mini 旁时执行一次 `launchctl kickstart -k gui/$(id -u)/com.quant.jqsim-runner`，使 PR #91 的孤儿自愈与空闲自热重启正式生效。
 

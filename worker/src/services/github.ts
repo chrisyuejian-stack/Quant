@@ -145,6 +145,42 @@ export class GitHub {
       return false;
     }
   }
+  async requestWithEtag(
+    path: string,
+    etag: string | null = null,
+    allowMissing = false,
+  ): Promise<{ notModified: true; etag: string | null } | { notModified: false; data: any; etag: string | null }> {
+    if (!this.env.GITHUB_TOKEN)
+      fail(
+        503,
+        "GITHUB_NOT_CONFIGURED",
+        "GitHub credentials are not configured",
+      );
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "quant-worker",
+      "Content-Type": "application/json",
+    };
+    if (etag) headers["If-None-Match"] = etag;
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://api.github.com/repos/${this.repo}${path}`,
+        { headers, signal: AbortSignal.timeout(15000) },
+      );
+    } catch {
+      return fail(502, "GITHUB_UNAVAILABLE", "GitHub request failed");
+    }
+    const nextEtag = response.headers.get("etag") ?? etag;
+    if (response.status === 304) return { notModified: true, etag: nextEtag };
+    if (allowMissing && response.status === 404)
+      return { notModified: false, data: null, etag: nextEtag };
+    if (!response.ok)
+      fail(502, "GITHUB_ERROR", `GitHub returned HTTP ${response.status}`);
+    return { notModified: false, data: await response.json(), etag: nextEtag };
+  }
   async tree(branch: string, optional = false): Promise<TreeEntry[]> {
     const result = await this.request(
       `/git/trees/${encodeURIComponent(branch)}?recursive=1`,
@@ -159,6 +195,30 @@ export class GitHub {
         "GitHub tree is truncated; refusing incomplete sync",
       );
     return result.tree;
+  }
+  async treeWithEtag(
+    branch: string,
+    etag: string | null = null,
+    optional = false,
+  ): Promise<{ notModified: true; etag: string | null } | { notModified: false; entries: TreeEntry[]; etag: string | null }> {
+    const res = await this.requestWithEtag(
+      `/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      etag,
+      optional,
+    );
+    if (res.notModified) return res;
+    if (!res.data) return { notModified: false, entries: [], etag: res.etag };
+    if (res.data.truncated)
+      fail(
+        502,
+        "GITHUB_TREE_TRUNCATED",
+        "GitHub tree is truncated; refusing incomplete sync",
+      );
+    return {
+      notModified: false,
+      entries: Array.isArray(res.data.tree) ? res.data.tree : [],
+      etag: res.etag,
+    };
   }
   async blob(entry: TreeEntry) {
     const value = await this.request(`/git/blobs/${entry.sha}`);
@@ -279,6 +339,29 @@ export async function strategies(env: Bindings) {
   const github = new GitHub(env);
   if (strategyCache?.repo === github.repo && strategyCache.expires > Date.now())
     return strategyCache.value;
+  // Also check D1 persistent cache (10-minute TTL) so cold Worker isolates do not re-fetch all .meta.json blobs
+  try {
+    const cached = await env.DB.prepare(
+      "SELECT value, updated_at FROM sync_meta WHERE key=?",
+    )
+      .bind(`strategies_cache:${github.repo}`)
+      .first<{ value: string; updated_at: string }>();
+    if (
+      cached &&
+      Number.isFinite(Date.parse(cached.updated_at)) &&
+      Date.now() - Date.parse(cached.updated_at) < 10 * 60 * 1000
+    ) {
+      const parsed = JSON.parse(cached.value);
+      strategyCache = {
+        repo: github.repo,
+        expires: Date.now() + 10 * 60 * 1000,
+        value: parsed,
+      };
+      return parsed;
+    }
+  } catch {
+    // Ignore if sync_meta table unavailable in older mock setups
+  }
   const entries = await github.tree("main");
   const entryByPath = new Map(
     entries.filter((e) => e.type === "blob").map((e) => [e.path, e]),
@@ -439,6 +522,23 @@ export async function strategies(env: Bindings) {
   );
   const presets = baseline ? baselinePresetsForPath(baseline.path) : [];
   const value = { strategies: items, presets };
-  strategyCache = { repo: github.repo, expires: Date.now() + 60000, value };
+  strategyCache = {
+    repo: github.repo,
+    expires: Date.now() + 10 * 60 * 1000,
+    value,
+  };
+  try {
+    await env.DB.prepare(
+      "INSERT INTO sync_meta (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+    )
+      .bind(
+        `strategies_cache:${github.repo}`,
+        JSON.stringify(value),
+        new Date().toISOString(),
+      )
+      .run();
+  } catch {
+    // Ignore if sync_meta table unavailable
+  }
   return value;
 }

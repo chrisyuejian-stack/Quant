@@ -490,8 +490,69 @@ describe("GitHub synchronization", () => {
     expect(d?.job.status).toBe("done");
     expect(d?.run?.total_return_pct).toBe(85.74);
     expect(d?.run?.reconcile?.signals).toEqual({ ok: true });
-    expect(await syncGitHub(env)).toMatchObject({ jobs: 0, runs: 1 });
+    const callsBeforeSecond = spy.mock.calls.length;
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 0, runs: 0 });
+    const secondCalls = spy.mock.calls
+      .slice(callsBeforeSecond)
+      .map(([input]) => new URL(String(input)).pathname);
+    // Second sync must NOT re-fetch main tree or ANY unchanged spec/run blobs!
+    expect(secondCalls.some((p) => p.includes("/git/blobs/"))).toBe(false);
+    expect(secondCalls.some((p) => p.includes("/git/trees/main"))).toBe(false);
     expect(spy.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+  });
+  it("skips unchanged spec blobs across new main commits and honors ETag 304 (5000 req/hr guard)", async () => {
+    const spec2 = { ...spec, job_id: "job_002" };
+    let mainSha = "main_v1";
+    let mainEntries: Record<string, { sha: string; val: unknown }> = {
+      "jobs/job_001/spec.json": { sha: "spec1_sha", val: spec },
+    };
+    let resEtag = '"res-etag-1"';
+    const blobFetches: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : String(input));
+      const path = url.pathname;
+      const inm = (init?.headers as Record<string, string> | undefined)?.["If-None-Match"];
+      if (path.endsWith("/commits/main")) {
+        const etag = `"${mainSha}"`;
+        if (inm === etag) return new Response(null, { status: 304, headers: { etag } });
+        return Response.json({ sha: mainSha }, { headers: { etag } });
+      }
+      if (path.endsWith(`/git/trees/${mainSha}`)) {
+        return Response.json({
+          tree: Object.entries(mainEntries).map(([p, v]) => ({ path: p, sha: v.sha, type: "blob" })),
+          truncated: false,
+        });
+      }
+      if (path.endsWith("/git/trees/runner-results")) {
+        if (inm === resEtag) return new Response(null, { status: 304, headers: { etag: resEtag } });
+        return Response.json({ tree: [], truncated: false }, { headers: { etag: resEtag } });
+      }
+      const b = path.match(/\/git\/blobs\/([^/]+)$/)?.[1];
+      if (b) {
+        blobFetches.push(b);
+        const hit = Object.values(mainEntries).find((x) => x.sha === b);
+        const raw = JSON.stringify(hit?.val ?? {});
+        return Response.json({
+          encoding: "base64",
+          content: btoa(Array.from(new TextEncoder().encode(raw), (c) => String.fromCharCode(c)).join("")),
+        });
+      }
+      throw new Error("Unexpected path " + path);
+    });
+
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 1, runs: 0 });
+    expect(blobFetches).toEqual(["spec1_sha"]);
+
+    // Idle sync: both main and runner-results return 304 -> ZERO blob fetches!
+    blobFetches.length = 0;
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 0, runs: 0 });
+    expect(blobFetches).toEqual([]);
+
+    // New commit adds job_002 while job_001 keeps spec1_sha -> ONLY spec2_sha is fetched!
+    mainSha = "main_v2";
+    mainEntries["jobs/job_002/spec.json"] = { sha: "spec2_sha", val: spec2 };
+    expect(await syncGitHub(env)).toMatchObject({ jobs: 1, runs: 0 });
+    expect(blobFetches).toEqual(["spec2_sha"]);
   });
   it("does not regress a newer completed run from stale Git status", async () => {
     await claim();

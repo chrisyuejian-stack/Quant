@@ -1181,3 +1181,7 @@ run_id,date,author,code_sha,params,data_version,segment,total_return,max_drawdow
 2026-12-10_ds_rot_2024_safe,2026-12-10,DeepSeek,f3b6679,{},jq_local,2024-09-02~2024-12-31,5.02%,-0.93%,[DeepSeek 坏政体独立压测] SAFE 924政策瞬间风格切换（假设2：行业动量被剧烈反转）
 2026-12-10_ds_stag_2022_agg,2026-12-10,DeepSeek,f3b6679,{},jq_local,2022-01-04~2022-12-30,-2.78%,-4.0%,[DeepSeek 坏政体独立压测] AGG 全球滞胀股债双杀（假设1：QDII/商品/黄金同跌）
 2026-12-10_ds_stag_2022_safe,2026-12-10,DeepSeek,f3b6679,{},jq_local,2022-01-04~2022-12-30,-0.01%,-2.18%,[DeepSeek 坏政体独立压测] SAFE 全球滞胀股债双杀（假设1：QDII/商品/黄金同跌）
+2026-12-10_rf_vault_08_safe_2026,2026-12-10,DeepSeek,215b5f3,{},jq_local,2026-01-05~2026-12-07,4.31%,-3.81%,[RF Vault Gen-1 | User已授权] V1.2.1 Safe 2026 全新25万现金建仓盲考（样本外）
+2026-12-10_rf_vault_09_agg_2026,2026-12-10,DeepSeek,215b5f3,{},jq_local,2026-01-05~2026-12-07,5.35%,-5.83%,[RF Vault Gen-1 | User已授权] V1.2.1 Agg 2026 全新25万现金建仓盲考（样本外）
+2026-12-10_rf_vault_10_safe_17_26,2026-12-10,DeepSeek,215b5f3,{},jq_local,2017-01-03~2026-12-07,117.05%,-4.22%,[RF Vault Gen-1 | User已授权] V1.2.1 Safe 10年连续切入2026盲测箱
+2026-12-10_rf_vault_11_agg_17_26,2026-12-10,DeepSeek,215b5f3,{},jq_local,2017-01-03~2026-12-07,155.16%,-6.07%,[RF Vault Gen-1 | User已授权] V1.2.1 Agg 10年连续切入2026盲测箱

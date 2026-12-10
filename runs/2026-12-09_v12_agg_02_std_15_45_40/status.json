@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_agg_02_std_15_45_40",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "dedfdbb",
+  "updated_at": "2026-12-10T06:38:53Z",
+  "finished_at": "2026-12-10T06:38:53Z",
+  "elapsed_seconds": 13.34,
+  "total_return_pct": 141.62,
+  "max_drawdown_pct": -6.68
+}

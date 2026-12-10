@@ -1,0 +1,182 @@
+{
+  "total_return_pct": 128.34,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 63.25,
+  "annualized_return_pct": 9.65,
+  "max_drawdown_pct": -6.69,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.443,
+  "max_underwater_days": 395,
+  "sharpe_rf0": 1.562,
+  "sharpe_rf04": 0.897,
+  "final_value": 570849.75,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 14.54,
+      "benchmark_pct": 21.78,
+      "excess_pct": -7.24,
+      "max_dd_pct": -2.07
+    },
+    "2018": {
+      "strategy_pct": -1.34,
+      "benchmark_pct": -25.31,
+      "excess_pct": 23.97,
+      "max_dd_pct": -6.69
+    },
+    "2019": {
+      "strategy_pct": 11.03,
+      "benchmark_pct": 36.07,
+      "excess_pct": -25.04,
+      "max_dd_pct": -2.64
+    },
+    "2020": {
+      "strategy_pct": 22.2,
+      "benchmark_pct": 27.21,
+      "excess_pct": -5.01,
+      "max_dd_pct": -4.91
+    },
+    "2021": {
+      "strategy_pct": 6.17,
+      "benchmark_pct": -5.2,
+      "excess_pct": 11.36,
+      "max_dd_pct": -3.64
+    },
+    "2022": {
+      "strategy_pct": -4.65,
+      "benchmark_pct": -21.63,
+      "excess_pct": 16.98,
+      "max_dd_pct": -5.8
+    },
+    "2023": {
+      "strategy_pct": 7.54,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.92,
+      "max_dd_pct": -2.16
+    },
+    "2024": {
+      "strategy_pct": 13.03,
+      "benchmark_pct": 14.68,
+      "excess_pct": -1.66,
+      "max_dd_pct": -2.29
+    },
+    "2025": {
+      "strategy_pct": 21.04,
+      "benchmark_pct": 17.66,
+      "excess_pct": 3.38,
+      "max_dd_pct": -3.94
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 16.14,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.29
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 26.68,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -3.94
+    }
+  },
+  "trades": {
+    "count": 2049,
+    "total_fee": 5660.26,
+    "realized_pnl": 294063.82,
+    "buy_count": 1047,
+    "sell_count": 1002,
+    "error_count": 0,
+    "warn_count": 8
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.15,
+    "w_tsmom": 0.45,
+    "w_sector": 0.4,
+    "tsmom_target_vol": 0.11,
+    "sector_port_vol_cap": 0.12,
+    "sector_vol_cap": 0.22,
+    "cost_stress_mult": 2.0
+  },
+  "elapsed_seconds": 13.93,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1.2 Safe (V1.1 纯工程安全带 + 零参交错半仓消相位 · 聚宽零依赖)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-09_v12_agg_08_std_cost2x",
+  "code_sha": "dedfdbb",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

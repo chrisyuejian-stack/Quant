@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-10_s5s7_w01fix2_03_pure_s7",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "a4db4f9",
+  "updated_at": "2026-12-10T15:15:52Z",
+  "finished_at": "2026-12-10T15:15:52Z",
+  "elapsed_seconds": 6.45,
+  "total_return_pct": -14.35,
+  "max_drawdown_pct": -28.25
+}

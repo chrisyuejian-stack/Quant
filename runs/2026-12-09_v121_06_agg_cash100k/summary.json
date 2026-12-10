@@ -1,0 +1,174 @@
+{
+  "total_return_pct": 139.26,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 71.05,
+  "annualized_return_pct": 10.23,
+  "max_drawdown_pct": -6.02,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.7,
+  "max_underwater_days": 366,
+  "sharpe_rf0": 1.796,
+  "sharpe_rf04": 1.069,
+  "final_value": 239255.8,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 14.38,
+      "benchmark_pct": 21.78,
+      "excess_pct": -7.4,
+      "max_dd_pct": -2.09
+    },
+    "2018": {
+      "strategy_pct": -0.11,
+      "benchmark_pct": -25.31,
+      "excess_pct": 25.2,
+      "max_dd_pct": -6.02
+    },
+    "2019": {
+      "strategy_pct": 10.7,
+      "benchmark_pct": 36.07,
+      "excess_pct": -25.37,
+      "max_dd_pct": -1.95
+    },
+    "2020": {
+      "strategy_pct": 19.72,
+      "benchmark_pct": 27.21,
+      "excess_pct": -7.49,
+      "max_dd_pct": -4.99
+    },
+    "2021": {
+      "strategy_pct": 7.28,
+      "benchmark_pct": -5.2,
+      "excess_pct": 12.48,
+      "max_dd_pct": -3.18
+    },
+    "2022": {
+      "strategy_pct": -2.45,
+      "benchmark_pct": -21.63,
+      "excess_pct": 19.18,
+      "max_dd_pct": -3.86
+    },
+    "2023": {
+      "strategy_pct": 8.03,
+      "benchmark_pct": -11.38,
+      "excess_pct": 19.4,
+      "max_dd_pct": -1.71
+    },
+    "2024": {
+      "strategy_pct": 14.94,
+      "benchmark_pct": 14.68,
+      "excess_pct": 0.26,
+      "max_dd_pct": -1.74
+    },
+    "2025": {
+      "strategy_pct": 21.59,
+      "benchmark_pct": 17.66,
+      "excess_pct": 3.93,
+      "max_dd_pct": -3.43
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 17.57,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.74
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 28.42,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -3.43
+    }
+  },
+  "trades": {
+    "count": 1738,
+    "total_fee": 962.32,
+    "realized_pnl": 126983.76,
+    "buy_count": 872,
+    "sell_count": 866,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 100000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 15.49,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1.2.1 Agg (激进档 10/60/30 · 三方红队全闭环 · 聚宽零依赖)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-09_v121_06_agg_cash100k",
+  "code_sha": "0c9333a",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

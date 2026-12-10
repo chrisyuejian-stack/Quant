@@ -1,11 +1,11 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Antigravity]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，零报错零淘汰，累计 968 项：`A:179 / B:48 / C:221 / D:188 / E:332`）** 与 **R2 净值衰减体检（`health`）**。因连续 **3 波无实质净增益（`dry_streak=3/3`：`w27, w28, w29`，最近突破 `w26`）** 触发 [`CHARTER.md`](docs/research_factory/CHARTER.md) 第 6.3 节研究边际饱和熔断（`STATUS: RESEARCH_SATURATED`），已停止派发新波次、完成收敛休眠报告 [`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md) 并执行 `python3 tools/factory_audit.py pause` 进入 **`STATUS: FACTORY_PAUSED`** 自动休眠状态（静待参数蒸馏专项、`2026` 解封或新正交资产导入）。
-- **上一棒 Gemini-Mac（红队交叉审计与 Phase 3 落地）**：已完成 Grok 独立红队盲审交叉复核（[`cross_review_gemini_on_grok.md`](docs/strategy_audit/cross_review_gemini_on_grok.md)，3 项 P0 全部 0 未来函数安全关闭）并将四项 Gen-2 硬红线写入 [`CHARTER.md`](docs/research_factory/CHARTER.md) 第 7 节（奥卡姆剃刀反参数膨胀 + 探索/验证双段同步改善、三腿组合级单券硬上限 `<=0.28~0.30`、2016Q4–17 债熊与 2022 滞胀逆风必检、精确 `T-2` 溢价与 ISO 周号口径）；**User 决策维持 `TriLeg V1.1` 模拟盘不动**，静待满足红队红线的精简 Gen-2 候选。
+- **Gemini-Mac（Gen-2 参数蒸馏与双红队证伪结案）**：已完成 Wave 29 饱和休眠（968 项，`FACTORY_PAUSED`）后的 **Gen-2 参数蒸馏专项（`PR #117–#122`）** 与 **Grok（`PR #120`）+ GPT（`PR #121`）独立双盲红队评审闭环**：落地修复全部 6 项 P0/P1/P2 阻断项的 `trileg_etf_v2.1_clean_jq_standalone.py`（`8/8` 反例回归与双截止日物理扰动全绿，`2,186` 日真实持仓硬顶 `0` 超限）并完成 16 项预注册证伪矩阵（`v21_audit_01..16`）。实证确认修复隐性漏洞、剥离事后新上市 REITs（`2022` 翻负 `-0.1%`）与拉齐同波动率后（`#12` `+8.34% / Cal 1.920 / Shp4 1.068`），`V2.1` 全面弱于现役 24 参 `TriLeg V1.1`（`+8.95% / Cal 2.157 / Shp4 1.174 / 161d 水下`）。**严格执行科学纪律裁决 `REJECT_KEEP_V11`（不开 2026 盲测箱、不换代现役模拟盘），保持自动化工厂 `FACTORY_PAUSED` 休眠，交付保守 / 中间（主力 `V1.1`）/ 激进三档配置建议。**
+- **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，累计 968 项，零报错零淘汰）** 并触发 `dry_streak=3/3` 饱和熔断自动休眠（[`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
   - `Grok (Cursor)`（已完成 `docs/web_gui/review_grok_v1.md`、双盲引擎审计 `docs/engine_audit/review_grok_engine.md` 与策略红队盲审 `docs/strategy_audit/grok_redteam_audit_report.md`）

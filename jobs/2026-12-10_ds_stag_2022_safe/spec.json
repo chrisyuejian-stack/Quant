@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-10_ds_stag_2022_safe",
+  "author": "DeepSeek",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py",
+  "start_date": "2022-01-04",
+  "end_date": "2022-12-30",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[DeepSeek 坏政体独立压测] SAFE 全球滞胀股债双杀（假设1：QDII/商品/黄金同跌）"
+}

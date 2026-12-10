@@ -1,0 +1,187 @@
+{
+  "total_return_pct": 104.88,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 46.48,
+  "annualized_return_pct": 8.34,
+  "max_drawdown_pct": -4.34,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.92,
+  "max_underwater_days": 248,
+  "sharpe_rf0": 2.114,
+  "sharpe_rf04": 1.068,
+  "final_value": 512205.25,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 9.72,
+      "benchmark_pct": 21.78,
+      "excess_pct": -12.05,
+      "max_dd_pct": -1.33
+    },
+    "2018": {
+      "strategy_pct": 2.33,
+      "benchmark_pct": -25.31,
+      "excess_pct": 27.64,
+      "max_dd_pct": -4.34
+    },
+    "2019": {
+      "strategy_pct": 7.28,
+      "benchmark_pct": 36.07,
+      "excess_pct": -28.79,
+      "max_dd_pct": -1.97
+    },
+    "2020": {
+      "strategy_pct": 12.28,
+      "benchmark_pct": 27.21,
+      "excess_pct": -14.93,
+      "max_dd_pct": -3.84
+    },
+    "2021": {
+      "strategy_pct": 6.35,
+      "benchmark_pct": -5.2,
+      "excess_pct": 11.55,
+      "max_dd_pct": -2.04
+    },
+    "2022": {
+      "strategy_pct": 2.16,
+      "benchmark_pct": -21.63,
+      "excess_pct": 23.79,
+      "max_dd_pct": -2.23
+    },
+    "2023": {
+      "strategy_pct": 6.09,
+      "benchmark_pct": -11.38,
+      "excess_pct": 17.47,
+      "max_dd_pct": -1.81
+    },
+    "2024": {
+      "strategy_pct": 13.41,
+      "benchmark_pct": 14.68,
+      "excess_pct": -1.27,
+      "max_dd_pct": -1.51
+    },
+    "2025": {
+      "strategy_pct": 15.89,
+      "benchmark_pct": 17.66,
+      "excess_pct": -1.77,
+      "max_dd_pct": -1.81
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 14.46,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -1.81
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 21.82,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -1.81
+    }
+  },
+  "trades": {
+    "count": 1339,
+    "total_fee": 1589.29,
+    "realized_pnl": 239409.97,
+    "buy_count": 649,
+    "sell_count": 690,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/007_trileg_etf_gen2_distilled/trileg_etf_v2.1_clean_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.4,
+    "w_tsmom": 0.42,
+    "w_sector": 0.18,
+    "core_excess_reinvest_frac": 0.3
+  },
+  "elapsed_seconds": 21.29,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG",
+      "512890.XSHG",
+      "513530.XSHG",
+      "561580.XSHG",
+      "513690.XSHG",
+      "515100.XSHG",
+      "159201.XSHE",
+      "508056.XSHG",
+      "180101.XSHE"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 Gen-2 红队闭环版 (TriLeg V2.1 Clean · 聚宽零依赖)",
+    "category": "trileg_etf_gen2"
+  },
+  "job_id": "2026-12-09_v21_audit_12_tier_balanced_samevol",
+  "code_sha": "7cb812b",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

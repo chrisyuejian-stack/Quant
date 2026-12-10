@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v21_audit_08_nbr_crowd80_m05",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7cb812b",
+  "updated_at": "2026-12-10T05:35:33Z",
+  "finished_at": "2026-12-10T05:35:33Z",
+  "elapsed_seconds": 22.24,
+  "total_return_pct": 121.55,
+  "max_drawdown_pct": -4.51
+}

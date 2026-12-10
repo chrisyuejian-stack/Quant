@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v21_audit_05_no_rebal_band",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "7cb812b",
+  "updated_at": "2026-12-10T05:34:08Z",
+  "finished_at": "2026-12-10T05:34:08Z",
+  "elapsed_seconds": 20.73,
+  "total_return_pct": 126.71,
+  "max_drawdown_pct": -4.74
+}

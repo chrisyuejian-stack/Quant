@@ -1,0 +1,17 @@
+{
+  "name": "全 ETF 三腿正交母组合 Gen-2 红队闭环版 (TriLeg V2.1 Clean)",
+  "category": "trileg_etf_gen2",
+  "description": "全面关闭 Grok PR #120 与 GPT PR #121 全部阻断项的零外部依赖聚宽直贴单文件：唯一默认 Pure 身份（无 id_tilt）、真实持仓 28% 硬顶优先执行与日终真实敞口遥测、风险减仓绝对优先于 rebal_band、拥挤度单层解耦与 mid-rank 因果分位、Sector 独立 hold_bonus、单日幂等调度与统一价格面板对齐",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "parameters": [
+    {"key": "w_core", "label": "Core全天候权重", "type": "float", "default": 0.35},
+    {"key": "w_tsmom", "label": "TSMOM趋势权重", "type": "float", "default": 0.40},
+    {"key": "w_sector", "label": "行业HRP轮动权重", "type": "float", "default": 0.25},
+    {"key": "core_excess_reinvest_frac", "label": "Core债限溢出再投入比例", "type": "float", "default": 0.58},
+    {"key": "sector_crowding_apply_mode", "label": "拥挤度作用层(weight_only/rank_only/both/none)", "type": "str", "default": "weight_only"},
+    {"key": "sector_pool_mode", "label": "行业标的池(base19/base19_div_no_reit/base19_div_reit_clean)", "type": "str", "default": "base19_div_reit_clean"},
+    {"key": "sector_rebal_band", "label": "行业再平衡偏离带", "type": "float", "default": 0.12},
+    {"key": "cost_stress_mult", "label": "交易成本压力倍数(实盘固定1.0)", "type": "float", "default": 1.0}
+  ]
+}

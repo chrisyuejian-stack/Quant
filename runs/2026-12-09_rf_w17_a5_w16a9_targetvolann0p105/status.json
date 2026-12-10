@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_rf_w17_a5_w16a9_targetvolann0p105",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 96950,
+  "code_sha": "560cccf",
+  "updated_at": "2026-12-09T08:15:42Z",
+  "finished_at": "2026-12-09T08:15:42Z",
+  "elapsed_seconds": 14.13,
+  "total_return_pct": 66.58,
+  "max_drawdown_pct": -3.53
+}

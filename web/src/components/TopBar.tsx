@@ -1,7 +1,7 @@
-import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, RefreshCw, Terminal } from 'lucide-react';
+import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, Radio, RefreshCw, Terminal } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
-export type PageView = 'jobs' | 'detail' | 'compare';
+export type PageView = 'jobs' | 'detail' | 'compare' | 'paper';
 
 interface TopBarProps {
   view: PageView;
@@ -97,6 +97,15 @@ export function TopBar({
           >
             <GitCompare size={14} />
             A/B 对比{compareCount > 0 ? ` (${compareCount})` : ''}
+          </button>
+          <button
+            id="nav-paper"
+            type="button"
+            className={`nav-tab ${view === 'paper' ? 'active' : ''}`}
+            onClick={() => onChangeView('paper')}
+          >
+            <Radio size={14} />
+            模拟盘
           </button>
         </nav>
 

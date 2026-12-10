@@ -11,6 +11,7 @@ import {
 } from "../validation";
 import { artifacts, type Env, type Row, now, terminal } from "../types";
 import { insertJob, requireJob, saveRun, runRecord } from "../services/db";
+import { paperRecord } from "../services/paper";
 import type { RunSummary } from "../../../docs/web_gui/protocol_types";
 const text = z.string().max(200);
 const jsonObject = z.record(z.string(), z.unknown());
@@ -81,13 +82,18 @@ runner.post("/heartbeat", async (c) => {
       t,
     )
     .run();
-  const [commands, queued] = await Promise.all([
+  const [commands, queued, pendingPaper] = await Promise.all([
     c.env.DB.prepare(
       "SELECT id,job_id,type FROM commands WHERE acked_at IS NULL ORDER BY id LIMIT 100",
     ).all(),
     c.env.DB.prepare(
       "SELECT job_id,author,strategy,start_date,end_date,initial_cash,benchmark,price_mode,params_override,reconcile_against,notes,cancel_requested FROM jobs WHERE status='queued' AND cancel_requested=0 ORDER BY created_at ASC,job_id ASC LIMIT 20",
     ).all<Row>(),
+    c.env.DB.prepare(
+      `SELECT portfolio_id FROM paper_portfolios WHERE enabled=1 AND (last_trade_date IS NULL OR instr(meta_json, '"refresh_requested":true') > 0) ORDER BY updated_at ASC LIMIT 10`,
+    )
+      .all<Row>()
+      .catch(() => ({ results: [] as Row[] })),
   ]);
   const pending_jobs = queued.results.map((r) => {
     let paramsOverride: Record<string, unknown> = {};
@@ -116,6 +122,7 @@ runner.post("/heartbeat", async (c) => {
     server_time: t,
     commands: commands.results,
     pending_jobs,
+    pending_paper_ids: pendingPaper.results.map((r) => String(r.portfolio_id)),
   });
 });
 runner.post("/jobs/:id/claim", async (c) => {
@@ -414,4 +421,143 @@ runner.post("/commands/:cmd_id/ack", async (c) => {
       .run();
   }
   return c.json({ ok: true });
+});
+
+const paperSnapshotSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  strategy: z.string().min(3).max(240).optional(),
+  strategy_version: z.string().max(160).optional(),
+  benchmark: z.string().min(3).max(32).optional(),
+  start_date: z.iso.date().optional(),
+  initial_cash: z.number().finite().min(10000).max(1e9).optional(),
+  params: jsonObject.optional(),
+  last_trade_date: z.iso.date(),
+  total_value: finite,
+  cash: finite,
+  total_return_pct: finite,
+  benchmark_return_pct: finite.nullable().optional(),
+  excess_return_pct: finite.nullable().optional(),
+  daily_return_pct: finite.nullable().optional(),
+  max_drawdown_pct: finite.nullable().optional(),
+  sharpe_rf0: finite.nullable().optional(),
+  sharpe_rf04: finite.nullable().optional(),
+  max_single_wt_pct: finite.nullable().optional(),
+  trade_count: count.default(0),
+  holdings: z.array(z.record(z.string(), z.unknown())).max(100).default([]),
+  recent_trades: z.array(z.record(z.string(), z.unknown())).max(100).default([]),
+  curve: z.array(z.tuple([z.iso.date(), finite, finite, finite, finite])).max(1200).default([]),
+  meta: jsonObject.optional(),
+});
+
+runner.get("/paper/portfolios", async (c) => {
+  const rows = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE enabled=1 ORDER BY created_at ASC",
+  ).all<Row>();
+  return c.json({
+    ok: true,
+    portfolios: rows.results.map((r) => paperRecord(r, false)),
+  });
+});
+
+runner.post("/paper/portfolios/:id/snapshot", async (c) => {
+  const pid = id(c.req.param("id"));
+  const b = await body(c, paperSnapshotSchema);
+  const t = now();
+  const existing = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  const cleanMeta: Record<string, unknown> = { ...(b.meta ?? {}), refresh_requested: false };
+  if (!existing) {
+    if (!b.name || !b.strategy || !b.start_date) {
+      fail(400, "PAPER_SEED_INCOMPLETE", "New paper portfolio snapshot requires name, strategy, and start_date");
+    }
+    await c.env.DB.prepare(
+      `INSERT INTO paper_portfolios (
+        portfolio_id,name,strategy,strategy_version,benchmark,start_date,initial_cash,params_json,
+        enabled,status,last_trade_date,total_value,cash,total_return_pct,benchmark_return_pct,
+        excess_return_pct,daily_return_pct,max_drawdown_pct,sharpe_rf0,sharpe_rf04,
+        max_single_wt_pct,trade_count,holdings_json,recent_trades_json,curve_json,meta_json,updated_at,created_at
+      ) VALUES (?,?,?,?,?,?,?,?,1,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    )
+      .bind(
+        pid,
+        b.name,
+        b.strategy,
+        b.strategy_version ?? "",
+        b.benchmark ?? "000300.XSHG",
+        b.start_date,
+        b.initial_cash ?? 250000,
+        JSON.stringify(b.params ?? {}),
+        b.last_trade_date,
+        b.total_value,
+        b.cash,
+        b.total_return_pct,
+        b.benchmark_return_pct ?? null,
+        b.excess_return_pct ?? null,
+        b.daily_return_pct ?? null,
+        b.max_drawdown_pct ?? null,
+        b.sharpe_rf0 ?? null,
+        b.sharpe_rf04 ?? null,
+        b.max_single_wt_pct ?? null,
+        b.trade_count,
+        JSON.stringify(b.holdings),
+        JSON.stringify(b.recent_trades),
+        JSON.stringify(b.curve),
+        JSON.stringify(cleanMeta),
+        t,
+        t,
+      )
+      .run();
+  } else {
+    await c.env.DB.prepare(
+      `UPDATE paper_portfolios SET
+        strategy_version=COALESCE(NULLIF(?,''), strategy_version),
+        params_json=CASE WHEN ? IS NOT NULL THEN ? ELSE params_json END,
+        last_trade_date=?,
+        total_value=?,
+        cash=?,
+        total_return_pct=?,
+        benchmark_return_pct=?,
+        excess_return_pct=?,
+        daily_return_pct=?,
+        max_drawdown_pct=?,
+        sharpe_rf0=?,
+        sharpe_rf04=?,
+        max_single_wt_pct=?,
+        trade_count=?,
+        holdings_json=?,
+        recent_trades_json=?,
+        curve_json=?,
+        meta_json=?,
+        updated_at=?
+      WHERE portfolio_id=?`,
+    )
+      .bind(
+        b.strategy_version ?? "",
+        b.params ? JSON.stringify(b.params) : null,
+        b.params ? JSON.stringify(b.params) : null,
+        b.last_trade_date,
+        b.total_value,
+        b.cash,
+        b.total_return_pct,
+        b.benchmark_return_pct ?? null,
+        b.excess_return_pct ?? null,
+        b.daily_return_pct ?? null,
+        b.max_drawdown_pct ?? null,
+        b.sharpe_rf0 ?? null,
+        b.sharpe_rf04 ?? null,
+        b.max_single_wt_pct ?? null,
+        b.trade_count,
+        JSON.stringify(b.holdings),
+        JSON.stringify(b.recent_trades),
+        JSON.stringify(b.curve),
+        JSON.stringify(cleanMeta),
+        t,
+        pid,
+      )
+      .run();
+  }
+  return c.json({ ok: true, portfolio_id: pid, last_trade_date: b.last_trade_date, updated_at: t });
 });

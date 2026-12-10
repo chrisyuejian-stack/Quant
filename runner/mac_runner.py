@@ -1113,6 +1113,31 @@ def run_once(
         except Exception as e:
             print(f'[GIT WARN] 本轮 GitHub 同步跳过（心跳与本地队列不受影响）: {e}', flush=True)
 
+    # 2.5. On-demand shadow paper-trading sync (triggered by GUI create/refresh or first boot seed)
+    if cf.enabled:
+        pending_paper_ids = list(getattr(cf, 'last_pending_paper_ids', []) or [])
+        need_boot_seed = not getattr(run_once, '_paper_boot_checked', False)
+        if pending_paper_ids or need_boot_seed:
+            try:
+                from runner.paper_runner import sync_paper_portfolios
+
+                if need_boot_seed:
+                    setattr(run_once, '_paper_boot_checked', True)
+                    existing_paper = cf.list_paper_portfolios()
+                    if existing_paper == []:
+                        sync_paper_portfolios(data_dir=data_dir, cf=cf, seed_defaults=True)
+                        pending_paper_ids = []
+                if pending_paper_ids:
+                    sync_paper_portfolios(
+                        data_dir=data_dir,
+                        cf=cf,
+                        target_ids=pending_paper_ids,
+                        seed_defaults=False,
+                    )
+                    cf.last_pending_paper_ids = []
+            except Exception as pe:
+                print(f'[PAPER WARN] 影子模拟盘同步跳过: {pe}', flush=True)
+
     # 3. Discover jobs across Local Hub + Cloudflare fast-lane + GitHub PR queue
     jobs = find_pending_jobs(local_queue_dir=local_queue_dir, cf_pending_jobs=cf_pending_jobs)
     if not jobs:

@@ -284,8 +284,8 @@ def on_monthly(context):
 
     cur_vals = {pos.security: float(pos.value) for pos in context.portfolio.positions.values() if pos.total_amount > 0}
 
-    # 1) 卖出不再持有的（先卖，释放现金）
-    for c, pos in context.portfolio.positions.items():
+    # 1) 卖出不再持有的（先卖，释放现金）；遍历副本，避免引擎 pop 时改变字典大小
+    for c, pos in list(context.portfolio.positions.items()):
         if pos.total_amount > 0 and c not in targets and not c.startswith(('511', '518')):
             try:
                 order_target_value(c, 0)

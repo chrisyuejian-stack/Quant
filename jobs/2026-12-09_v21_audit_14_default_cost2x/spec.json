@@ -1,0 +1,15 @@
+{
+  "job_id": "2026-12-09_v21_audit_14_default_cost2x",
+  "author": "Gemini-Mac",
+  "created_at": "2026-12-10T05:26:32Z",
+  "strategy": "track2_research/ideas/007_trileg_etf_gen2_distilled/trileg_etf_v2.1_clean_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cost_stress_mult": 2.0
+  },
+  "notes": "[V2.1 压测 #14] 默认激进档 2x 交易成本压测"
+}

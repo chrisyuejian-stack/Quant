@@ -1,0 +1,176 @@
+{
+  "total_return_pct": 126.33,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 61.81,
+  "annualized_return_pct": 9.55,
+  "max_drawdown_pct": -6.1,
+  "max_drawdown_date": "2018-02-09",
+  "calmar_ratio": 1.564,
+  "max_underwater_days": 373,
+  "sharpe_rf0": 1.65,
+  "sharpe_rf04": 0.939,
+  "final_value": 565813.0,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 14.35,
+      "benchmark_pct": 21.78,
+      "excess_pct": -7.42,
+      "max_dd_pct": -2.0
+    },
+    "2018": {
+      "strategy_pct": -0.58,
+      "benchmark_pct": -25.31,
+      "excess_pct": 24.73,
+      "max_dd_pct": -6.1
+    },
+    "2019": {
+      "strategy_pct": 9.83,
+      "benchmark_pct": 36.07,
+      "excess_pct": -26.24,
+      "max_dd_pct": -2.29
+    },
+    "2020": {
+      "strategy_pct": 19.18,
+      "benchmark_pct": 27.21,
+      "excess_pct": -8.03,
+      "max_dd_pct": -5.05
+    },
+    "2021": {
+      "strategy_pct": 6.67,
+      "benchmark_pct": -5.2,
+      "excess_pct": 11.86,
+      "max_dd_pct": -3.24
+    },
+    "2022": {
+      "strategy_pct": -3.29,
+      "benchmark_pct": -21.63,
+      "excess_pct": 18.35,
+      "max_dd_pct": -4.65
+    },
+    "2023": {
+      "strategy_pct": 7.46,
+      "benchmark_pct": -11.38,
+      "excess_pct": 18.84,
+      "max_dd_pct": -1.73
+    },
+    "2024": {
+      "strategy_pct": 14.13,
+      "benchmark_pct": 14.68,
+      "excess_pct": -0.56,
+      "max_dd_pct": -2.03
+    },
+    "2025": {
+      "strategy_pct": 20.21,
+      "benchmark_pct": 17.66,
+      "excess_pct": 2.55,
+      "max_dd_pct": -3.81
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 17.05,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -2.03
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 25.96,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -3.81
+    }
+  },
+  "trades": {
+    "count": 1942,
+    "total_fee": 6472.71,
+    "realized_pnl": 289489.75,
+    "buy_count": 986,
+    "sell_count": 956,
+    "error_count": 0,
+    "warn_count": 12
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_agg_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cost_stress_mult": 2.5
+  },
+  "elapsed_seconds": 15.07,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1.2 Agg (激进档 10/60/30 · V1.2 Safe 同底座安全带 · 聚宽零依赖)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-09_v12_agg_vfy_01_cost2p5x",
+  "code_sha": "676d08a",
+  "author": "Gemini-Mac",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

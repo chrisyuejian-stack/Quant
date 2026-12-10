@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_agg_vfy_05_bondbear_16q4",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "676d08a",
+  "updated_at": "2026-12-10T06:53:17Z",
+  "finished_at": "2026-12-10T06:53:16Z",
+  "elapsed_seconds": 13.39,
+  "total_return_pct": 141.42,
+  "max_drawdown_pct": -6.07
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_agg_vfy_04_cash1m",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "676d08a",
+  "updated_at": "2026-12-10T06:52:55Z",
+  "finished_at": "2026-12-10T06:52:55Z",
+  "elapsed_seconds": 13.08,
+  "total_return_pct": 143.41,
+  "max_drawdown_pct": -6.09
+}

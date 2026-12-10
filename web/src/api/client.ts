@@ -9,6 +9,9 @@ import type {
   JobSpec,
   JobWithRun,
   OverviewResponse,
+  PaperCreateRequest,
+  PaperPortfolio,
+  PaperQuotesResponse,
   PositionsArtifact,
   ReferenceSeriesResponse,
   SignalsArtifact,
@@ -663,3 +666,243 @@ export async function getReferenceIndex(code: string): Promise<ReferenceSeriesRe
   referenceCache.set(key, task);
   return task;
 }
+
+// ---------- Shadow Paper-Trading APIs ----------
+const demoPaperPortfolios: PaperPortfolio[] = [
+  {
+    portfolio_id: 'paper_v121_agg_250k',
+    name: 'TriLeg V1.2.1 Agg 激进实盘影子',
+    strategy: 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
+    strategy_version: 'TriLeg ETF V1.2.1 Agg (10/60/30 Trend-Led)',
+    benchmark: '000300.XSHG',
+    start_date: '2026-01-05',
+    initial_cash: 250000,
+    params: {
+      w_core: 0.1,
+      w_tsmom: 0.6,
+      w_sector: 0.3,
+      portfolio_max_single_etf: 0.28,
+      qdii_soft_cap: 3.0,
+      qdii_hard_halt: 6.0,
+    },
+    enabled: true,
+    status: 'active',
+    last_trade_date: '2026-12-09',
+    total_value: 274820.5,
+    cash: 12320.5,
+    total_return_pct: 9.93,
+    benchmark_return_pct: 4.12,
+    excess_return_pct: 5.58,
+    daily_return_pct: 0.41,
+    max_drawdown_pct: -3.28,
+    sharpe_rf0: 2.08,
+    sharpe_rf04: 1.44,
+    max_single_wt_pct: 25.8,
+    trade_count: 24,
+    holdings: [
+      {
+        code: '518880.XSHG',
+        name: '黄金ETF',
+        shares: 11800,
+        closeable_shares: 11800,
+        avg_cost: 5.75,
+        last_price: 6.01,
+        market_value: 70918,
+        weight_pct: 25.8,
+        pnl: 3068,
+        pnl_pct: 4.52,
+        exempt: false,
+        over_cap: false,
+      },
+      {
+        code: '511010.XSHG',
+        name: '国债ETF',
+        shares: 650,
+        closeable_shares: 650,
+        avg_cost: 114.2,
+        last_price: 116.4,
+        market_value: 75660,
+        weight_pct: 27.53,
+        pnl: 1430,
+        pnl_pct: 1.93,
+        exempt: true,
+        over_cap: false,
+      },
+      {
+        code: '513100.XSHG',
+        name: '纳指ETF',
+        shares: 38000,
+        closeable_shares: 38000,
+        avg_cost: 1.54,
+        last_price: 1.65,
+        market_value: 62700,
+        weight_pct: 22.81,
+        pnl: 4180,
+        pnl_pct: 7.14,
+        exempt: false,
+        over_cap: false,
+      },
+      {
+        code: '510880.XSHG',
+        name: '红利ETF',
+        shares: 16500,
+        closeable_shares: 16500,
+        avg_cost: 3.12,
+        last_price: 3.225,
+        market_value: 53212.5,
+        weight_pct: 19.36,
+        pnl: 1732.5,
+        pnl_pct: 3.37,
+        exempt: false,
+        over_cap: false,
+      },
+    ],
+    recent_trades: [
+      {
+        date: '2026-12-08',
+        time: '09:30:00',
+        code: '518880.XSHG',
+        name: '黄金ETF',
+        side: 'buy',
+        shares: 1200,
+        price: 5.98,
+        amount: 7176,
+        fee: 5,
+      },
+      {
+        date: '2026-12-01',
+        time: '09:30:00',
+        code: '510880.XSHG',
+        name: '红利ETF',
+        side: 'sell',
+        shares: 1500,
+        price: 3.19,
+        amount: 4785,
+        fee: 5,
+      },
+    ],
+    curve: [
+      ['2026-01-05', 250000, 0, 0, 0],
+      ['2026-03-31', 257800, 3.12, 1.4, -1.2],
+      ['2026-06-30', 262400, 4.96, 2.05, -2.6],
+      ['2026-09-30', 269100, 7.64, 3.3, -1.1],
+      ['2026-12-09', 274820.5, 9.93, 4.12, -0.4],
+    ],
+    meta: { hard_cap_pct: 28.0, invested_pct: 95.52, cash_pct: 4.48, trading_days: 225 },
+    updated_at: new Date().toISOString(),
+    created_at: '2026-01-05T09:00:00Z',
+  },
+];
+
+export async function getPaperPortfolios(): Promise<PaperPortfolio[]> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const res = await fetchJson<{ portfolios: PaperPortfolio[] }>('/api/paper/portfolios');
+    return res.portfolios || [];
+  }
+  return [...demoPaperPortfolios];
+}
+
+export async function getPaperPortfolio(portfolioId: string): Promise<PaperPortfolio> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const res = await fetchJson<{ portfolio: PaperPortfolio }>(
+      `/api/paper/portfolios/${encodeURIComponent(portfolioId)}`,
+    );
+    return res.portfolio;
+  }
+  const found = demoPaperPortfolios.find((p) => p.portfolio_id === portfolioId) || demoPaperPortfolios[0];
+  return found;
+}
+
+export async function createPaperPortfolio(payload: PaperCreateRequest): Promise<PaperPortfolio> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const res = await fetchJson<{ portfolio: PaperPortfolio }>('/api/paper/portfolios', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.portfolio;
+  }
+  const created: PaperPortfolio = {
+    ...demoPaperPortfolios[0],
+    portfolio_id: payload.portfolio_id || `paper_demo_${Date.now().toString(16).slice(-6)}`,
+    name: payload.name,
+    strategy: payload.strategy,
+    benchmark: payload.benchmark || '000300.XSHG',
+    start_date: payload.start_date,
+    initial_cash: payload.initial_cash,
+    params: payload.params || {},
+    updated_at: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+  };
+  demoPaperPortfolios.unshift(created);
+  return created;
+}
+
+export async function updatePaperPortfolio(
+  portfolioId: string,
+  patch: { name?: string; status?: 'active' | 'paused'; params?: Record<string, unknown> },
+): Promise<PaperPortfolio> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const res = await fetchJson<{ portfolio: PaperPortfolio }>(
+      `/api/paper/portfolios/${encodeURIComponent(portfolioId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      },
+    );
+    return res.portfolio;
+  }
+  const found = demoPaperPortfolios.find((p) => p.portfolio_id === portfolioId);
+  if (found) {
+    if (patch.name) found.name = patch.name;
+    if (patch.status) {
+      found.status = patch.status;
+      found.enabled = patch.status === 'active';
+    }
+    if (patch.params) found.params = patch.params;
+  }
+  return found || demoPaperPortfolios[0];
+}
+
+export async function refreshPaperPortfolio(portfolioId: string): Promise<void> {
+  if (!EXPLICIT_DEMO_MODE) {
+    await fetchJson(`/api/paper/portfolios/${encodeURIComponent(portfolioId)}/refresh`, {
+      method: 'POST',
+    });
+  }
+}
+
+export async function deletePaperPortfolio(portfolioId: string): Promise<void> {
+  if (!EXPLICIT_DEMO_MODE) {
+    await fetchJson(`/api/paper/portfolios/${encodeURIComponent(portfolioId)}`, {
+      method: 'DELETE',
+    });
+    return;
+  }
+  const idx = demoPaperPortfolios.findIndex((p) => p.portfolio_id === portfolioId);
+  if (idx >= 0) demoPaperPortfolios.splice(idx, 1);
+}
+
+export async function getLivePaperQuotes(codes: string[]): Promise<PaperQuotesResponse> {
+  const uniq = Array.from(new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean)));
+  if (!uniq.length) return { quotes: {}, fetched_at: new Date().toISOString() };
+  if (!EXPLICIT_DEMO_MODE) {
+    return await fetchJson<PaperQuotesResponse>(
+      `/api/paper/quotes?codes=${encodeURIComponent(uniq.join(','))}`,
+    );
+  }
+  const quotes: PaperQuotesResponse['quotes'] = {};
+  uniq.forEach((c, idx) => {
+    const base = demoPaperPortfolios[0].holdings.find((h) => h.code === c)?.last_price ?? 1.0;
+    const chg = Number((((idx % 3) - 1) * 0.45 + 0.28).toFixed(2));
+    quotes[c] = {
+      code: c,
+      name: demoPaperPortfolios[0].holdings.find((h) => h.code === c)?.name ?? c,
+      price: Number((base * (1 + chg / 100)).toFixed(4)),
+      prev_close: base,
+      change_pct: chg,
+      quote_time: new Date().toISOString().slice(11, 19),
+    };
+  });
+  return { quotes, fetched_at: new Date().toISOString() };
+}
+

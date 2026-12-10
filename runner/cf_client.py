@@ -89,6 +89,7 @@ class CFClient:
         self._ssl_ctx = _build_ssl_context()
         self.last_pending_jobs: List[dict] = []
         self.last_commands: List[dict] = []
+        self.last_pending_paper_ids: List[str] = []
 
     @property
     def enabled(self) -> bool:
@@ -183,13 +184,17 @@ class CFClient:
         resp = self._post_json('/api/runner/heartbeat', payload, timeout=timeout, retries=3)
         cmds: List[dict] = []
         pending: List[dict] = []
+        pending_paper: List[str] = []
         if isinstance(resp, dict):
             if isinstance(resp.get('commands'), list):
                 cmds = resp['commands']
             if isinstance(resp.get('pending_jobs'), list):
                 pending = resp['pending_jobs']
+            if isinstance(resp.get('pending_paper_ids'), list):
+                pending_paper = [str(x) for x in resp['pending_paper_ids'] if x]
         self.last_commands = cmds
         self.last_pending_jobs = pending
+        self.last_pending_paper_ids = pending_paper
         return cmds, pending
 
     def heartbeat(
@@ -365,6 +370,29 @@ class CFClient:
             return True
         except Exception as e:
             print(f'[CF WARN] ack_command 失败 ({cmd_id}): {e}', flush=True)
+            return False
+
+    def list_paper_portfolios(self, timeout: float = 10.0) -> Optional[List[dict]]:
+        if not self.enabled:
+            return None
+        resp = self.get_json('/api/runner/paper/portfolios', timeout=timeout, retries=3)
+        if isinstance(resp, dict) and isinstance(resp.get('portfolios'), list):
+            return resp['portfolios']
+        return None
+
+    def upload_paper_snapshot(self, portfolio_id: str, payload: dict, timeout: float = 15.0) -> bool:
+        if not self.enabled:
+            return False
+        try:
+            self._post_json(
+                f'/api/runner/paper/portfolios/{portfolio_id}/snapshot',
+                payload,
+                timeout=timeout,
+                retries=3,
+            )
+            return True
+        except Exception as e:
+            print(f'[CF WARN] upload_paper_snapshot 失败 ({portfolio_id}): {e}', flush=True)
             return False
 
 

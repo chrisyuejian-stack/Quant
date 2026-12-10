@@ -1213,4 +1213,142 @@ describe("comparison, filtering and webhook", () => {
       "2026-12-09_rf_vault_04_w11_e4",
     ]);
   });
+
+  it("manages live shadow paper-trading portfolios, heartbeat pending_paper_ids, runner snapshots, and live quotes", async () => {
+    // 1. Create a paper portfolio via public GUI API -> automatically flags refresh_requested
+    const createdRes = await req("/paper/portfolios", "POST", {
+      portfolio_id: "paper_v121_agg_test",
+      name: "TriLeg V1.2.1 Agg 实盘影子",
+      strategy: "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py",
+      benchmark: "000300.XSHG",
+      start_date: "2026-01-05",
+      initial_cash: 250000,
+      params: { w_core: 0.1, w_tsmom: 0.6, w_sector: 0.3 },
+    });
+    expect(createdRes.status).toBe(201);
+    const created = await json(createdRes);
+    expect(created.portfolio.portfolio_id).toBe("paper_v121_agg_test");
+    expect(created.portfolio.status).toBe("active");
+
+    // 2. Runner heartbeat surfaces pending_paper_ids immediately
+    const hb1 = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
+    );
+    expect(hb1.pending_paper_ids).toContain("paper_v121_agg_test");
+
+    // 3. Runner fetches active paper portfolio definitions
+    const rList = await json(await req("/runner/paper/portfolios", "GET", undefined, true));
+    expect(rList.ok).toBe(true);
+    expect(rList.portfolios).toHaveLength(1);
+
+    // 4. Runner uploads EOD snapshot (and auto-seeds a second portfolio directly)
+    const snapRes = await req(
+      "/runner/paper/portfolios/paper_v121_agg_test/snapshot",
+      "POST",
+      {
+        strategy_version: "TriLeg_ETF_V1.2.1_Agg",
+        last_trade_date: "2026-12-09",
+        total_value: 274500.5,
+        cash: 12500.5,
+        total_return_pct: 9.8,
+        benchmark_return_pct: 4.1,
+        excess_return_pct: 5.48,
+        daily_return_pct: 0.42,
+        max_drawdown_pct: -2.85,
+        sharpe_rf0: 2.15,
+        sharpe_rf04: 1.48,
+        max_single_wt_pct: 26.4,
+        trade_count: 18,
+        holdings: [
+          {
+            code: "518880.XSHG",
+            name: "黄金ETF",
+            shares: 12000,
+            closeable_shares: 12000,
+            avg_cost: 5.8,
+            last_price: 6.04,
+            market_value: 72480,
+            weight_pct: 26.4,
+            pnl: 2880,
+            pnl_pct: 4.14,
+            over_cap: false,
+          },
+        ],
+        recent_trades: [
+          {
+            date: "2026-12-08",
+            time: "09:30:00",
+            code: "518880.XSHG",
+            name: "黄金ETF",
+            side: "buy",
+            shares: 2000,
+            price: 6.01,
+            amount: 12020,
+            fee: 5,
+          },
+        ],
+        curve: [
+          ["2026-01-05", 250000, 0, 0, 0],
+          ["2026-12-09", 274500.5, 9.8, 4.1, -1.2],
+        ],
+        meta: { tier: "agg", hard_cap_pct: 28.0 },
+      },
+      true,
+    );
+    expect(snapRes.status).toBe(200);
+
+    // Heartbeat pending_paper_ids is now empty after snapshot cleared refresh_requested
+    const hb2 = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
+    );
+    expect(hb2.pending_paper_ids).toEqual([]);
+
+    // Public detail returns full curve, holdings, trades, and metrics
+    const detailRes = await json(await req("/paper/portfolios/paper_v121_agg_test"));
+    expect(detailRes.portfolio.total_return_pct).toBe(9.8);
+    expect(detailRes.portfolio.holdings).toHaveLength(1);
+    expect(detailRes.portfolio.recent_trades).toHaveLength(1);
+    expect(detailRes.portfolio.curve).toHaveLength(2);
+
+    // 5. Public refresh button re-queues pending_paper_ids; PATCH pauses/renames; DELETE removes
+    expect((await req("/paper/portfolios/paper_v121_agg_test/refresh", "POST")).status).toBe(200);
+    const hb3 = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
+    );
+    expect(hb3.pending_paper_ids).toEqual(["paper_v121_agg_test"]);
+
+    const patched = await json(
+      await req("/paper/portfolios/paper_v121_agg_test", "PATCH", {
+        name: "TriLeg V1.2.1 Agg (暂停)",
+        status: "paused",
+      }),
+    );
+    expect(patched.portfolio.status).toBe("paused");
+    expect(patched.portfolio.enabled).toBe(false);
+
+    // Paused portfolio is excluded from runner heartbeat pending_paper_ids
+    const hb4 = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
+    );
+    expect(hb4.pending_paper_ids).toEqual([]);
+
+    expect((await req("/paper/portfolios/paper_v121_agg_test", "DELETE")).status).toBe(200);
+    expect((await req("/paper/portfolios/paper_v121_agg_test")).status).toBe(404);
+
+    // 6. Live intraday ETF quote proxy parses Tencent qt.gtimg.cn format gracefully
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        'v_sh518880="1~GoldETF~518880~6.120~6.040~6.050~1000~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~20261210101500~0.080~1.32~6.15~6.03~0";',
+        { status: 200 },
+      ),
+    );
+    const qRes = await json(await req("/paper/quotes?codes=518880.XSHG"));
+    expect(qRes.quotes["518880.XSHG"]).toMatchObject({
+      code: "518880.XSHG",
+      price: 6.12,
+      prev_close: 6.04,
+      change_pct: 1.32,
+    });
+  });
 });
+

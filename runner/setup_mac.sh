@@ -233,13 +233,19 @@ cat > "$SYNC_PLIST" <<EOF
   <string>com.quant.jqsim-daily-sync</string>
   <key>ProgramArguments</key>
   <array>
-    <string>$VENV_DIR/bin/python</string>
-    <string>$REPO_DIR/tools/data_sync/sync_daily.py</string>
-    <string>--data-dir</string>
-    <string>$DATA_DIR</string>
+    <string>/bin/bash</string>
+    <string>-c</string>
+    <string>"$VENV_DIR/bin/python" "$REPO_DIR/tools/data_sync/sync_daily.py" --data-dir "$DATA_DIR" &amp;&amp; "$VENV_DIR/bin/python" "$REPO_DIR/runner/paper_runner.py" --data-dir "$DATA_DIR" --seed-defaults</string>
   </array>
   <key>WorkingDirectory</key>
   <string>$REPO_DIR</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>JQ_DATA_DIR</key>
+    <string>$DATA_DIR</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+  </dict>
   <key>StartCalendarInterval</key>
   <dict>
     <key>Hour</key>

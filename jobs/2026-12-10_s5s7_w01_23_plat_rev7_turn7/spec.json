@@ -1,0 +1,26 @@
+{
+  "job_id": "2026-12-10_s5s7_w01_23_plat_rev7_turn7",
+  "author": "DeepSeek",
+  "strategy": "track2_research/ideas/008_s5s7_smallcap_alpha/s5s7_smallcap_alpha_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "csi500_1000",
+    "min_avg_money_20": 3000.0,
+    "exclude_st": true,
+    "w_reversal": 0.7,
+    "w_turnover": 0.7,
+    "reversal_lookback": 20,
+    "top_k": 20,
+    "weight_mode": "equal",
+    "max_single_weight": 0.1,
+    "shield_mode": "ma120_cash",
+    "mkt_ma_window": 120,
+    "cost_stress_mult": 1.0
+  },
+  "reconcile_against": null,
+  "notes": "[S5S7 w01] plat_rev7_turn7"
+}

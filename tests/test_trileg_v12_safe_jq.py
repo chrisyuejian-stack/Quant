@@ -279,3 +279,29 @@ def test_static_audit_and_dual_cutoff_physical_perturbation():
 
     p_issues = prefix_truncation_audit(V12_PATH)
     assert not p_issues, f'Physical perturbation audit failed: {p_issues}'
+
+
+def test_v12_agg_defaults_pool_parity_and_audit():
+    """Verifies TriLeg ETF V1.2 Agg (10/60/30) shares exact V1.1 pools, 28% hard cap, zero repo imports, and passes dual-cutoff audit."""
+    from tools.factory_audit import prefix_truncation_audit, static_audit_file
+
+    agg_path = ROOT / 'track2_research' / 'ideas' / '006_trileg_etf_live' / 'trileg_etf_v1.2_agg_jq_standalone.py'
+    v11 = _load_mod(V11_PATH, 'trileg_v11_agg_ref')
+    agg = _load_mod(agg_path, 'trileg_v12_agg_chk')
+
+    assert agg.SECTOR_POOL == v11.SECTOR_POOL
+    assert agg.TSMOM_BUCKETS_NON_BOND == v11.TSMOM_BUCKETS_NON_BOND
+    agg.g = N()
+    agg._ensure_state_defaults()
+    assert agg.g.w_core == 0.10
+    assert agg.g.w_tsmom == 0.60
+    assert agg.g.w_sector == 0.30
+    assert agg.g.tsmom_target_vol == 0.13
+    assert agg.g.tsmom_max_single_weight == 0.30
+    assert agg.g.sector_port_vol_cap == 0.12
+    assert agg.g.sector_vol_cap == 0.22
+    assert agg.g.portfolio_max_single_etf == 0.28
+    assert agg.g.sector_schedule_mode == 'stagger_50_50'
+
+    assert not static_audit_file(agg_path)
+    assert not prefix_truncation_audit(agg_path)

@@ -1,0 +1,13 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_agg_jq_standalone.py",
+  "start_date": "2016-10-10",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_agg_vfy_05_bondbear_16q4",
+  "notes": "V1.2 Agg 官方定稿 2016-10-10 债熊黑天鹅起测核验"
+}

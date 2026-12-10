@@ -1,0 +1,15 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_agg_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "cost_stress_mult": 2.5
+  },
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_agg_vfy_01_cost2p5x",
+  "notes": "V1.2 Agg 官方定稿 2.5x 成本压测（对齐聚宽默认 0.25% 滑点口径）"
+}

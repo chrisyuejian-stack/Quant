@@ -3101,3 +3101,225 @@ body,
   }
 }
 
+.paper-btn-danger:hover {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.paper-health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+}
+
+.paper-health-pill.is-green {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.paper-health-pill.is-yellow {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.paper-health-pill.is-red {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.paper-health-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.95fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+.paper-health-summary {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paper-health-summary.is-green {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.paper-health-summary.is-yellow {
+  border-color: rgba(251, 191, 36, 0.38);
+}
+
+.paper-health-summary.is-red {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.paper-health-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.paper-health-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border-strong);
+  color: var(--brand-bright);
+  flex-shrink: 0;
+}
+
+.paper-health-summary.is-green .paper-health-score {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.paper-health-summary.is-yellow .paper-health-score {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.paper-health-summary.is-red .paper-health-score {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.paper-health-reasons {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.paper-health-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.paper-health-tile {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #0d1523 0%, #09101a 100%);
+  border: 1px solid var(--border);
+}
+
+.paper-health-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  margin-bottom: 5px;
+}
+
+.paper-health-tile-val {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.paper-crowd-track {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.16);
+  margin-top: 7px;
+  overflow: visible;
+}
+
+.paper-crowd-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.paper-crowd-fill.is-cool {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.paper-crowd-fill.is-warm {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.paper-crowd-fill.is-hot {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.paper-crowd-fill.is-unknown {
+  background: #64748b;
+}
+
+.paper-crowd-mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #f87171;
+  border-radius: 2px;
+}
+
+.crowd-text.is-cool,
+.crowd-icon.is-cool {
+  color: #34d399;
+}
+
+.crowd-text.is-warm,
+.crowd-icon.is-warm {
+  color: #fbbf24;
+}
+
+.crowd-text.is-hot,
+.crowd-icon.is-hot {
+  color: #f87171;
+}
+
+.paper-crowd-holdings {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.paper-crowd-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.paper-crowd-chip {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.paper-crowd-chip.is-hot {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.paper-crowd-chip.is-warm {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+@media (max-width: 960px) {
+  .paper-health-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+

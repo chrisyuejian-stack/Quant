@@ -79,7 +79,7 @@ export function paperRecord(
     strategy_version: String(r.strategy_version || ""),
     benchmark: String(r.benchmark || "000300.XSHG"),
     start_date: String(r.start_date),
-    initial_cash: Number(r.initial_cash ?? 250000),
+    initial_cash: Number(r.initial_cash ?? 100000),
     params: safeParse<Record<string, unknown>>(r.params_json, {}),
     enabled: !!r.enabled,
     status: r.status === "paused" ? "paused" : "active",

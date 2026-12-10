@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r2_08_v2_id_cash1m",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "34cb34a",
+  "updated_at": "2026-12-10T03:27:58Z",
+  "finished_at": "2026-12-10T03:27:58Z",
+  "elapsed_seconds": 14.54,
+  "total_return_pct": 139.19,
+  "max_drawdown_pct": -4.78
+}

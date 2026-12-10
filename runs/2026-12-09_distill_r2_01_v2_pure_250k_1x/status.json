@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r2_01_v2_pure_250k_1x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "34cb34a",
+  "updated_at": "2026-12-10T03:25:19Z",
+  "finished_at": "2026-12-10T03:25:19Z",
+  "elapsed_seconds": 16.25,
+  "total_return_pct": 136.24,
+  "max_drawdown_pct": -4.71
+}

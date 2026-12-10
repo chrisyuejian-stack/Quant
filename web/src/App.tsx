@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, GitCompare, LayoutList, Plus } from 'lucide-react';
+import { Activity, GitCompare, LayoutList, Plus, Radio } from 'lucide-react';
 import {
   cancelJob,
   createJob,
@@ -22,6 +22,9 @@ const JobDetailView = lazy(() =>
 const CompareView = lazy(() =>
   import('./components/CompareView').then((m) => ({ default: m.CompareView })),
 );
+const PaperView = lazy(() =>
+  import('./components/PaperView').then((m) => ({ default: m.PaperView })),
+);
 const NewJobModal = lazy(() =>
   import('./components/NewJobModal').then((m) => ({ default: m.NewJobModal })),
 );
@@ -32,7 +35,7 @@ export function App() {
   const [view, setView] = useState<PageView>(() => {
     if (typeof window === 'undefined') return 'jobs';
     const v = new URLSearchParams(window.location.search).get('view');
-    return v === 'compare' || v === 'detail' ? v : 'jobs';
+    return v === 'compare' || v === 'detail' || v === 'paper' ? v : 'jobs';
   });
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [jobs, setJobs] = useState<JobWithRun[]>([]);
@@ -350,6 +353,23 @@ export function App() {
             />
           </Suspense>
         )}
+
+        {view === 'paper' && (
+          <Suspense
+            fallback={
+              <div className="panel">
+                <div className="panel-body text-muted mono" style={{ padding: 36, textAlign: 'center' }}>
+                  LOADING // 正在加载实时影子模拟盘看板...
+                </div>
+              </div>
+            }
+          >
+            <PaperView
+              runner={overview?.runner || null}
+              strategiesData={strategiesData}
+            />
+          </Suspense>
+        )}
       </main>
 
       <nav className="mobile-nav" aria-label="移动端底部主导航">
@@ -389,6 +409,18 @@ export function App() {
             {compareIds.length > 0 && <span className="mnav-badge mono">{compareIds.length}</span>}
           </span>
           <span>对比</span>
+        </button>
+
+        <button
+          id="mnav-paper"
+          type="button"
+          className={view === 'paper' ? 'active' : ''}
+          onClick={() => handleChangeView('paper')}
+        >
+          <span className="mnav-icon-wrap">
+            <Radio size={19} />
+          </span>
+          <span>模拟盘</span>
         </button>
 
         <button

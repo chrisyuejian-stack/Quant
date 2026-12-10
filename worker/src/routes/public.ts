@@ -7,6 +7,7 @@ import { liveRecord, requireJob, detail, detailMany, insertJob } from "../servic
 import { GitHub, strategies } from "../services/github";
 import { REFERENCE_CATALOG, getReferenceSeries } from "../services/reference";
 import { syncGitHub } from "../services/sync";
+import { paperRecord, fetchLiveEtfQuotes } from "../services/paper";
 import type { CurveArtifact } from "../../../docs/web_gui/protocol_types";
 export const publicRoutes = new Hono<Env>();
 publicRoutes.use("*", humanAuth);
@@ -480,3 +481,153 @@ publicRoutes.get("/market/reference", async (c) => {
   return c.json(series);
 });
 publicRoutes.post("/sync", async (c) => c.json(await syncGitHub(c.env)));
+
+const paperCreateSchema = z.object({
+  portfolio_id: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/)
+    .optional(),
+  name: z.string().min(1).max(120),
+  strategy: z.string().min(3).max(240),
+  benchmark: z.string().min(3).max(32).default("000300.XSHG"),
+  start_date: z.iso.date(),
+  initial_cash: z.number().finite().min(10000).max(1e9).default(250000),
+  params: z.record(z.string(), z.unknown()).default({}),
+});
+
+const paperPatchSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  status: z.enum(["active", "paused"]).optional(),
+  enabled: z.boolean().optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+
+publicRoutes.get("/paper/portfolios", async (c) => {
+  const rows = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios ORDER BY enabled DESC, created_at DESC",
+  ).all<Row>();
+  return c.json({
+    portfolios: rows.results.map((r) => paperRecord(r, false)),
+  });
+});
+
+publicRoutes.get("/paper/portfolios/:id", async (c) => {
+  const pid = id(c.req.param("id"));
+  const row = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  if (!row) fail(404, "PAPER_NOT_FOUND", "Unknown paper portfolio");
+  return c.json({ portfolio: paperRecord(row, true) });
+});
+
+publicRoutes.post("/paper/portfolios", async (c) => {
+  const b = await body(c, paperCreateSchema);
+  if (b.strategy.includes("..") || b.strategy.startsWith("/"))
+    fail(400, "INVALID_STRATEGY", "Invalid strategy path");
+  const pid =
+    b.portfolio_id ??
+    `paper_${b.start_date.replace(/-/g, "")}_${crypto.randomUUID().slice(0, 8)}`;
+  const t = now();
+  const existing = await c.env.DB.prepare(
+    "SELECT portfolio_id FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  if (existing) fail(409, "PAPER_EXISTS", "Paper portfolio already exists");
+  await c.env.DB.prepare(
+    `INSERT INTO paper_portfolios (portfolio_id,name,strategy,benchmark,start_date,initial_cash,params_json,enabled,status,meta_json,updated_at,created_at)
+     VALUES (?,?,?,?,?,?,?,1,'active',?,?,?)`,
+  )
+    .bind(
+      pid,
+      b.name,
+      b.strategy,
+      b.benchmark,
+      b.start_date,
+      b.initial_cash,
+      JSON.stringify(b.params ?? {}),
+      JSON.stringify({ refresh_requested: true }),
+      t,
+      t,
+    )
+    .run();
+  const created = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  return c.json({ ok: true, portfolio: paperRecord(created, true) }, 201);
+});
+
+publicRoutes.patch("/paper/portfolios/:id", async (c) => {
+  const pid = id(c.req.param("id"));
+  const b = await body(c, paperPatchSchema);
+  const row = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  if (!row) fail(404, "PAPER_NOT_FOUND", "Unknown paper portfolio");
+  const nextStatus =
+    b.status ?? (b.enabled === false ? "paused" : b.enabled === true ? "active" : String(row.status));
+  const nextEnabled = nextStatus === "active" ? 1 : 0;
+  const nextName = b.name ?? String(row.name);
+  const nextParams =
+    b.params !== undefined ? JSON.stringify(b.params) : String(row.params_json || "{}");
+  await c.env.DB.prepare(
+    "UPDATE paper_portfolios SET name=?,status=?,enabled=?,params_json=?,updated_at=? WHERE portfolio_id=?",
+  )
+    .bind(nextName, nextStatus, nextEnabled, nextParams, now(), pid)
+    .run();
+  const updated = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  return c.json({ ok: true, portfolio: paperRecord(updated, true) });
+});
+
+publicRoutes.post("/paper/portfolios/:id/refresh", async (c) => {
+  const pid = id(c.req.param("id"));
+  const row = await c.env.DB.prepare(
+    "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
+  )
+    .bind(pid)
+    .first<Row>();
+  if (!row) fail(404, "PAPER_NOT_FOUND", "Unknown paper portfolio");
+  let metaObj: Record<string, unknown> = {};
+  try {
+    metaObj = JSON.parse(String(row.meta_json || "{}"));
+  } catch {
+    metaObj = {};
+  }
+  metaObj.refresh_requested = true;
+  await c.env.DB.prepare(
+    "UPDATE paper_portfolios SET meta_json=?,updated_at=? WHERE portfolio_id=?",
+  )
+    .bind(JSON.stringify(metaObj), now(), pid)
+    .run();
+  return c.json({ ok: true, portfolio_id: pid, refresh_requested: true });
+});
+
+publicRoutes.delete("/paper/portfolios/:id", async (c) => {
+  const pid = id(c.req.param("id"));
+  await c.env.DB.prepare("DELETE FROM paper_portfolios WHERE portfolio_id=?")
+    .bind(pid)
+    .run();
+  return c.json({ ok: true, deleted: pid });
+});
+
+publicRoutes.get("/paper/quotes", async (c) => {
+  const raw = c.req.query("codes") ?? "";
+  const codes = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!codes.length) return c.json({ quotes: {}, fetched_at: now() });
+  const res = await fetchLiveEtfQuotes(codes);
+  c.header("Cache-Control", "no-store");
+  return c.json(res);
+});

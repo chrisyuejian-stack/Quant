@@ -485,4 +485,87 @@ export interface SweepCreateResponse {
   job_ids: string[];
 }
 
+export interface PaperHolding {
+  code: string;
+  name: string;
+  shares: number;
+  closeable_shares: number;
+  avg_cost: number;
+  last_price: number;
+  market_value: number;
+  weight_pct: number;
+  pnl: number;
+  pnl_pct: number;
+  exempt?: boolean;
+  over_cap?: boolean;
+}
+
+export interface PaperTrade {
+  date: string;
+  time?: string;
+  code: string;
+  name?: string;
+  side: 'buy' | 'sell';
+  shares: number;
+  price: number;
+  amount: number;
+  fee: number;
+}
+
+export interface PaperPortfolio {
+  portfolio_id: string;
+  name: string;
+  strategy: string;
+  strategy_version: string;
+  benchmark: string;
+  start_date: string;
+  initial_cash: number;
+  params: Record<string, unknown>;
+  enabled: boolean;
+  status: 'active' | 'paused';
+  last_trade_date: string | null;
+  total_value: number | null;
+  cash: number | null;
+  total_return_pct: number | null;
+  benchmark_return_pct: number | null;
+  excess_return_pct: number | null;
+  daily_return_pct: number | null;
+  max_drawdown_pct: number | null;
+  sharpe_rf0: number | null;
+  sharpe_rf04: number | null;
+  max_single_wt_pct: number | null;
+  trade_count: number;
+  holdings: PaperHolding[];
+  recent_trades: PaperTrade[];
+  curve: [string, number, number, number, number][]; // [date, total_value, strat_ret_pct, bench_ret_pct, dd_pct]
+  meta: Record<string, unknown>;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface LiveQuote {
+  code: string;
+  name: string;
+  price: number;
+  prev_close: number;
+  change_pct: number;
+  quote_time: string;
+}
+
+export interface PaperQuotesResponse {
+  quotes: Record<string, LiveQuote>;
+  fetched_at: string;
+}
+
+export interface PaperCreateRequest {
+  portfolio_id?: string;
+  name: string;
+  strategy: string;
+  benchmark?: string;
+  start_date: string;
+  initial_cash: number;
+  params?: Record<string, unknown>;
+}
+
+
 

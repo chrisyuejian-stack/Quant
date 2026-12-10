@@ -3,7 +3,11 @@ import type { EChartsOption } from 'echarts';
 import {
   Activity,
   AlertTriangle,
+  Flame,
+  Gauge,
+  HeartPulse,
   Pause,
+  Pencil,
   Play,
   Plus,
   Radio,
@@ -26,6 +30,7 @@ import {
 } from '../api/client';
 import type {
   LiveQuote,
+  PaperHealthReport,
   PaperHolding,
   PaperPortfolio,
   RunnerStatus,
@@ -115,6 +120,20 @@ function toneClass(v: number | null | undefined): string {
   return v > 0 ? 'pos' : 'neg';
 }
 
+function crowdingLevelMeta(pct: number | null | undefined): { cls: string; text: string } {
+  if (pct == null || !Number.isFinite(pct)) return { cls: 'unknown', text: '待计算' };
+  if (pct >= 85) return { cls: 'hot', text: '拥挤过热' };
+  if (pct >= 70) return { cls: 'warm', text: '温和偏热' };
+  return { cls: 'cool', text: '低拥挤健康' };
+}
+
+function healthStatusMeta(status?: string): { cls: string; dot: string; label: string } {
+  if (status === 'red') return { cls: 'red', dot: '🔴', label: '异常' };
+  if (status === 'yellow') return { cls: 'yellow', dot: '🟡', label: '警戒' };
+  if (status === 'green') return { cls: 'green', dot: '🟢', label: '健康' };
+  return { cls: 'unknown', dot: '⚪', label: '待体检' };
+}
+
 export function PaperView({ runner, strategiesData }: PaperViewProps) {
   const [list, setList] = useState<PaperPortfolio[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -129,15 +148,16 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
 
   const [refreshing, setRefreshing] = useState(false);
   const [showAllParams, setShowAllParams] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
 
-  // Create modal state
-  const [formName, setFormName] = useState('TriLeg V1.2.1 Agg 实盘影子');
+  // Unified Create / Edit modal state
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formName, setFormName] = useState('TriLeg V1.2.1 Agg 激进实盘影子 (10万)');
   const [formStrategy, setFormStrategy] = useState(
     'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
   );
   const [formStartDate, setFormStartDate] = useState('2026-01-05');
-  const [formInitialCash, setFormInitialCash] = useState('250000');
+  const [formInitialCash, setFormInitialCash] = useState('100000');
   const [formBenchmark, setFormBenchmark] = useState('000300.XSHG');
   const [formParamsText, setFormParamsText] = useState('{}');
   const [formSubmitting, setFormSubmitting] = useState(false);
@@ -228,13 +248,51 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
     return () => window.clearInterval(timer);
   }, [liveMode, holdingCodes, fetchQuotesNow]);
 
+  function openCreateModal() {
+    setFormErr(null);
+    setEditingId(null);
+    setFormName('TriLeg V1.2.1 Agg 激进实盘影子 (10万)');
+    setFormStrategy(
+      'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
+    );
+    setFormStartDate('2026-01-05');
+    setFormInitialCash('100000');
+    setFormBenchmark('000300.XSHG');
+    setFormParamsText('{}');
+    setModalMode('create');
+  }
+
+  function openEditModal(target: PaperPortfolio) {
+    setFormErr(null);
+    setEditingId(target.portfolio_id);
+    setFormName(target.name);
+    setFormStrategy(target.strategy);
+    setFormStartDate(target.start_date);
+    setFormInitialCash(String(Math.round(target.initial_cash || 100000)));
+    setFormBenchmark(target.benchmark || '000300.XSHG');
+    // Keep params clean without auto-extracted 'version' noise when editing
+    const cleanParams = Object.fromEntries(
+      Object.entries(target.params || {}).filter(([k]) => k !== 'version'),
+    );
+    setFormParamsText(
+      Object.keys(cleanParams).length ? JSON.stringify(cleanParams, null, 2) : '{}',
+    );
+    setModalMode('edit');
+  }
+
   // Compute live-overlaid holdings & valuation metrics
   const hardCapPct = Number(detail?.meta?.hard_cap_pct ?? 28.0);
+  const health: PaperHealthReport | null = (detail?.meta?.health as PaperHealthReport | undefined) ?? null;
+
   const computed = useMemo(() => {
     if (!detail) return null;
     const cash = detail.cash ?? 0;
     const hasQuotes = liveMode && Object.keys(quotes).length > 0;
     const baseTotal = detail.total_value ?? detail.initial_cash;
+    const crowdLookup = new Map<string, number>();
+    (health?.holding_crowding || []).forEach((item) => {
+      crowdLookup.set(item.code, item.crowding_pct);
+    });
 
     const rawRows = detail.holdings.map((h) => {
       const q = hasQuotes ? quotes[h.code] : undefined;
@@ -245,6 +303,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
       const pnlPct = costBasis > 1e-6 ? Number(((pnl / costBasis) * 100).toFixed(2)) : h.pnl_pct;
       const intradayChgPct = q ? q.change_pct : null;
       const intradayPnl = q ? Number(((q.price - q.prev_close) * h.shares).toFixed(2)) : 0;
+      const cPct = h.crowding_pct ?? crowdLookup.get(h.code) ?? null;
       return {
         ...h,
         display_price: curPrice,
@@ -254,6 +313,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
         intraday_chg_pct: intradayChgPct,
         intraday_pnl: intradayPnl,
         quote_time: q?.quote_time || null,
+        display_crowding_pct: cPct,
       };
     });
 
@@ -296,7 +356,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
       maxSingleWtPct: Number(nonExemptMax.toFixed(2)),
       rows,
     };
-  }, [detail, liveMode, quotes, hardCapPct]);
+  }, [detail, liveMode, quotes, hardCapPct, health]);
 
   // ECharts option for equity + drawdown
   const chartOption = useMemo<EChartsOption | null>(() => {
@@ -430,26 +490,32 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
     }
   }
 
-  async function handleDelete() {
-    if (!detail) return;
-    if (!window.confirm(`确认删除模拟盘「${detail.name}」？此操作不可撤销。`)) return;
+  async function handleDelete(target?: PaperPortfolio) {
+    const p = target || detail;
+    if (!p) return;
+    if (!window.confirm(`确认删除模拟盘「${p.name}」？此操作不可撤销。`)) return;
     try {
-      await deletePaperPortfolio(detail.portfolio_id);
-      setDetail(null);
-      setSelectedId(null);
+      await deletePaperPortfolio(p.portfolio_id);
+      if (selectedId === p.portfolio_id) {
+        setDetail(null);
+        setSelectedId(null);
+      }
       await loadList();
     } catch (e) {
       setErr((e as Error).message || '删除失败');
     }
   }
 
-  async function handleCreateSubmit(e: React.FormEvent) {
+  async function handleModalSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormErr(null);
     let parsedParams: Record<string, unknown> = {};
     try {
       const raw = formParamsText.trim();
       parsedParams = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      if (typeof parsedParams !== 'object' || parsedParams === null || Array.isArray(parsedParams)) {
+        throw new Error('not object');
+      }
     } catch {
       setFormErr('覆盖参数必须是合法 JSON 对象（例如 {} 或 {"w_tsmom": 0.6}）');
       return;
@@ -461,20 +527,35 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
     }
     setFormSubmitting(true);
     try {
-      const created = await createPaperPortfolio({
-        name: formName.trim(),
-        strategy: formStrategy.trim(),
-        benchmark: formBenchmark.trim() || '000300.XSHG',
-        start_date: formStartDate,
-        initial_cash: cashNum,
-        params: parsedParams,
-      });
-      setCreateOpen(false);
-      await loadList();
-      setSelectedId(created.portfolio_id);
-      setDetail(created);
+      if (modalMode === 'edit' && editingId) {
+        const updated = await updatePaperPortfolio(editingId, {
+          name: formName.trim(),
+          strategy: formStrategy.trim(),
+          benchmark: formBenchmark.trim() || '000300.XSHG',
+          start_date: formStartDate,
+          initial_cash: cashNum,
+          params: parsedParams,
+        });
+        setModalMode(null);
+        setEditingId(null);
+        setDetail(updated);
+        await loadList();
+      } else {
+        const created = await createPaperPortfolio({
+          name: formName.trim(),
+          strategy: formStrategy.trim(),
+          benchmark: formBenchmark.trim() || '000300.XSHG',
+          start_date: formStartDate,
+          initial_cash: cashNum,
+          params: parsedParams,
+        });
+        setModalMode(null);
+        await loadList();
+        setSelectedId(created.portfolio_id);
+        setDetail(created);
+      }
     } catch (ex) {
-      setFormErr((ex as Error).message || '创建模拟盘失败');
+      setFormErr((ex as Error).message || (modalMode === 'edit' ? '保存修改失败' : '创建模拟盘失败'));
     } finally {
       setFormSubmitting(false);
     }
@@ -495,17 +576,19 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
   }, [detail]);
 
   const visibleParams = showAllParams ? paramEntries : paramEntries.slice(0, 12);
+  const hMeta = healthStatusMeta(health?.status);
+  const cMeta = crowdingLevelMeta(health?.portfolio_crowding_pct);
 
   return (
     <div className="paper-view">
       {/* Top header + portfolio selector cards */}
       <div className="panel" style={{ marginBottom: 14 }}>
         <div className="panel-header" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Radio size={15} className="text-accent" />
             <span className="panel-title">LIVE SHADOW // 实时影子模拟盘</span>
             <span className="badge mono" style={{ fontSize: 11 }}>
-              每日 16:45 自动收盘结算 + 盘中实时估值
+              每日 16:45 收盘结算 · 盘中实时估值 · 健康/拥挤度监测
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -521,7 +604,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => setCreateOpen(true)}
+              onClick={openCreateModal}
             >
               <Plus size={14} />
               新建模拟盘
@@ -546,10 +629,9 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
               <Wallet size={28} style={{ opacity: 0.55, marginBottom: 8 }} />
               <div style={{ fontWeight: 600, marginBottom: 6 }}>暂无运行中的影子模拟盘</div>
               <div className="text-muted" style={{ fontSize: 12.5, maxWidth: 520, margin: '0 auto 14px' }}>
-                点击「新建模拟盘」立即从本地数据库回放并跟踪您的实盘策略（例如 TriLeg V1.2.1 Agg / Safe）。
-                Mac mini 在线时会在 5 秒内自动完成首次结算，并在每日 16:45 收盘同步后自动更新。
+                点击「新建模拟盘」立即从本地数据库回放并跟踪您的实盘策略（默认 10 万本金，支持随时编辑资金、起止日期和参数）。
               </div>
-              <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+              <button type="button" className="btn btn-primary" onClick={openCreateModal}>
                 <Plus size={14} />
                 创建第一个模拟盘
               </button>
@@ -558,18 +640,37 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
             <div className="paper-selector-grid">
               {list.map((p) => {
                 const active = p.portfolio_id === selectedId;
+                const pHealth = (p.meta?.health as PaperHealthReport | undefined) ?? null;
+                const pHMeta = healthStatusMeta(pHealth?.status);
                 return (
-                  <button
+                  <div
                     key={p.portfolio_id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     className={`paper-card ${active ? 'active' : ''}`}
                     onClick={() => setSelectedId(p.portfolio_id)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Enter' || ev.key === ' ') {
+                        ev.preventDefault();
+                        setSelectedId(p.portfolio_id);
+                      }
+                    }}
                   >
                     <div className="paper-card-top">
                       <span className="paper-card-name">{p.name}</span>
-                      <span className={`badge ${p.status === 'active' ? 'status-done' : 'status-cancelled'}`}>
-                        {p.status === 'active' ? '运行中' : '已暂停'}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                        {pHealth && (
+                          <span
+                            className={`paper-health-pill is-${pHMeta.cls} mono`}
+                            title={`健康度 ${pHealth.score}/100 · 拥挤度 ${pHealth.portfolio_crowding_pct ?? '—'}%`}
+                          >
+                            {pHMeta.dot} {pHealth.score}
+                          </span>
+                        )}
+                        <span className={`badge ${p.status === 'active' ? 'status-done' : 'status-cancelled'}`}>
+                          {p.status === 'active' ? '运行中' : '已暂停'}
+                        </span>
+                      </div>
                     </div>
                     <div className="paper-card-metrics mono">
                       <span className={`paper-card-ret ${toneClass(p.total_return_pct)}`}>
@@ -578,10 +679,10 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                       <span className="text-muted">{fmtMoney(p.total_value)}</span>
                     </div>
                     <div className="paper-card-foot mono text-muted">
-                      <span>起始 {p.start_date}</span>
+                      <span>本金 {Math.round((p.initial_cash || 100000) / 10000)}万 · 起始 {p.start_date}</span>
                       <span>{p.last_trade_date ? `截至 ${p.last_trade_date}` : '等待结算...'}</span>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -599,6 +700,11 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{detail.name}</h2>
                   <span className="badge mono">{detail.strategy_version || detail.strategy}</span>
+                  {health && (
+                    <span className={`paper-health-pill is-${hMeta.cls} mono`}>
+                      {hMeta.dot} {hMeta.label} {health.score}分
+                    </span>
+                  )}
                   {isPendingSettlement && (
                     <span className="badge status-running mono">
                       <RefreshCw size={11} className="spin" style={{ marginRight: 4 }} />
@@ -613,7 +719,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 </div>
                 <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 4 }}>
                   策略: {detail.strategy} · 基准: {detail.benchmark} · 区间: {detail.start_date} →{' '}
-                  {detail.last_trade_date || '待结算'} · 初始资金 {fmtMoney(detail.initial_cash)}
+                  {detail.last_trade_date || '待结算'} · 初始本金 {fmtMoney(detail.initial_cash)}
                   {!runner?.online && ' · ⚠️ Mac mini 当前离线（展示最近一次云端结算快照）'}
                 </div>
               </div>
@@ -638,7 +744,16 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                   title="通知 Mac mini 立刻按本地最新数据库重新结算此模拟盘"
                 >
                   <RefreshCw size={13} className={refreshing || isPendingSettlement ? 'spin' : ''} />
-                  立即重算结算
+                  重算结算
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openEditModal(detail)}
+                  title="编辑名称、初始本金、起始日期、跟踪策略或参数"
+                >
+                  <Pencil size={13} />
+                  编辑
                 </button>
                 <button type="button" className="btn btn-sm" onClick={() => void handleTogglePause()}>
                   {detail.status === 'active' ? <Pause size={13} /> : <Play size={13} />}
@@ -646,11 +761,12 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() => void handleDelete()}
+                  className="btn btn-sm paper-btn-danger"
+                  onClick={() => void handleDelete(detail)}
                   title="删除模拟盘"
                 >
                   <Trash2 size={13} />
+                  删除
                 </button>
               </div>
             </div>
@@ -722,6 +838,189 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
             </div>
           </div>
 
+          {/* Strategy Health & Crowding Monitor Panel */}
+          <div className="panel" style={{ marginBottom: 14 }}>
+            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <HeartPulse size={15} className="text-accent" />
+                <span className="panel-title">策略健康度与拥挤度监测</span>
+                {health && (
+                  <span className={`paper-health-pill is-${hMeta.cls} mono`}>
+                    {hMeta.dot} {hMeta.label} · {health.score}/100
+                  </span>
+                )}
+              </div>
+              <span className="text-muted mono" style={{ fontSize: 11.5 }}>
+                严格因果 504日成交额拥挤分位 + 60日 Kritzman-Li 吸收率 + CUSUM 漂移检验
+              </span>
+            </div>
+            <div className="panel-body">
+              {!health ? (
+                <div className="text-muted mono" style={{ padding: 14, textAlign: 'center', fontSize: 12 }}>
+                  点击上方「重算结算」后，Mac mini 将自动生成最新健康度与拥挤度体检报告。
+                </div>
+              ) : (
+                <>
+                  <div className="paper-health-grid">
+                    {/* Left: Traffic Light & Reasons */}
+                    <div className={`paper-health-summary is-${hMeta.cls}`}>
+                      <div className="paper-health-score-row">
+                        <span className="paper-health-score mono">{health.score}</span>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                            {hMeta.dot} 综合状态：{hMeta.label}
+                          </div>
+                          <div className="text-muted mono" style={{ fontSize: 11 }}>
+                            体检基准日 {health.as_of || detail.last_trade_date || '—'}
+                          </div>
+                        </div>
+                      </div>
+                      <ul className="paper-health-reasons">
+                        {health.reasons.map((r, idx) => (
+                          <li key={idx}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Right: 4 Telemetry Cards */}
+                    <div className="paper-health-metrics">
+                      {/* 1. Portfolio Crowding */}
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">
+                          <span className="text-muted">持仓加权拥挤度</span>
+                          <Flame size={13} className={`crowd-icon is-${cMeta.cls}`} />
+                        </div>
+                        <div className={`paper-health-tile-val mono crowd-text is-${cMeta.cls}`}>
+                          {health.portfolio_crowding_pct != null
+                            ? `${health.portfolio_crowding_pct.toFixed(1)}%`
+                            : '—'}
+                        </div>
+                        <div className="paper-crowd-track">
+                          <div
+                            className={`paper-crowd-fill is-${cMeta.cls}`}
+                            style={{
+                              width: `${Math.min(100, Math.max(0, health.portfolio_crowding_pct ?? 0))}%`,
+                            }}
+                          />
+                          <div className="paper-crowd-mark" style={{ left: '85%' }} title="85% 拥挤预警线" />
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 4 }}>
+                          {cMeta.text}（504日成交占比分位）
+                        </div>
+                      </div>
+
+                      {/* 2. Cross-Asset Absorption & Correlation */}
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">
+                          <span className="text-muted">跨资产吸收率 / 相关性</span>
+                          <Gauge size={13} className="text-accent" />
+                        </div>
+                        <div className="paper-health-tile-val mono">
+                          {health.absorption_ratio != null
+                            ? `${(health.absorption_ratio * 100).toFixed(1)}%`
+                            : '—'}
+                          <span className="text-muted" style={{ fontSize: 11, fontWeight: 500, marginLeft: 6 }}>
+                            Z={health.absorption_zscore != null ? `${health.absorption_zscore >= 0 ? '+' : ''}${health.absorption_zscore.toFixed(2)}` : '—'}
+                          </span>
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
+                          60日平均相关性:{' '}
+                          <span
+                            className={
+                              health.mean_pairwise_corr != null && health.mean_pairwise_corr > 0.55
+                                ? 'neg'
+                                : 'pos'
+                            }
+                          >
+                            {health.mean_pairwise_corr != null ? health.mean_pairwise_corr.toFixed(2) : '—'}
+                          </span>
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
+                          有效分散标的 {health.n_active_assets} 只（阈值 &lt; 0.55）
+                        </div>
+                      </div>
+
+                      {/* 3. Drawdown Headroom */}
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">
+                          <span className="text-muted">回撤余量 / 水下天数</span>
+                        </div>
+                        <div
+                          className={`paper-health-tile-val mono ${
+                            health.dd_headroom_ratio >= 1.5
+                              ? 'neg'
+                              : health.dd_headroom_ratio >= 1.0
+                                ? ''
+                                : 'pos'
+                          }`}
+                        >
+                          {health.dd_headroom_ratio.toFixed(2)}x
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
+                          当前 {health.current_dd_pct.toFixed(2)}% / 参考 {health.ref_max_dd_pct.toFixed(2)}%
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
+                          当前连续水下 {health.current_uw_days} 交易日
+                        </div>
+                      </div>
+
+                      {/* 4. Rolling Sharpe & CUSUM */}
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">
+                          <span className="text-muted">滚动夏普 / 漂移检验</span>
+                        </div>
+                        <div
+                          className={`paper-health-tile-val mono ${toneClass(health.rolling_60d_sharpe)}`}
+                        >
+                          {health.rolling_60d_sharpe != null ? health.rolling_60d_sharpe.toFixed(2) : '—'}
+                          <span className="text-muted" style={{ fontSize: 11, fontWeight: 500, marginLeft: 6 }}>
+                            60D Shp
+                          </span>
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
+                          1Y Shp {health.rolling_1y_sharpe != null ? health.rolling_1y_sharpe.toFixed(2) : '样本积累中'}
+                        </div>
+                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
+                          CUSUM: {health.cusum_alert ? `⚠️ 警报 (${health.cusum_downward})` : `✅ 稳定 (${health.cusum_downward})`}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Holding Crowding Chips */}
+                  {health.holding_crowding && health.holding_crowding.length > 0 && (
+                    <div className="paper-crowd-holdings">
+                      <div className="text-muted mono" style={{ fontSize: 11, marginBottom: 6 }}>
+                        各持仓 504日成交额拥挤度分位（≥85% 红色拥挤预警，70–85% 温和偏热，&lt;70% 舒适）：
+                      </div>
+                      <div className="paper-crowd-chips">
+                        {health.holding_crowding.map((item) => (
+                          <div key={item.code} className={`paper-crowd-chip is-${item.level}`}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                              <span style={{ fontWeight: 600, fontSize: 12 }}>{item.name}</span>
+                              <span className={`mono crowd-text is-${item.level}`} style={{ fontWeight: 700, fontSize: 12 }}>
+                                {item.crowding_pct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="paper-crowd-track" style={{ marginTop: 4 }}>
+                              <div
+                                className={`paper-crowd-fill is-${item.level}`}
+                                style={{ width: `${Math.min(100, Math.max(0, item.crowding_pct))}%` }}
+                              />
+                            </div>
+                            <div className="text-muted mono" style={{ fontSize: 10, marginTop: 3 }}>
+                              {item.code} · 仓位 {item.weight_pct.toFixed(1)}%
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
           {/* Equity & Drawdown Chart */}
           <div className="panel" style={{ marginBottom: 14 }}>
             <div className="panel-header">
@@ -744,7 +1043,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
             </div>
           </div>
 
-          {/* Current Holdings Table (with 28% Hard-Cap Visual Bar + Live Intraday Overlay) */}
+          {/* Current Holdings Table (with 28% Hard-Cap Visual Bar + Crowding + Live Intraday Overlay) */}
           <div className="panel" style={{ marginBottom: 14 }}>
             <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -773,6 +1072,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                         </th>
                         <th style={{ textAlign: 'right' }}>市值</th>
                         <th style={{ textAlign: 'right' }}>持仓浮盈</th>
+                        <th style={{ textAlign: 'right' }}>拥挤度</th>
                         <th style={{ minWidth: 165 }}>权重 / {hardCapPct.toFixed(0)}%硬顶</th>
                       </tr>
                     </thead>
@@ -785,9 +1085,11 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                         display_weight_pct: number;
                         display_over_cap: boolean;
                         intraday_chg_pct: number | null;
+                        display_crowding_pct: number | null;
                       }) => {
                         const barWidth = Math.min(100, (h.display_weight_pct / 35) * 100);
                         const capMarkerLeft = Math.min(100, (hardCapPct / 35) * 100);
+                        const rowCrowd = crowdingLevelMeta(h.display_crowding_pct);
                         return (
                           <tr key={h.code}>
                             <td>
@@ -832,6 +1134,15 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                               <div className={toneClass(h.display_pnl_pct)} style={{ fontSize: 11 }}>
                                 {fmtPct(h.display_pnl_pct)}
                               </div>
+                            </td>
+                            <td className="mono" style={{ textAlign: 'right' }}>
+                              {h.display_crowding_pct != null ? (
+                                <span className={`crowd-text is-${rowCrowd.cls}`}>
+                                  {h.display_crowding_pct.toFixed(0)}%
+                                </span>
+                              ) : (
+                                <span className="text-muted">—</span>
+                              )}
                             </td>
                             <td>
                               <div
@@ -891,6 +1202,9 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                         <td style={{ textAlign: 'right' }} className="text-muted mono">
                           —
                         </td>
+                        <td style={{ textAlign: 'right' }} className="text-muted mono">
+                          —
+                        </td>
                         <td className="mono">{computed.cashPct.toFixed(1)}%</td>
                       </tr>
                     </tbody>
@@ -909,15 +1223,25 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                   <Sliders size={15} className="text-accent" />
                   <span className="panel-title">当前策略参数 ({paramEntries.length})</span>
                 </div>
-                {paramEntries.length > 12 && (
+                <div style={{ display: 'flex', gap: 6 }}>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => setShowAllParams((v) => !v)}
+                    onClick={() => openEditModal(detail)}
                   >
-                    {showAllParams ? '收起' : `展开全部 (${paramEntries.length})`}
+                    <Pencil size={12} />
+                    修改参数
                   </button>
-                )}
+                  {paramEntries.length > 12 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setShowAllParams((v) => !v)}
+                    >
+                      {showAllParams ? '收起' : `展开全部 (${paramEntries.length})`}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="panel-body">
                 {visibleParams.length === 0 ? (
@@ -1008,52 +1332,58 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
         </>
       )}
 
-      {/* Create Paper Portfolio Modal */}
-      {createOpen && (
-        <div className="modal-backdrop" onClick={() => setCreateOpen(false)}>
+      {/* Unified Create / Edit Paper Portfolio Drawer */}
+      {modalMode && (
+        <div className="modal-backdrop" onClick={() => setModalMode(null)}>
           <div className="drawer" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <div className="drawer-header">
               <div>
-                <div className="panel-title">新建影子模拟盘</div>
+                <div className="panel-title">
+                  {modalMode === 'edit' ? '编辑模拟盘配置' : '新建影子模拟盘'}
+                </div>
                 <div className="text-muted" style={{ fontSize: 12 }}>
-                  基于 Mac mini 每日追更数据库自动跟踪净值、持仓与调仓
+                  {modalMode === 'edit'
+                    ? '修改本金、起始日期、策略或参数后，保存即自动触发 Mac mini 秒级重算结算'
+                    : '基于 Mac mini 每日追更数据库自动跟踪净值、持仓与健康/拥挤度'}
                 </div>
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => setCreateOpen(false)}>
+              <button type="button" className="btn btn-sm" onClick={() => setModalMode(null)}>
                 <X size={15} />
               </button>
             </div>
-            <form className="drawer-body" onSubmit={handleCreateSubmit}>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setFormName('TriLeg V1.2.1 Agg 激进实盘影子');
-                    setFormStrategy(
-                      'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
-                    );
-                    setFormBenchmark('000300.XSHG');
-                    setFormInitialCash('250000');
-                  }}
-                >
-                  快填：V1.2.1 Agg 激进
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setFormName('TriLeg V1.2.1 Safe 保守实盘影子');
-                    setFormStrategy(
-                      'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py',
-                    );
-                    setFormBenchmark('000300.XSHG');
-                    setFormInitialCash('250000');
-                  }}
-                >
-                  快填：V1.2.1 Safe 保守
-                </button>
-              </div>
+            <form className="drawer-body" onSubmit={handleModalSubmit}>
+              {modalMode === 'create' && (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setFormName('TriLeg V1.2.1 Agg 激进实盘影子 (10万)');
+                      setFormStrategy(
+                        'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
+                      );
+                      setFormBenchmark('000300.XSHG');
+                      setFormInitialCash('100000');
+                    }}
+                  >
+                    快填：V1.2.1 Agg (10万)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setFormName('TriLeg V1.2.1 Safe 保守实盘影子 (10万)');
+                      setFormStrategy(
+                        'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py',
+                      );
+                      setFormBenchmark('000300.XSHG');
+                      setFormInitialCash('100000');
+                    }}
+                  >
+                    快填：V1.2.1 Safe (10万)
+                  </button>
+                </div>
+              )}
 
               {formErr && (
                 <div className="error-banner" style={{ marginBottom: 12, borderRadius: 6 }}>
@@ -1123,6 +1453,19 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     onChange={(e) => setFormInitialCash(e.target.value)}
                     required
                   />
+                  <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
+                    {[50000, 100000, 200000, 250000, 500000].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        className={`btn btn-sm mono ${Number(formInitialCash) === amt ? 'btn-primary' : ''}`}
+                        style={{ padding: '2px 7px', fontSize: 11, minHeight: 24 }}
+                        onClick={() => setFormInitialCash(String(amt))}
+                      >
+                        {amt / 10000}万
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -1139,18 +1482,22 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 <label>参数覆盖 (可选 JSON，默认留空使用策略内置参数)</label>
                 <textarea
                   className="input mono"
-                  rows={3}
+                  rows={4}
                   value={formParamsText}
                   onChange={(e) => setFormParamsText(e.target.value)}
                 />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-                <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
+                <button type="button" className="btn" onClick={() => setModalMode(null)}>
                   取消
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={formSubmitting}>
-                  {formSubmitting ? '创建中...' : '创建并立即结算'}
+                  {formSubmitting
+                    ? '提交中...'
+                    : modalMode === 'edit'
+                      ? '保存并触发重算'
+                      : '创建并立即结算'}
                 </button>
               </div>
             </form>

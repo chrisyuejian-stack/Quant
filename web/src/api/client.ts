@@ -12,6 +12,7 @@ import type {
   PaperCreateRequest,
   PaperPortfolio,
   PaperQuotesResponse,
+  PaperUpdateRequest,
   PositionsArtifact,
   ReferenceSeriesResponse,
   SignalsArtifact,
@@ -670,13 +671,13 @@ export async function getReferenceIndex(code: string): Promise<ReferenceSeriesRe
 // ---------- Shadow Paper-Trading APIs ----------
 const demoPaperPortfolios: PaperPortfolio[] = [
   {
-    portfolio_id: 'paper_v121_agg_250k',
-    name: 'TriLeg V1.2.1 Agg 激进实盘影子',
+    portfolio_id: 'paper_v121_agg_100k',
+    name: 'TriLeg V1.2.1 Agg 激进实盘影子 (10万)',
     strategy: 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
     strategy_version: 'TriLeg ETF V1.2.1 Agg (10/60/30 Trend-Led)',
     benchmark: '000300.XSHG',
     start_date: '2026-01-05',
-    initial_cash: 250000,
+    initial_cash: 100000,
     params: {
       w_core: 0.1,
       w_tsmom: 0.6,
@@ -688,8 +689,8 @@ const demoPaperPortfolios: PaperPortfolio[] = [
     enabled: true,
     status: 'active',
     last_trade_date: '2026-12-09',
-    total_value: 274820.5,
-    cash: 12320.5,
+    total_value: 109928.2,
+    cash: 4928.2,
     total_return_pct: 9.93,
     benchmark_return_pct: 4.12,
     excess_return_pct: 5.58,
@@ -703,58 +704,62 @@ const demoPaperPortfolios: PaperPortfolio[] = [
       {
         code: '518880.XSHG',
         name: '黄金ETF',
-        shares: 11800,
-        closeable_shares: 11800,
+        shares: 4700,
+        closeable_shares: 4700,
         avg_cost: 5.75,
         last_price: 6.01,
-        market_value: 70918,
-        weight_pct: 25.8,
-        pnl: 3068,
+        market_value: 28247,
+        weight_pct: 25.7,
+        pnl: 1222,
         pnl_pct: 4.52,
         exempt: false,
         over_cap: false,
+        crowding_pct: 74.2,
       },
       {
         code: '511010.XSHG',
         name: '国债ETF',
-        shares: 650,
-        closeable_shares: 650,
+        shares: 260,
+        closeable_shares: 260,
         avg_cost: 114.2,
         last_price: 116.4,
-        market_value: 75660,
+        market_value: 30264,
         weight_pct: 27.53,
-        pnl: 1430,
+        pnl: 572,
         pnl_pct: 1.93,
         exempt: true,
         over_cap: false,
+        crowding_pct: 41.5,
       },
       {
         code: '513100.XSHG',
         name: '纳指ETF',
-        shares: 38000,
-        closeable_shares: 38000,
+        shares: 15200,
+        closeable_shares: 15200,
         avg_cost: 1.54,
         last_price: 1.65,
-        market_value: 62700,
+        market_value: 25080,
         weight_pct: 22.81,
-        pnl: 4180,
+        pnl: 1672,
         pnl_pct: 7.14,
         exempt: false,
         over_cap: false,
+        crowding_pct: 63.8,
       },
       {
         code: '510880.XSHG',
         name: '红利ETF',
-        shares: 16500,
-        closeable_shares: 16500,
+        shares: 6600,
+        closeable_shares: 6600,
         avg_cost: 3.12,
-        last_price: 3.225,
-        market_value: 53212.5,
-        weight_pct: 19.36,
-        pnl: 1732.5,
-        pnl_pct: 3.37,
+        last_price: 3.244,
+        market_value: 21409,
+        weight_pct: 19.48,
+        pnl: 818.4,
+        pnl_pct: 3.97,
         exempt: false,
         over_cap: false,
+        crowding_pct: 52.0,
       },
     ],
     recent_trades: [
@@ -764,9 +769,9 @@ const demoPaperPortfolios: PaperPortfolio[] = [
         code: '518880.XSHG',
         name: '黄金ETF',
         side: 'buy',
-        shares: 1200,
+        shares: 500,
         price: 5.98,
-        amount: 7176,
+        amount: 2990,
         fee: 5,
       },
       {
@@ -775,20 +780,53 @@ const demoPaperPortfolios: PaperPortfolio[] = [
         code: '510880.XSHG',
         name: '红利ETF',
         side: 'sell',
-        shares: 1500,
+        shares: 600,
         price: 3.19,
-        amount: 4785,
+        amount: 1914,
         fee: 5,
       },
     ],
     curve: [
-      ['2026-01-05', 250000, 0, 0, 0],
-      ['2026-03-31', 257800, 3.12, 1.4, -1.2],
-      ['2026-06-30', 262400, 4.96, 2.05, -2.6],
-      ['2026-09-30', 269100, 7.64, 3.3, -1.1],
-      ['2026-12-09', 274820.5, 9.93, 4.12, -0.4],
+      ['2026-01-05', 100000, 0, 0, 0],
+      ['2026-03-31', 103120, 3.12, 1.4, -1.2],
+      ['2026-06-30', 104960, 4.96, 2.05, -2.6],
+      ['2026-09-30', 107640, 7.64, 3.3, -1.1],
+      ['2026-12-09', 109928.2, 9.93, 4.12, -0.4],
     ],
-    meta: { hard_cap_pct: 28.0, invested_pct: 95.52, cash_pct: 4.48, trading_days: 225 },
+    meta: {
+      hard_cap_pct: 28.0,
+      invested_pct: 95.52,
+      cash_pct: 4.48,
+      trading_days: 225,
+      health: {
+        status: 'green',
+        label: '健康',
+        score: 96,
+        reasons: ['回撤余量、单票硬顶、持仓拥挤度与跨资产分散度均处于健康区间'],
+        as_of: '2026-12-09',
+        ref_max_dd_pct: -6.07,
+        current_dd_pct: -0.4,
+        current_uw_days: 2,
+        dd_headroom_ratio: 0.07,
+        rolling_60d_sharpe: 1.85,
+        rolling_1y_sharpe: null,
+        decay_slope_per_yr: null,
+        cusum_downward: 0,
+        cusum_alert: false,
+        portfolio_crowding_pct: 58.1,
+        crowding_level: 'cool',
+        holding_crowding: [
+          { code: '518880.XSHG', name: '黄金ETF', weight_pct: 25.7, crowding_pct: 74.2, level: 'warm' },
+          { code: '513100.XSHG', name: '纳指ETF', weight_pct: 22.81, crowding_pct: 63.8, level: 'cool' },
+          { code: '510880.XSHG', name: '红利ETF', weight_pct: 19.48, crowding_pct: 52.0, level: 'cool' },
+          { code: '511010.XSHG', name: '国债ETF', weight_pct: 27.53, crowding_pct: 41.5, level: 'cool' },
+        ],
+        mean_pairwise_corr: 0.14,
+        absorption_ratio: 0.41,
+        absorption_zscore: 0.22,
+        n_active_assets: 4,
+      },
+    },
     updated_at: new Date().toISOString(),
     created_at: '2026-01-05T09:00:00Z',
   },
@@ -839,7 +877,7 @@ export async function createPaperPortfolio(payload: PaperCreateRequest): Promise
 
 export async function updatePaperPortfolio(
   portfolioId: string,
-  patch: { name?: string; status?: 'active' | 'paused'; params?: Record<string, unknown> },
+  patch: PaperUpdateRequest,
 ): Promise<PaperPortfolio> {
   if (!EXPLICIT_DEMO_MODE) {
     const res = await fetchJson<{ portfolio: PaperPortfolio }>(
@@ -853,12 +891,16 @@ export async function updatePaperPortfolio(
   }
   const found = demoPaperPortfolios.find((p) => p.portfolio_id === portfolioId);
   if (found) {
-    if (patch.name) found.name = patch.name;
-    if (patch.status) {
+    if (patch.name !== undefined) found.name = patch.name;
+    if (patch.strategy !== undefined) found.strategy = patch.strategy;
+    if (patch.benchmark !== undefined) found.benchmark = patch.benchmark;
+    if (patch.start_date !== undefined) found.start_date = patch.start_date;
+    if (patch.initial_cash !== undefined) found.initial_cash = patch.initial_cash;
+    if (patch.status !== undefined) {
       found.status = patch.status;
       found.enabled = patch.status === 'active';
     }
-    if (patch.params) found.params = patch.params;
+    if (patch.params !== undefined) found.params = patch.params;
   }
   return found || demoPaperPortfolios[0];
 }

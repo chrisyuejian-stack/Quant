@@ -29,24 +29,47 @@ if REPO_ROOT not in sys.path:
 from runner.cf_client import CFClient
 
 CASH_EXEMPT_CODES = {'511880.XSHG', '511990.XSHG', '511360.XSHG', '511010.XSHG'}
+PURE_CASH_CODES = {'511880.XSHG', '511990.XSHG', '511360.XSHG'}
+
+# Liquid multi-asset ETF reference basket for stable cross-sectional turnover share & crowding percentile
+CORE_CROWDING_REF_BASKET = (
+    '510300.XSHG',  # 沪深300ETF
+    '510500.XSHG',  # 中证500ETF
+    '159915.XSHE',  # 创业板ETF
+    '510880.XSHG',  # 红利ETF
+    '518880.XSHG',  # 黄金ETF
+    '511010.XSHG',  # 国债ETF
+    '511090.XSHG',  # 30年国债ETF
+    '511260.XSHG',  # 十年国债ETF
+    '513100.XSHG',  # 纳指ETF
+    '513500.XSHG',  # 标普500ETF
+    '513050.XSHG',  # 中概互联ETF
+    '159920.XSHE',  # 恒生ETF
+    '512880.XSHG',  # 证券ETF
+    '512480.XSHG',  # 半导体ETF
+    '512010.XSHG',  # 医药ETF
+    '512660.XSHG',  # 军工ETF
+    '159928.XSHE',  # 消费ETF
+    '512800.XSHG',  # 银行ETF
+)
 
 DEFAULT_PAPER_PORTFOLIOS: List[dict] = [
     {
-        'portfolio_id': 'paper_v121_agg_250k',
-        'name': 'TriLeg V1.2.1 Agg 激进实盘影子',
+        'portfolio_id': 'paper_v121_agg_100k',
+        'name': 'TriLeg V1.2.1 Agg 激进实盘影子 (10万)',
         'strategy': 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
         'benchmark': '000300.XSHG',
         'start_date': '2026-01-05',
-        'initial_cash': 250000.0,
+        'initial_cash': 100000.0,
         'params': {},
     },
     {
-        'portfolio_id': 'paper_v121_safe_250k',
-        'name': 'TriLeg V1.2.1 Safe 保守实盘影子',
+        'portfolio_id': 'paper_v121_safe_100k',
+        'name': 'TriLeg V1.2.1 Safe 保守实盘影子 (10万)',
         'strategy': 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py',
         'benchmark': '000300.XSHG',
         'start_date': '2026-01-05',
-        'initial_cash': 250000.0,
+        'initial_cash': 100000.0,
         'params': {},
     },
 ]
@@ -186,9 +209,10 @@ def build_paper_snapshot(
     summary: dict,
     out_dir: str,
     strategy_abs: str,
+    data_dir: Optional[str] = None,
 ) -> dict:
     """Extract compact, GUI-ready EOD paper-trading snapshot from backtest outputs."""
-    initial_cash = float(portfolio_spec.get('initial_cash') or summary.get('initial_cash') or 250000.0)
+    initial_cash = float(portfolio_spec.get('initial_cash') or summary.get('initial_cash') or 100000.0)
     params_override = portfolio_spec.get('params') or {}
     version, merged_params, extra_meta = extract_strategy_metadata(strategy_abs, params_override)
     raw_cap = merged_params.get('portfolio_max_single_etf', merged_params.get('single_etf_hard_cap', 0.28))
@@ -352,6 +376,25 @@ def build_paper_snapshot(
     if extra_meta.get('meta_name'):
         meta_out['strategy_name'] = extra_meta['meta_name']
 
+    health_info = compute_paper_health_and_crowding(
+        curve=curve,
+        holdings=holdings,
+        data_dir=data_dir,
+        last_trade_date=last_trade_date,
+        strategy_rel=str(portfolio_spec.get('strategy') or ''),
+        hard_cap_pct=hard_cap_pct,
+        error_count=int(meta_out['error_count']),
+    )
+    meta_out['health'] = health_info
+    crowding_by_code = {
+        str(item['code']): item['crowding_pct']
+        for item in (health_info.get('holding_crowding') or [])
+        if item.get('crowding_pct') is not None
+    }
+    for h in holdings:
+        if h['code'] in crowding_by_code:
+            h['crowding_pct'] = crowding_by_code[h['code']]
+
     return {
         'name': str(portfolio_spec.get('name') or version),
         'strategy': str(portfolio_spec['strategy']),
@@ -379,6 +422,279 @@ def build_paper_snapshot(
     }
 
 
+def _infer_ref_max_dd_pct(strategy_rel: str) -> float:
+    low = (strategy_rel or '').lower()
+    if 'agg' in low:
+        return -6.07
+    if 'safe' in low:
+        return -4.22
+    if 'trileg' in low:
+        return -4.80
+    return -10.0
+
+
+def _extract_market_crowding_and_absorption(
+    holdings: List[Dict[str, Any]],
+    data_dir: Optional[str],
+    last_trade_date: str,
+) -> Dict[str, Any]:
+    """Compute strictly causal trailing 504d turnover crowding & 60d Kritzman-Li Absorption Ratio."""
+    out: Dict[str, Any] = {
+        'portfolio_crowding_pct': None,
+        'crowding_level': 'unknown',
+        'holding_crowding': [],
+        'mean_pairwise_corr': None,
+        'absorption_ratio': None,
+        'absorption_zscore': None,
+        'n_active_assets': 0,
+    }
+    if not data_dir or not os.path.isdir(data_dir):
+        return out
+    try:
+        from engine.crowding_monitor import (
+            compute_cross_asset_absorption,
+            compute_turnover_crowding_pct,
+        )
+        from engine.data_store import DataStore
+    except Exception:
+        return out
+
+    held_codes = [str(h['code']) for h in holdings if h.get('code')]
+    basket_codes = list(dict.fromkeys(held_codes + list(CORE_CROWDING_REF_BASKET)))
+    non_cash_held = [h for h in holdings if h.get('code') and h['code'] not in PURE_CASH_CODES]
+
+    ds = None
+    try:
+        ds = DataStore(data_dir=data_dir)
+        px_days = list(getattr(ds, 'px_days', []) or [])
+        px_code_idx = getattr(ds, 'px_code_idx', {}) or {}
+        px_panels = getattr(ds, 'px_panels', {}) or {}
+        if not px_days or 'close' not in px_panels:
+            return out
+
+        # Strictly causal cutoff <= last_trade_date
+        end_idx = -1
+        for i in range(len(px_days) - 1, -1, -1):
+            if str(px_days[i])[:10] <= last_trade_date:
+                end_idx = i
+                break
+        if end_idx < 30:
+            return out
+
+        start_idx = max(0, end_idx - 560 + 1)
+        win_days = px_days[start_idx:end_idx + 1]
+        avail_codes = [c for c in basket_codes if c in px_code_idx]
+        if len(avail_codes) < 2:
+            return out
+
+        c_indices = [px_code_idx[c] for c in avail_codes]
+        close_arr = np.asarray(px_panels['close'][start_idx:end_idx + 1, :][:, c_indices], dtype=float)
+        factor_panel = px_panels.get('factor')
+        if factor_panel is not None:
+            fac_arr = np.asarray(factor_panel[start_idx:end_idx + 1, :][:, c_indices], dtype=float)
+            adj_close = np.where(np.isfinite(fac_arr) & (fac_arr > 0), close_arr * fac_arr, close_arr)
+        else:
+            adj_close = close_arr
+
+        # 1) Turnover crowding percentile (504d causal history, 20d smooth)
+        money_panel = px_panels.get('money')
+        if money_panel is not None:
+            money_arr = np.asarray(money_panel[start_idx:end_idx + 1, :][:, c_indices], dtype=float)
+            money_df = pd.DataFrame(money_arr, index=win_days, columns=avail_codes)
+            crowd_df = compute_turnover_crowding_pct(money_df, short_win=20, hist_win=504, min_periods=60)
+            if not crowd_df.empty:
+                last_row = crowd_df.iloc[-1]
+                h_list: List[Dict[str, Any]] = []
+                w_sum = 0.0
+                cw_sum = 0.0
+                for h in non_cash_held:
+                    code = str(h['code'])
+                    val = _safe_float(last_row.get(code)) if code in last_row.index else None
+                    if val is None:
+                        continue
+                    pct = round(val, 1)
+                    lvl = 'hot' if pct >= 85.0 else ('warm' if pct >= 70.0 else 'cool')
+                    wt = float(h.get('weight_pct') or 0.0)
+                    h_list.append({
+                        'code': code,
+                        'name': str(h.get('name') or code),
+                        'weight_pct': round(wt, 2),
+                        'crowding_pct': pct,
+                        'level': lvl,
+                    })
+                    if wt > 0:
+                        w_sum += wt
+                        cw_sum += wt * pct
+                h_list.sort(key=lambda x: float(x['crowding_pct']), reverse=True)
+                out['holding_crowding'] = h_list
+                if w_sum > 0:
+                    port_c = round(cw_sum / w_sum, 1)
+                    out['portfolio_crowding_pct'] = port_c
+                    out['crowding_level'] = 'hot' if port_c >= 85.0 else ('warm' if port_c >= 70.0 else 'cool')
+
+        # 2) Cross-asset Kritzman-Li Absorption Ratio & 60d mean pairwise correlation
+        ret_codes = [str(h['code']) for h in non_cash_held if str(h['code']) in px_code_idx]
+        if len(ret_codes) < 2:
+            ret_codes = [c for c in ('510300.XSHG', '510880.XSHG', '518880.XSHG', '511010.XSHG', '513100.XSHG') if c in px_code_idx]
+        if len(ret_codes) >= 2:
+            sub_pos = [avail_codes.index(c) for c in ret_codes if c in avail_codes]
+            if len(sub_pos) >= 2:
+                px_df = pd.DataFrame(adj_close[:, sub_pos], index=win_days, columns=[avail_codes[p] for p in sub_pos])
+                rets_df = px_df.pct_change(fill_method=None).iloc[1:]
+                abs_df = compute_cross_asset_absorption(rets_df, corr_win=60, z_win=252, min_assets=2)
+                if not abs_df.empty:
+                    last_a = abs_df.iloc[-1]
+                    mc = _safe_float(last_a.get('mean_pairwise_corr'))
+                    ar = _safe_float(last_a.get('absorption_ratio'))
+                    az = _safe_float(last_a.get('absorption_zscore'))
+                    out['mean_pairwise_corr'] = round(mc, 3) if mc is not None else None
+                    out['absorption_ratio'] = round(ar, 3) if ar is not None else None
+                    out['absorption_zscore'] = round(az, 2) if az is not None else None
+                    out['n_active_assets'] = int(last_a.get('n_active') or 0)
+    except Exception:
+        pass
+    finally:
+        if ds is not None:
+            try:
+                ds.close()
+            except Exception:
+                pass
+    return out
+
+
+def compute_paper_health_and_crowding(
+    curve: List[List[Any]],
+    holdings: List[Dict[str, Any]],
+    data_dir: Optional[str],
+    last_trade_date: str,
+    strategy_rel: str,
+    hard_cap_pct: float = 28.0,
+    error_count: int = 0,
+) -> Dict[str, Any]:
+    """Synthesize composite Health Traffic Light, Drawdown Headroom, Decay & Market Crowding."""
+    from engine.crowding_monitor import analyze_strategy_decay
+
+    ref_dd = _infer_ref_max_dd_pct(strategy_rel)
+    mkt = _extract_market_crowding_and_absorption(holdings, data_dir, last_trade_date)
+
+    # Extract daily returns from curve: [date, total_value, strat_ret_pct, bench_ret_pct, dd_pct]
+    daily_rets_map: Dict[str, float] = {}
+    eq_vals = [float(pt[1]) for pt in curve if len(pt) >= 2 and _safe_float(pt[1]) is not None]
+    dates = [str(pt[0]) for pt in curve if len(pt) >= 2 and _safe_float(pt[1]) is not None]
+    for i in range(1, len(eq_vals)):
+        if eq_vals[i - 1] > 0:
+            daily_rets_map[dates[i]] = eq_vals[i] / eq_vals[i - 1] - 1.0
+
+    rets_arr = np.array(list(daily_rets_map.values()), dtype=float)
+    rolling_60d_sharpe: Optional[float] = None
+    if len(rets_arr) >= 20:
+        tail = rets_arr[-min(60, len(rets_arr)):]
+        sd = float(np.std(tail, ddof=1))
+        if sd > 1e-12:
+            rolling_60d_sharpe = round(float((np.mean(tail) / sd) * math.sqrt(244.0)), 2)
+
+    decay = analyze_strategy_decay(
+        daily_rets_map,
+        ref_max_dd_pct=ref_dd,
+        trading_days=244,
+        corr_warning=mkt.get('mean_pairwise_corr'),
+    ) if len(daily_rets_map) >= 30 else {}
+
+    cur_dd = float(curve[-1][4]) if curve and len(curve[-1]) >= 5 else 0.0
+    uw_days = int(decay.get('current_uw_days', 0))
+    if not decay and curve:
+        for pt in reversed(curve):
+            if len(pt) >= 5 and float(pt[4]) < -1e-6:
+                uw_days += 1
+            else:
+                break
+    dd_ratio = round(abs(cur_dd) / max(0.5, abs(ref_dd)), 2)
+
+    score = 100
+    red_flags: List[str] = []
+    yellow_flags: List[str] = []
+
+    if error_count > 0:
+        score -= 25
+        red_flags.append(f'策略运行日志检测到 {error_count} 处报错，需立即核查')
+
+    if dd_ratio >= 2.0:
+        score -= 40
+        red_flags.append(f'当前回撤 {cur_dd:.2f}% 已达参考最大回撤 ({ref_dd:.2f}%) 的 {dd_ratio:.2f}x 红线')
+    elif dd_ratio >= 1.5:
+        score -= 22
+        yellow_flags.append(f'当前回撤 {cur_dd:.2f}% 达参考最大回撤 ({ref_dd:.2f}%) 的 {dd_ratio:.2f}x 黄线')
+    elif dd_ratio >= 1.0:
+        score -= 10
+        yellow_flags.append(f'当前回撤 {cur_dd:.2f}% 已接近历史参考极值 ({ref_dd:.2f}%)')
+
+    over_cap_codes = [h['code'] for h in holdings if h.get('over_cap')]
+    if over_cap_codes:
+        score -= 12
+        yellow_flags.append(f'{len(over_cap_codes)} 只持仓突破 {hard_cap_pct:.0f}% 单票硬顶 ({", ".join(over_cap_codes[:3])})')
+
+    port_crowd = mkt.get('portfolio_crowding_pct')
+    if port_crowd is not None:
+        if port_crowd >= 90.0:
+            score -= 22
+            yellow_flags.append(f'持仓加权成交额拥挤度 {port_crowd:.1f}% (>=90% 历史极热分位，防拥挤踩踏)')
+        elif port_crowd >= 80.0:
+            score -= 10
+            yellow_flags.append(f'持仓加权成交额拥挤度偏高 ({port_crowd:.1f}%，注意轮动节奏)')
+
+    mc = mkt.get('mean_pairwise_corr')
+    az = mkt.get('absorption_zscore')
+    if mc is not None and mc > 0.55:
+        score -= 14
+        yellow_flags.append(f'跨持仓 60日平均相关性升至 {mc:.2f} (>0.55 分散化减弱)')
+    if az is not None and az >= 2.0:
+        score -= 15
+        yellow_flags.append(f'Kritzman-Li 吸收率 Z-Score 达 {az:+.2f} (>=2.0 系统性共振升温)')
+
+    if decay.get('cusum_alert'):
+        score -= 18
+        yellow_flags.append(f'CUSUM 检测到下行均值漂移 ({decay.get("cusum_downward")})')
+    if rolling_60d_sharpe is not None and rolling_60d_sharpe < -0.5:
+        score -= 12
+        yellow_flags.append(f'近 60 日滚动夏普走弱 ({rolling_60d_sharpe:.2f})')
+
+    score = max(0, min(100, int(score)))
+    if red_flags or score < 55:
+        status, label = 'red', '异常'
+    elif yellow_flags or score < 80:
+        status, label = 'yellow', '警戒'
+    else:
+        status, label = 'green', '健康'
+
+    reasons = red_flags + yellow_flags
+    if not reasons:
+        reasons = ['回撤余量、单票硬顶、持仓拥挤度与跨资产分散度均处于健康区间']
+
+    return {
+        'status': status,
+        'label': label,
+        'score': score,
+        'reasons': reasons,
+        'as_of': last_trade_date,
+        'ref_max_dd_pct': ref_dd,
+        'current_dd_pct': round(cur_dd, 2),
+        'current_uw_days': uw_days,
+        'dd_headroom_ratio': dd_ratio,
+        'rolling_60d_sharpe': rolling_60d_sharpe,
+        'rolling_1y_sharpe': decay.get('rolling_1y_sharpe'),
+        'decay_slope_per_yr': decay.get('decay_slope_per_yr'),
+        'cusum_downward': decay.get('cusum_downward', 0.0),
+        'cusum_alert': bool(decay.get('cusum_alert', False)),
+        'portfolio_crowding_pct': mkt.get('portfolio_crowding_pct'),
+        'crowding_level': mkt.get('crowding_level', 'unknown'),
+        'holding_crowding': mkt.get('holding_crowding', []),
+        'mean_pairwise_corr': mkt.get('mean_pairwise_corr'),
+        'absorption_ratio': mkt.get('absorption_ratio'),
+        'absorption_zscore': mkt.get('absorption_zscore'),
+        'n_active_assets': mkt.get('n_active_assets', 0),
+    }
+
+
 def run_single_paper_portfolio(
     portfolio_spec: dict,
     data_dir: str,
@@ -395,7 +711,7 @@ def run_single_paper_portfolio(
 
     start_date = str(portfolio_spec['start_date'])[:10]
     end_date = max(start_date, str(latest_date)[:10])
-    initial_cash = float(portfolio_spec.get('initial_cash') or 250000.0)
+    initial_cash = float(portfolio_spec.get('initial_cash') or 100000.0)
     benchmark = str(portfolio_spec.get('benchmark') or '000300.XSHG')
     params_override = portfolio_spec.get('params') or {}
 
@@ -413,7 +729,7 @@ def run_single_paper_portfolio(
             price_mode='open',
             benchmark_override=benchmark,
         )
-        snap = build_paper_snapshot(portfolio_spec, summary, out_dir, strategy_abs)
+        snap = build_paper_snapshot(portfolio_spec, summary, out_dir, strategy_abs, data_dir=data_dir)
         with open(os.path.join(out_dir, 'latest_snapshot.json'), 'w', encoding='utf-8') as f:
             json.dump(snap, f, ensure_ascii=False, indent=2)
         return snap
@@ -430,7 +746,7 @@ def run_single_paper_portfolio(
             price_mode='open',
             benchmark_override=benchmark,
         )
-        return build_paper_snapshot(portfolio_spec, summary, tmpdir, strategy_abs)
+        return build_paper_snapshot(portfolio_spec, summary, tmpdir, strategy_abs, data_dir=data_dir)
 
 
 def sync_paper_portfolios(
@@ -440,6 +756,7 @@ def sync_paper_portfolios(
     seed_defaults: bool = False,
     latest_date: Optional[str] = None,
     cache_root: Optional[str] = None,
+    override_initial_cash: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Run all active (or selected) shadow paper portfolios and upload snapshots to Cloudflare D1."""
     if not cf.enabled:
@@ -452,7 +769,7 @@ def sync_paper_portfolios(
         return {'ok': False, 'synced': [], 'failed': []}
 
     if not portfolios and seed_defaults:
-        print('[PAPER] D1 模拟盘为空，自动初始化默认实盘影子组合 (V1.2.1 Agg + Safe)...', flush=True)
+        print('[PAPER] D1 模拟盘为空，自动初始化默认 10万 实盘影子组合 (V1.2.1 Agg + Safe)...', flush=True)
         portfolios = list(DEFAULT_PAPER_PORTFOLIOS)
 
     if target_ids:
@@ -468,20 +785,28 @@ def sync_paper_portfolios(
 
     synced: List[str] = []
     failed: List[str] = []
-    for spec in portfolios:
+    for raw_spec in portfolios:
+        spec = dict(raw_spec)
+        if override_initial_cash is not None and override_initial_cash >= 10000:
+            spec['initial_cash'] = float(override_initial_cash)
         pid = str(spec.get('portfolio_id') or '')
         if not pid:
             continue
         try:
-            print(f'[PAPER] 结算模拟盘 {pid} ({spec.get("start_date")} ~ {as_of})...', flush=True)
+            print(
+                f'[PAPER] 结算模拟盘 {pid} (资金={spec.get("initial_cash")}, {spec.get("start_date")} ~ {as_of})...',
+                flush=True,
+            )
             snap = run_single_paper_portfolio(spec, data_dir=data_dir, latest_date=as_of, cache_root=cache_root)
             ok = cf.upload_paper_snapshot(pid, snap)
             if ok:
                 synced.append(pid)
+                hl = (snap.get('meta') or {}).get('health') or {}
                 print(
                     f'[PAPER OK] {pid}: as_of={snap["last_trade_date"]} '
                     f'equity={snap["total_value"]:,.2f} ret={snap["total_return_pct"]:+.2f}% '
-                    f'dd={snap["max_drawdown_pct"]:.2f}% holdings={len(snap["holdings"])}',
+                    f'dd={snap["max_drawdown_pct"]:.2f}% holdings={len(snap["holdings"])} '
+                    f'health={hl.get("label","?")}({hl.get("score","?")}) crowd={hl.get("portfolio_crowding_pct")}%',
                     flush=True,
                 )
             else:
@@ -497,9 +822,10 @@ def main():
     ap = argparse.ArgumentParser(description='Mac mini Shadow Paper-Trading Runner')
     ap.add_argument('--data-dir', default=os.environ.get('JQ_DATA_DIR', os.path.expanduser('~/jqsim/data/jq')))
     ap.add_argument('--secrets-file', default=None)
-    ap.add_argument('--seed-defaults', action='store_true', help='Auto-seed V1.2.1 Agg & Safe if D1 has no portfolios')
+    ap.add_argument('--seed-defaults', action='store_true', help='Auto-seed V1.2.1 Agg & Safe (100k) if D1 has no portfolios')
     ap.add_argument('--only', default='', help='Comma-separated portfolio_ids to refresh')
     ap.add_argument('--as-of', default=None, help='Override end date YYYY-MM-DD (default: latest local price date)')
+    ap.add_argument('--set-cash', type=float, default=None, help='Update initial_cash for matched active portfolios and re-settle')
     args = ap.parse_args()
 
     cf = CFClient(secrets_path=args.secrets_file)
@@ -510,6 +836,7 @@ def main():
         target_ids=targets,
         seed_defaults=args.seed_defaults,
         latest_date=args.as_of,
+        override_initial_cash=args.set_cash,
     )
     print(json.dumps(res, ensure_ascii=False), flush=True)
     if not res.get('ok'):
@@ -518,3 +845,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

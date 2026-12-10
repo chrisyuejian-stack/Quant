@@ -491,12 +491,16 @@ const paperCreateSchema = z.object({
   strategy: z.string().min(3).max(240),
   benchmark: z.string().min(3).max(32).default("000300.XSHG"),
   start_date: z.iso.date(),
-  initial_cash: z.number().finite().min(10000).max(1e9).default(250000),
+  initial_cash: z.number().finite().min(10000).max(1e9).default(100000),
   params: z.record(z.string(), z.unknown()).default({}),
 });
 
 const paperPatchSchema = z.object({
   name: z.string().min(1).max(120).optional(),
+  strategy: z.string().min(3).max(240).optional(),
+  benchmark: z.string().min(3).max(32).optional(),
+  start_date: z.iso.date().optional(),
+  initial_cash: z.number().finite().min(10000).max(1e9).optional(),
   status: z.enum(["active", "paused"]).optional(),
   enabled: z.boolean().optional(),
   params: z.record(z.string(), z.unknown()).optional(),
@@ -564,6 +568,8 @@ publicRoutes.post("/paper/portfolios", async (c) => {
 publicRoutes.patch("/paper/portfolios/:id", async (c) => {
   const pid = id(c.req.param("id"));
   const b = await body(c, paperPatchSchema);
+  if (b.strategy !== undefined && (b.strategy.includes("..") || b.strategy.startsWith("/")))
+    fail(400, "INVALID_STRATEGY", "Invalid strategy path");
   const row = await c.env.DB.prepare(
     "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
   )
@@ -574,19 +580,55 @@ publicRoutes.patch("/paper/portfolios/:id", async (c) => {
     b.status ?? (b.enabled === false ? "paused" : b.enabled === true ? "active" : String(row.status));
   const nextEnabled = nextStatus === "active" ? 1 : 0;
   const nextName = b.name ?? String(row.name);
+  const nextStrategy = b.strategy ?? String(row.strategy);
+  const nextBenchmark = b.benchmark ?? String(row.benchmark || "000300.XSHG");
+  const nextStartDate = b.start_date ?? String(row.start_date);
+  const nextInitialCash = b.initial_cash ?? Number(row.initial_cash ?? 100000);
   const nextParams =
     b.params !== undefined ? JSON.stringify(b.params) : String(row.params_json || "{}");
+
+  const configChanged =
+    (b.strategy !== undefined && b.strategy !== String(row.strategy)) ||
+    (b.benchmark !== undefined && b.benchmark !== String(row.benchmark || "000300.XSHG")) ||
+    (b.start_date !== undefined && b.start_date !== String(row.start_date)) ||
+    (b.initial_cash !== undefined && Math.abs(b.initial_cash - Number(row.initial_cash ?? 0)) > 1e-6) ||
+    (b.params !== undefined && nextParams !== String(row.params_json || "{}"));
+
+  let metaObj: Record<string, unknown> = {};
+  try {
+    metaObj = JSON.parse(String(row.meta_json || "{}"));
+  } catch {
+    metaObj = {};
+  }
+  if (configChanged && nextEnabled === 1) {
+    metaObj.refresh_requested = true;
+  }
+
   await c.env.DB.prepare(
-    "UPDATE paper_portfolios SET name=?,status=?,enabled=?,params_json=?,updated_at=? WHERE portfolio_id=?",
+    `UPDATE paper_portfolios
+     SET name=?,strategy=?,benchmark=?,start_date=?,initial_cash=?,status=?,enabled=?,params_json=?,meta_json=?,updated_at=?
+     WHERE portfolio_id=?`,
   )
-    .bind(nextName, nextStatus, nextEnabled, nextParams, now(), pid)
+    .bind(
+      nextName,
+      nextStrategy,
+      nextBenchmark,
+      nextStartDate,
+      nextInitialCash,
+      nextStatus,
+      nextEnabled,
+      nextParams,
+      JSON.stringify(metaObj),
+      now(),
+      pid,
+    )
     .run();
   const updated = await c.env.DB.prepare(
     "SELECT * FROM paper_portfolios WHERE portfolio_id=?",
   )
     .bind(pid)
     .first<Row>();
-  return c.json({ ok: true, portfolio: paperRecord(updated, true) });
+  return c.json({ ok: true, portfolio: paperRecord(updated, true), refresh_triggered: configChanged && nextEnabled === 1 });
 });
 
 publicRoutes.post("/paper/portfolios/:id/refresh", async (c) => {

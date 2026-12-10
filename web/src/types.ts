@@ -498,6 +498,39 @@ export interface PaperHolding {
   pnl_pct: number;
   exempt?: boolean;
   over_cap?: boolean;
+  crowding_pct?: number | null;
+}
+
+export interface PaperHoldingCrowding {
+  code: string;
+  name: string;
+  weight_pct: number;
+  crowding_pct: number;
+  level: 'cool' | 'warm' | 'hot';
+}
+
+export interface PaperHealthReport {
+  status: 'green' | 'yellow' | 'red';
+  label: string;
+  score: number;
+  reasons: string[];
+  as_of?: string;
+  ref_max_dd_pct: number;
+  current_dd_pct: number;
+  current_uw_days: number;
+  dd_headroom_ratio: number;
+  rolling_60d_sharpe: number | null;
+  rolling_1y_sharpe: number | null;
+  decay_slope_per_yr: number | null;
+  cusum_downward: number;
+  cusum_alert: boolean;
+  portfolio_crowding_pct: number | null;
+  crowding_level: 'cool' | 'warm' | 'hot' | 'unknown';
+  holding_crowding: PaperHoldingCrowding[];
+  mean_pairwise_corr: number | null;
+  absorption_ratio: number | null;
+  absorption_zscore: number | null;
+  n_active_assets: number;
 }
 
 export interface PaperTrade {
@@ -538,7 +571,7 @@ export interface PaperPortfolio {
   holdings: PaperHolding[];
   recent_trades: PaperTrade[];
   curve: [string, number, number, number, number][]; // [date, total_value, strat_ret_pct, bench_ret_pct, dd_pct]
-  meta: Record<string, unknown>;
+  meta: Record<string, unknown> & { health?: PaperHealthReport };
   updated_at: string;
   created_at: string;
 }
@@ -566,6 +599,17 @@ export interface PaperCreateRequest {
   initial_cash: number;
   params?: Record<string, unknown>;
 }
+
+export interface PaperUpdateRequest {
+  name?: string;
+  strategy?: string;
+  benchmark?: string;
+  start_date?: string;
+  initial_cash?: number;
+  status?: 'active' | 'paused';
+  params?: Record<string, unknown>;
+}
+
 
 
 

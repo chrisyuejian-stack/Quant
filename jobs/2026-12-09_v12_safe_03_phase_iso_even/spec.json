@@ -1,0 +1,15 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "sector_schedule_mode": "iso_even"
+  },
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_safe_03_phase_iso_even",
+  "notes": "V1.2 Safe 相位边界核验：固定偶周双周调仓（iso_even），量化偶周采样上/下界"
+}

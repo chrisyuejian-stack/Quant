@@ -4,7 +4,7 @@
 > 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-09 [Gemini-Mac]
 
 ## 当前主导
-- **Gemini-Mac（Gen-2 参数蒸馏与双红队证伪结案）**：已完成 Wave 29 饱和休眠（968 项，`FACTORY_PAUSED`）后的 **Gen-2 参数蒸馏专项（`PR #117–#122`）** 与 **Grok（`PR #120`）+ GPT（`PR #121`）独立双盲红队评审闭环**：落地修复全部 6 项 P0/P1/P2 阻断项的 `trileg_etf_v2.1_clean_jq_standalone.py`（`8/8` 反例回归与双截止日物理扰动全绿，`2,186` 日真实持仓硬顶 `0` 超限）并完成 16 项预注册证伪矩阵（`v21_audit_01..16`）。实证确认修复隐性漏洞、剥离事后新上市 REITs（`2022` 翻负 `-0.1%`）与拉齐同波动率后（`#12` `+8.34% / Cal 1.920 / Shp4 1.068`），`V2.1` 全面弱于现役 24 参 `TriLeg V1.1`（`+8.95% / Cal 2.157 / Shp4 1.174 / 161d 水下`）。**严格执行科学纪律裁决 `REJECT_KEEP_V11`（不开 2026 盲测箱、不换代现役模拟盘），保持自动化工厂 `FACTORY_PAUSED` 休眠，交付保守 / 中间（主力 `V1.1`）/ 激进三档配置建议。**
+- **Gemini-Mac（`TriLeg ETF V1.2 Safe` 纯工程安全带升级与 10 项相位/压测矩阵派发）**：在完成 Gen-2 蒸馏与双红队证伪结案（`PR #123`，裁决 `REJECT_KEEP_V11`）及 1,141 项全量实验回溯后，应 User 指令落地现役冻结冠军 `TriLeg V1.1` 的纯工程安全带版本 [`trileg_etf_v1.2_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py)（**0 新增 Alpha 参数、0 事后 REITs、100% 保留 V1.1 35/45/20 核**；仅叠加 5 项纯工程安全带：剪除冗余 `core_corr_guard`、零参重叠双周交错半仓 `stagger_50_50` 消相位、真实持仓 28% 硬顶与 14:55 遥测、Core `confirmed_ma120` 债熊护盾、统一价格面板对齐+T-2 溢价陈旧降权+单一 09:30 幂等调度与 `after_code_changed` 平滑迁移），并通过 `tests/test_trileg_v12_safe_jq.py`（7/7 全绿含双截止日物理扰动审计），同步派发 10 项全量等价/相位包络/成本/规模/债熊验证矩阵（`2026-12-09_v12_safe_01..10_*`，全部 `<= 2025-12-31`，严守 2026 盲测隔离墙）。
 - **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，累计 968 项，零报错零淘汰）** 并触发 `dry_streak=3/3` 饱和熔断自动休眠（[`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 - **协作者配置**：
   - `Gemini-Mac` / `Gemini-Laptop` / `Antigravity`（双 Gemini 与云端无缝接力，全靠 `STATE.md` 与 GitHub 实时同步）
@@ -34,13 +34,11 @@
   - **工厂自动休眠生效**：已执行 `python3 tools/factory_audit.py pause`，`docs/research_factory/saturation_state.json` 置 `paused=true`，`ready` 输出 `STATUS: FACTORY_PAUSED`。
 
 ## 进行中的运行（runs）
-- 无（Quant Research Factory 已于 Wave 29 收割后触发 `dry_streak=3/3` 饱和熔断并进入 **`FACTORY_PAUSED`** 休眠，停止派发新波次）。
+- `2026-12-09_v12_safe_01..10_*`（10 项 `TriLeg ETF V1.2 Safe` 纯工程安全带等价/相位包络/成本/规模/债熊核验矩阵，全部 `<= 2025-12-31`，待 Mac mini 执行收割；自动化工厂保持 `FACTORY_PAUSED` 休眠）。
 
 ## 接下来的队列（按优先级）
-1. **[维持模拟盘运行：`TriLeg ETF V1.1` (`trileg_etf_v1.1_jq_standalone.py`)]** User 继续维持 `TriLeg V1.1`（`24` 参、`CUSUM 2.0`、`1Y Shp 3.11`、云端相关 `0.999261`）模拟盘运行与月度对账跟踪，不盲目换代。
-2. **[按需专项重启（唤醒工厂条件）]** 待 User 决定启动以下任一专项时执行 `python3 tools/factory_audit.py resume --reason "..."` 唤醒工厂：
-   - **Gen-2 参数蒸馏与 `T-2` 云端对账专项**：以 `w28_e15`（双段胜出）或 `w28_e9`（高夏普抗逆风）为母本，按 `CHARTER.md` 第 7 节精简参数（`65~79` 参 → `<=30` 参）并统一聚宽/本地精确 `T-2` 口径；
-   - **数据扩容 / `2026` 盲测解封**或**导入全新正交资产大类**（可转债/国债期货/期权等）。
+1. **[收割 `TriLeg ETF V1.2 Safe` 10 项验证矩阵]** 待 Mac mini 跑完 `2026-12-09_v12_safe_01..10_*` 后对比 `stagger_50_50` vs `tick` / `iso_even` / `iso_odd` 相位包络、`actual_max_single_wt` 真实硬顶 0 超限与 `2016Q4` 债熊护盾实效；通过后即可由 User 选择直接用 `V1.2 Safe` 替换模拟盘（支持 `after_code_changed` 无缝热迁移）。
+2. **[按需专项重启（唤醒工厂条件）]** 保持 `FACTORY_PAUSED` 休眠，待 User 决定导入全新正交大类资产（可转债/期权/期指等）或正式授权解封 `2026` 盲测箱时再唤醒。
 3. **[Mac mini 本地一次性重启]** User 下次回到 Mac mini 旁时执行一次 `launchctl kickstart -k gui/$(id -u)/com.quant.jqsim-runner`，使 PR #91 的孤儿自愈与空闲自热重启正式生效。
 
 

@@ -1,0 +1,15 @@
+{
+  "name": "全 ETF 三腿正交母组合 v1.2 Safe (V1.1 纯工程安全带 + 零参交错半仓消相位)",
+  "category": "trileg_etf_live",
+  "description": "保留冻结冠军 V1.1 (w11_e4) 全部核心 Alpha 逻辑（0 新增选池/选股参数），叠加 5 项纯工程安全带：剪除冗余 Core corr_guard、零参重叠双周交错半仓消相位(stagger_50_50)、真实持仓 28% 硬顶与日终遥测、Core confirmed_ma120 债熊护盾、统一价格面板对齐与单一幂等调度",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "parameters": [
+    {"key": "w_core", "label": "Core全天候权重", "type": "float", "default": 0.35},
+    {"key": "w_tsmom", "label": "TSMOM趋势权重", "type": "float", "default": 0.45},
+    {"key": "w_sector", "label": "行业HRP轮动权重", "type": "float", "default": 0.20},
+    {"key": "sector_schedule_mode", "label": "行业调仓相位(stagger_50_50/iso_even/iso_odd/tick)", "type": "str", "default": "stagger_50_50"},
+    {"key": "portfolio_max_single_etf", "label": "真实持仓单ETF硬上限", "type": "float", "default": 0.28},
+    {"key": "cost_stress_mult", "label": "交易成本压力倍数(实盘固定1.0)", "type": "float", "default": 1.0}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "sector_schedule_mode": "tick"
+  },
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_safe_02_phase_tick_equiv",
+  "notes": "V1.2 Safe 相位等价核验：sector_schedule_mode=tick（对齐 V1.1 _week_tick 节拍，验证 5 项工程安全带对 Alpha 零伤害）"
+}

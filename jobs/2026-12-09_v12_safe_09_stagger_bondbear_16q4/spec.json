@@ -1,0 +1,13 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2016-10-10",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_safe_09_stagger_bondbear_16q4",
+  "notes": "V1.2 Safe 2016Q4-2017 债熊黑天鹅起测压力测试（验证 Core confirmed_ma120 债熊护盾实效）"
+}

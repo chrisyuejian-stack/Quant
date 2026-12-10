@@ -1,0 +1,51 @@
+{
+  "name": "全 ETF 三腿正交母组合 v1.2.1 Agg (三方红队全闭环 · 激进档 10/60/30)",
+  "category": "trileg_etf_live",
+  "description": "全面闭环 Grok PR #131 + DeepSeek PR #132 + GPT PR #133 全部 P0/P1/P2 项（硬顶不吞清仓、显式档位热迁移、债熊无条件绕偏离带、TSMOM/Sector 最终权重层溢价降权、空半仓区分 None/{}、失败可重试、pandas 0.23 兼容）",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "parameters": [
+    {
+      "key": "w_core",
+      "label": "Core全天候权重",
+      "type": "float",
+      "default": 0.1
+    },
+    {
+      "key": "w_tsmom",
+      "label": "TSMOM趋势权重",
+      "type": "float",
+      "default": 0.6
+    },
+    {
+      "key": "w_sector",
+      "label": "行业HRP轮动权重",
+      "type": "float",
+      "default": 0.3
+    },
+    {
+      "key": "tsmom_target_vol",
+      "label": "TSMOM目标波动率",
+      "type": "float",
+      "default": 0.13
+    },
+    {
+      "key": "sector_port_vol_cap",
+      "label": "行业腿组合波动上限",
+      "type": "float",
+      "default": 0.12
+    },
+    {
+      "key": "portfolio_max_single_etf",
+      "label": "单ETF目标硬顶",
+      "type": "float",
+      "default": 0.28
+    },
+    {
+      "key": "cost_stress_mult",
+      "label": "交易成本压力倍数",
+      "type": "float",
+      "default": 1.0
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
-  "paused": false,
-  "paused_reason": "",
-  "paused_at": "",
+  "paused": true,
+  "paused_reason": "连续3波无实质净增益（w27,w28,w29，dry_streak=3/3），自动休眠等待新数据或新方向",
+  "paused_at": "2026-12-10T00:06:07Z",
   "unlock_after_wave": 15,
   "last_resume_reason": "Phase 3 正交资产(91只公募REITs + 48只全球原油/白银/印度/东南亚/沙特/港股红利/债梯)已在Mac mini验通上线(factor_overlay=full)，解锁全新正交矿脉"
 }

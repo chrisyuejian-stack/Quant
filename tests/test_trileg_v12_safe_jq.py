@@ -36,7 +36,7 @@ def test_zero_external_imports_pruned_corr_guard_and_exact_v11_pools():
         elif isinstance(node, ast.ImportFrom):
             assert not (node.module or '').startswith(('models', 'engine', 'tools', 'runner'))
         elif isinstance(node, ast.Attribute):
-            assert node.attr not in ('column_stack', 'core_corr_guard_mode', 'core_equity_only_corr_guard')
+            assert node.attr not in ('column_stack', 'core_corr_guard_mode', 'core_equity_only_corr_guard', 'to_numpy')
         elif isinstance(node, ast.Name):
             assert node.id not in ('column_stack', 'core_corr_guard_mode')
 
@@ -286,6 +286,9 @@ def test_v12_agg_defaults_pool_parity_and_audit():
     from tools.factory_audit import prefix_truncation_audit, static_audit_file
 
     agg_path = ROOT / 'track2_research' / 'ideas' / '006_trileg_etf_live' / 'trileg_etf_v1.2_agg_jq_standalone.py'
+    for node in ast.walk(ast.parse(agg_path.read_text(encoding='utf-8'))):
+        if isinstance(node, ast.Attribute):
+            assert node.attr not in ('column_stack', 'to_numpy')
     v11 = _load_mod(V11_PATH, 'trileg_v11_agg_ref')
     agg = _load_mod(agg_path, 'trileg_v12_agg_chk')
 

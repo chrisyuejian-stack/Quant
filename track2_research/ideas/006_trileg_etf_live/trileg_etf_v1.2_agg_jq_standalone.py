@@ -632,7 +632,7 @@ def _resolve_sector_park(rem, treasury_ok, gold_ok):
 
 
 def _calc_ewma_vol_ann(rets, vol_win=60):
-    clean = rets.replace([np.inf, -np.inf], np.nan).dropna().iloc[-vol_win:].to_numpy(dtype=float)
+    clean = np.asarray(rets.replace([np.inf, -np.inf], np.nan).dropna().iloc[-vol_win:].values, dtype=float)
     if len(clean) < 10:
         return 0.30
     t = len(clean)
@@ -702,7 +702,7 @@ def _align_price_returns_matrix(price_map, codes, window=60, min_common=20):
     n_common = int(len(rets))
     if n_common < min_common:
         return None, n_common
-    return rets.iloc[-window:].to_numpy(dtype=float), min(n_common, window)
+    return np.asarray(rets.iloc[-window:].values, dtype=float), min(n_common, window)
 
 
 def _safe_single_sigma(price_series, window=60, annualize=252.0, fallback=0.30):
@@ -713,7 +713,7 @@ def _safe_single_sigma(price_series, window=60, annualize=252.0, fallback=0.30):
     rets = clean_px.pct_change().replace([np.inf, -np.inf], np.nan).dropna().iloc[-window:]
     if len(rets) < 2:
         return float(fallback)
-    arr = rets.to_numpy(dtype=float)
+    arr = np.asarray(rets.values, dtype=float)
     if not np.all(np.isfinite(arr)):
         return float(fallback)
     sd = float(np.std(arr, ddof=1) * np.sqrt(annualize))

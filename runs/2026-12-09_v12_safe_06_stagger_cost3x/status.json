@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_safe_06_stagger_cost3x",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "70516be",
+  "updated_at": "2026-12-10T06:33:49Z",
+  "finished_at": "2026-12-10T06:33:49Z",
+  "elapsed_seconds": 17.79,
+  "total_return_pct": 97.7,
+  "max_drawdown_pct": -4.14
+}

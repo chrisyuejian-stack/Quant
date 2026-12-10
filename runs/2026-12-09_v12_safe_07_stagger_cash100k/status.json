@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_safe_07_stagger_cash100k",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "70516be",
+  "updated_at": "2026-12-10T06:34:14Z",
+  "finished_at": "2026-12-10T06:34:14Z",
+  "elapsed_seconds": 15.35,
+  "total_return_pct": 105.91,
+  "max_drawdown_pct": -4.08
+}

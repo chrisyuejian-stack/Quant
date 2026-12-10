@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_v12_safe_04_phase_iso_odd",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "70516be",
+  "updated_at": "2026-12-10T06:32:57Z",
+  "finished_at": "2026-12-10T06:32:57Z",
+  "elapsed_seconds": 10.51,
+  "total_return_pct": 101.97,
+  "max_drawdown_pct": -4.3
+}

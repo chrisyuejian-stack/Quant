@@ -34,10 +34,11 @@
   - **工厂自动休眠生效**：已执行 `python3 tools/factory_audit.py pause`，`docs/research_factory/saturation_state.json` 置 `paused=true`，`ready` 输出 `STATUS: FACTORY_PAUSED`。
 
 ## 进行中的运行（runs）
-- `2026-12-09_v12_safe_01..10_*`（10 项 `TriLeg ETF V1.2 Safe` 纯工程安全带等价/相位包络/成本/规模/债熊核验矩阵，全部 `<= 2025-12-31`，待 Mac mini 执行收割；自动化工厂保持 `FACTORY_PAUSED` 休眠）。
+- `2026-12-09_v12_safe_01..10_*`（10 项 `TriLeg ETF V1.2 Safe` 中间档纯工程安全带等价/相位包络/成本/规模/债熊核验矩阵，全部 `<= 2025-12-31`）；
+- `2026-12-09_v12_agg_01..10_*`（10 项基于同一 `TriLeg V1.2 Safe` 底座的**激进档纯风险预算前沿矩阵**：0 新增因子/0 事后 REITs，仅调节三腿配比与组合目标波动率，测试 `20/45/35`、`15/45/40`、`10/45/45`、`0/50/50`、`10/60/30`、`10/35/55`、`0/0/100` 及 `2x` 成本与 `2016Q4` 债熊，全部 `<= 2025-12-31`；自动化工厂保持 `FACTORY_PAUSED` 休眠）。
 
 ## 接下来的队列（按优先级）
-1. **[收割 `TriLeg ETF V1.2 Safe` 10 项验证矩阵]** 待 Mac mini 跑完 `2026-12-09_v12_safe_01..10_*` 后对比 `stagger_50_50` vs `tick` / `iso_even` / `iso_odd` 相位包络、`actual_max_single_wt` 真实硬顶 0 超限与 `2016Q4` 债熊护盾实效；通过后即可由 User 选择直接用 `V1.2 Safe` 替换模拟盘（支持 `after_code_changed` 无缝热迁移）。
+1. **[收割 `V1.2 Safe`（10 项）+ `V1.2 Aggressive` 前沿（10 项）并冻结三档实盘直贴版]** 待 Mac mini 跑完上述 20 项后，一并完成：① 中间档 `V1.2 Safe` 相位包络/真实硬顶/债熊验收；② 在激进档前沿中择优冻结唯一 `TriLeg ETF V1.2 Agg` 独立聚宽直贴文件，形成统一安全带底座的**保守 / 中间 / 激进**三档实盘体系。
 2. **[按需专项重启（唤醒工厂条件）]** 保持 `FACTORY_PAUSED` 休眠，待 User 决定导入全新正交大类资产（可转债/期权/期指等）或正式授权解封 `2026` 盲测箱时再唤醒。
 3. **[Mac mini 本地一次性重启]** User 下次回到 Mac mini 旁时执行一次 `launchctl kickstart -k gui/$(id -u)/com.quant.jqsim-runner`，使 PR #91 的孤儿自愈与空闲自热重启正式生效。
 

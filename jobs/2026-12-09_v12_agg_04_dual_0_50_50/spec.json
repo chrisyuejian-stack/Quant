@@ -1,0 +1,20 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.0,
+    "w_tsmom": 0.5,
+    "w_sector": 0.5,
+    "tsmom_target_vol": 0.12,
+    "sector_port_vol_cap": 0.14,
+    "sector_vol_cap": 0.24
+  },
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_agg_04_dual_0_50_50",
+  "notes": "V1.2 Safe 激进档前沿 #04：纯双引擎 0/50/50（去Core压舱石，纯TSMOM趋势+行业HRP交错半仓）"
+}

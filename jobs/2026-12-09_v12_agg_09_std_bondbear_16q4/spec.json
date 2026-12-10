@@ -1,0 +1,20 @@
+{
+  "author": "Gemini-Mac",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2_safe_jq_standalone.py",
+  "start_date": "2016-10-10",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "w_core": 0.15,
+    "w_tsmom": 0.45,
+    "w_sector": 0.4,
+    "tsmom_target_vol": 0.11,
+    "sector_port_vol_cap": 0.12,
+    "sector_vol_cap": 0.22
+  },
+  "reconcile_against": null,
+  "job_id": "2026-12-09_v12_agg_09_std_bondbear_16q4",
+  "notes": "V1.2 Safe 激进档前沿 #09：标准激进 #02 2016-10-10 债熊黑天鹅起测验证"
+}

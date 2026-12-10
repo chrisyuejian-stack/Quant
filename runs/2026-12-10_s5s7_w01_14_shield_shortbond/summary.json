@@ -1,0 +1,141 @@
+{
+  "total_return_pct": -34.25,
+  "benchmark_return_pct": -10.55,
+  "excess_return_pct": -26.49,
+  "annualized_return_pct": -4.57,
+  "max_drawdown_pct": -45.71,
+  "max_drawdown_date": "2020-02-04",
+  "calmar_ratio": -0.1,
+  "max_underwater_days": 2135,
+  "sharpe_rf0": -0.326,
+  "sharpe_rf04": -0.656,
+  "final_value": 164383.75,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": -23.25,
+      "benchmark_pct": -17.35,
+      "excess_pct": -5.9,
+      "max_dd_pct": -24.49
+    },
+    "2018": {
+      "strategy_pct": -5.55,
+      "benchmark_pct": -36.87,
+      "excess_pct": 31.32,
+      "max_dd_pct": -15.93
+    },
+    "2019": {
+      "strategy_pct": -12.91,
+      "benchmark_pct": 25.67,
+      "excess_pct": -38.58,
+      "max_dd_pct": -25.45
+    },
+    "2020": {
+      "strategy_pct": -4.13,
+      "benchmark_pct": 19.39,
+      "excess_pct": -23.52,
+      "max_dd_pct": -17.05
+    },
+    "2021": {
+      "strategy_pct": -0.79,
+      "benchmark_pct": 20.52,
+      "excess_pct": -21.31,
+      "max_dd_pct": -11.94
+    },
+    "2022": {
+      "strategy_pct": 2.74,
+      "benchmark_pct": -21.58,
+      "excess_pct": 24.32,
+      "max_dd_pct": -0.24
+    },
+    "2023": {
+      "strategy_pct": 1.87,
+      "benchmark_pct": -6.28,
+      "excess_pct": 8.15,
+      "max_dd_pct": -1.08
+    },
+    "2024": {
+      "strategy_pct": 1.39,
+      "benchmark_pct": 1.2,
+      "excess_pct": 0.2,
+      "max_dd_pct": -0.43
+    },
+    "2025": {
+      "strategy_pct": 3.2,
+      "benchmark_pct": 27.49,
+      "excess_pct": -24.28,
+      "max_dd_pct": -1.02
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 2.74,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -1.08
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 3.76,
+      "benchmark_pct": 69.96,
+      "max_dd_pct": -1.02
+    }
+  },
+  "trades": {
+    "count": 1298,
+    "total_fee": 11630.62,
+    "realized_pnl": -89896.78,
+    "buy_count": 656,
+    "sell_count": 642,
+    "error_count": 415,
+    "warn_count": 55
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/008_s5s7_smallcap_alpha/s5s7_smallcap_alpha_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "csi500_1000",
+    "min_avg_money_20": 3000.0,
+    "exclude_st": true,
+    "w_reversal": 0.5,
+    "w_turnover": 0.5,
+    "reversal_lookback": 20,
+    "top_k": 20,
+    "weight_mode": "equal",
+    "max_single_weight": 0.1,
+    "shield_mode": "ma120_shortbond",
+    "mkt_ma_window": 120,
+    "cost_stress_mult": 1.0
+  },
+  "elapsed_seconds": 6.37,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "strategy_meta": {
+    "name": "S5/S7 小盘反转+低换手 独立策略 v1",
+    "category": "s5s7_smallcap_alpha"
+  },
+  "job_id": "2026-12-10_s5s7_w01_14_shield_shortbond",
+  "code_sha": "fec1046",
+  "author": "DeepSeek",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

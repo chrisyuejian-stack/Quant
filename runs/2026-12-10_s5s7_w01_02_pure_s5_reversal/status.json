@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-10_s5s7_w01_02_pure_s5_reversal",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "fec1046",
+  "updated_at": "2026-12-10T14:42:35Z",
+  "finished_at": "2026-12-10T14:42:35Z",
+  "elapsed_seconds": 6.34,
+  "total_return_pct": 11.39,
+  "max_drawdown_pct": -3.2
+}

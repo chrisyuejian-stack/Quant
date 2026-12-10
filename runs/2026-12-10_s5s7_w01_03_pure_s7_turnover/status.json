@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-10_s5s7_w01_03_pure_s7_turnover",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "fec1046",
+  "updated_at": "2026-12-10T14:42:49Z",
+  "finished_at": "2026-12-10T14:42:49Z",
+  "elapsed_seconds": 6.21,
+  "total_return_pct": 18.89,
+  "max_drawdown_pct": -0.92
+}

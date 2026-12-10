@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-10_s5s7_w01_14_shield_shortbond",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "fec1046",
+  "updated_at": "2026-12-10T14:45:10Z",
+  "finished_at": "2026-12-10T14:45:10Z",
+  "elapsed_seconds": 6.37,
+  "total_return_pct": -34.25,
+  "max_drawdown_pct": -45.71
+}

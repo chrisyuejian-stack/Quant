@@ -1,0 +1,15 @@
+{
+  "name": "全 ETF 三腿正交母组合 Gen-2 蒸馏精简版 (TriLeg V2 Distilled)",
+  "category": "trileg_etf_gen2",
+  "description": "从 w28_e15 经反向单变量减法消融蒸馏出的 <=26 参红队合规零依赖聚宽直贴单文件：零相位周频迟滞(hb=0.35, band=0.12) + 行业成交额拥挤衰减(85%, 0.6x) + Core 债熊护盾(confirmed_ma120) + 全组合单ETF硬顶28% + 严格日期对齐 + 精确 T-2 溢价",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "parameters": [
+    {"key": "w_core", "label": "Core全天候权重", "type": "float", "default": 0.35},
+    {"key": "w_tsmom", "label": "TSMOM趋势权重", "type": "float", "default": 0.40},
+    {"key": "w_sector", "label": "行业HRP轮动权重", "type": "float", "default": 0.25},
+    {"key": "portfolio_max_single_etf", "label": "组合单ETF硬上限", "type": "float", "default": 0.28},
+    {"key": "id_tilt_strength", "label": "信息离散度ID滤波强度(0=关,0.35=开)", "type": "float", "default": 0.35},
+    {"key": "cost_stress_mult", "label": "交易成本压力倍数(实盘固定1.0)", "type": "float", "default": 1.0}
+  ]
+}

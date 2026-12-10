@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_04_drop_sector_ar_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:39:39Z",
+  "finished_at": "2026-12-10T02:39:39Z",
+  "elapsed_seconds": 23.18,
+  "total_return_pct": 138.65,
+  "max_drawdown_pct": -4.92
+}

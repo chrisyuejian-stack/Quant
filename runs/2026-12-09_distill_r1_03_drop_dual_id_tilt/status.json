@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_03_drop_dual_id_tilt",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:39:08Z",
+  "finished_at": "2026-12-10T02:39:08Z",
+  "elapsed_seconds": 37.06,
+  "total_return_pct": 135.64,
+  "max_drawdown_pct": -4.88
+}

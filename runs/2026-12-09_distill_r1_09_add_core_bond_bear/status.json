@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_09_add_core_bond_bear",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:43:13Z",
+  "finished_at": "2026-12-10T02:43:13Z",
+  "elapsed_seconds": 38.05,
+  "total_return_pct": 139.29,
+  "max_drawdown_pct": -4.92
+}

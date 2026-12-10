@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_05_drop_sector_vol_shock",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:40:23Z",
+  "finished_at": "2026-12-10T02:40:23Z",
+  "elapsed_seconds": 37.27,
+  "total_return_pct": 138.7,
+  "max_drawdown_pct": -4.92
+}

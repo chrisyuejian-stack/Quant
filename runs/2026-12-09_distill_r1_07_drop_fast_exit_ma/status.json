@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_07_drop_fast_exit_ma",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:41:47Z",
+  "finished_at": "2026-12-10T02:41:47Z",
+  "elapsed_seconds": 37.34,
+  "total_return_pct": 136.33,
+  "max_drawdown_pct": -4.92
+}

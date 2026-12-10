@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_02_drop_leg_tilt",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:38:24Z",
+  "finished_at": "2026-12-10T02:38:24Z",
+  "elapsed_seconds": 33.55,
+  "total_return_pct": 132.7,
+  "max_drawdown_pct": -4.76
+}

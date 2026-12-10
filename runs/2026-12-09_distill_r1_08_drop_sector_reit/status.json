@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_08_drop_sector_reit",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:42:26Z",
+  "finished_at": "2026-12-10T02:42:26Z",
+  "elapsed_seconds": 32.97,
+  "total_return_pct": 128.52,
+  "max_drawdown_pct": -4.92
+}

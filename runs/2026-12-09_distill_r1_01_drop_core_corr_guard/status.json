@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_01_drop_core_corr_guard",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:37:43Z",
+  "finished_at": "2026-12-10T02:37:43Z",
+  "elapsed_seconds": 39.78,
+  "total_return_pct": 139.63,
+  "max_drawdown_pct": -4.92
+}

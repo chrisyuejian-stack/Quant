@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-09_distill_r1_06_drop_sector_crowding",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 98085,
+  "code_sha": "36cf374",
+  "updated_at": "2026-12-10T02:41:03Z",
+  "finished_at": "2026-12-10T02:41:03Z",
+  "elapsed_seconds": 32.33,
+  "total_return_pct": 124.08,
+  "max_drawdown_pct": -5.25
+}

@@ -205,6 +205,7 @@ def _compute_signals(context):
     fdf = pd.DataFrame(rows).set_index('code')
 
     # S7 低换手：per-stock turnover_ratio（T-1 valuation）
+    fdf['turnover_ratio'] = np.nan
     try:
         val = get_valuation(list(fdf.index), end_date=context.previous_date, count=1,
                             fields=['turnover_ratio'])
@@ -212,7 +213,13 @@ def _compute_signals(context):
             val = val.drop_duplicates('code').set_index('code')
             fdf['turnover_ratio'] = val['turnover_ratio']
     except Exception:
-        fdf['turnover_ratio'] = np.nan
+        pass
+    # 缺失换手率填中位数（中性），不整只剔除，避免数据缺口把股票池清空
+    med = fdf['turnover_ratio'].median()
+    if pd.notna(med):
+        fdf['turnover_ratio'] = fdf['turnover_ratio'].fillna(med)
+    else:
+        fdf['turnover_ratio'] = fdf['turnover_ratio'].fillna(0.0)
 
     fdf['score_reversal'] = _zscore_winsorize(fdf['ret']) * -1.0          # S5：超跌反转
     fdf['score_turnover'] = _zscore_winsorize(fdf['turnover_ratio']) * -1.0  # S7：低换手
@@ -271,26 +278,49 @@ def on_monthly(context):
     targets = {c: w for c in sel.index}
 
     tot = sum(targets.values())
-    if tot > 0:
+    if tot > 0.98:
         sc = 0.98 / tot
         targets = {c: v * sc for c, v in targets.items()}
 
-    held = {pos.security: pos for pos in context.portfolio.positions.values() if pos.total_amount > 0}
-    for c, pos in held.items():
-        if c not in targets and not c.startswith(('511', '518')):
+    cur_vals = {pos.security: float(pos.value) for pos in context.portfolio.positions.values() if pos.total_amount > 0}
+
+    # 1) 卖出不再持有的（先卖，释放现金）
+    for c, pos in context.portfolio.positions.items():
+        if pos.total_amount > 0 and c not in targets and not c.startswith(('511', '518')):
             try:
                 order_target_value(c, 0)
             except Exception:
                 pass
 
+    # 2) 卖出超配的目标股（先卖，释放现金）
     for c, tw in targets.items():
-        try:
-            order_target_value(c, total_val * tw)
-        except Exception:
-            pass
+        tv = total_val * tw
+        if cur_vals.get(c, 0.0) > tv * 1.05:  # 超配 5% 才动，避免来回摩擦
+            try:
+                order_target_value(c, tv)
+            except Exception:
+                pass
 
-    rem = max(0.0, total_val * 0.98 - sum(targets.values()) * total_val)
-    if rem > 1000.0:
+    # 3) 买入低配的目标股（后买，用实际可用现金做预算缩放）
+    avail = float(context.portfolio.available_cash)
+    under = [(c, tw) for c, tw in targets.items() if cur_vals.get(c, 0.0) < total_val * tw * 0.95]
+    buy_total = sum(total_val * tw - cur_vals.get(c, 0.0) for c, tw in under)
+    if under and buy_total > 0 and avail > 1000.0:
+        budget = avail * 0.98
+        scale = min(1.0, budget / buy_total)
+        for c, tw in under:
+            cv = cur_vals.get(c, 0.0)
+            target_val = cv + (total_val * tw - cv) * scale
+            if target_val - cv < 500.0:  # 最小交易额守卫，避免碎单
+                continue
+            try:
+                order_target_value(c, target_val)
+            except Exception:
+                pass
+
+    # 4) 余量现金停泊
+    rem = float(context.portfolio.available_cash)
+    if rem > 2000.0:
         try:
             order_target_value(CASH, rem)
         except Exception:

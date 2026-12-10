@@ -22,7 +22,7 @@ binding = "ARTIFACTS_BUCKET"
 bucket_name = "quant-artifacts"
 
 [triggers]
-crons = ["*/2 * * * *"]
+crons = ["*/15 * * * *"]
 
 [vars]
 GITHUB_REPO = "chrisyuejian-stack/Quant"

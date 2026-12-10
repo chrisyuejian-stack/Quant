@@ -1,0 +1,111 @@
+{
+  "total_return_pct": -0.01,
+  "benchmark_return_pct": -21.63,
+  "excess_return_pct": 27.59,
+  "annualized_return_pct": -0.01,
+  "max_drawdown_pct": -2.18,
+  "max_drawdown_date": "2022-03-15",
+  "calmar_ratio": -0.005,
+  "max_underwater_days": 139,
+  "sharpe_rf0": 0.015,
+  "sharpe_rf04": -1.102,
+  "final_value": 249971.75,
+  "trading_days": 242,
+  "annual": {
+    "2022": {
+      "strategy_pct": -0.01,
+      "benchmark_pct": -21.63,
+      "excess_pct": 21.62,
+      "max_dd_pct": -2.18
+    }
+  },
+  "segments": {},
+  "trades": {
+    "count": 166,
+    "total_fee": 109.15,
+    "realized_pnl": -6511.6,
+    "buy_count": 92,
+    "sell_count": 74,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py",
+  "start_date": "2022-01-04",
+  "end_date": "2022-12-30",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 2.13,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1.2.1 Safe (三方红队全闭环 · 聚宽零依赖)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-10_ds_stag_2022_safe",
+  "code_sha": "f3b6679",
+  "author": "DeepSeek",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

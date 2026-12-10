@@ -1,0 +1,126 @@
+{
+  "total_return_pct": 5.6,
+  "benchmark_return_pct": 18.47,
+  "excess_return_pct": -10.86,
+  "annualized_return_pct": 18.09,
+  "max_drawdown_pct": -1.52,
+  "max_drawdown_date": "2024-11-15",
+  "calmar_ratio": 11.926,
+  "max_underwater_days": 17,
+  "sharpe_rf0": 3.557,
+  "sharpe_rf04": 2.707,
+  "final_value": 264010.75,
+  "trading_days": 80,
+  "annual": {
+    "2024": {
+      "strategy_pct": 5.6,
+      "benchmark_pct": 18.47,
+      "excess_pct": -12.87,
+      "max_dd_pct": -1.52
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2024-09-02",
+      "end": "2024-09-12",
+      "strategy_pct": 0.45,
+      "benchmark_pct": -4.48,
+      "max_dd_pct": -0.25
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2024-12-31",
+      "strategy_pct": 5.14,
+      "benchmark_pct": 24.03,
+      "max_dd_pct": -1.52
+    }
+  },
+  "trades": {
+    "count": 64,
+    "total_fee": 75.17,
+    "realized_pnl": 7348.37,
+    "buy_count": 39,
+    "sell_count": 25,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py",
+  "start_date": "2024-09-02",
+  "end_date": "2024-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "elapsed_seconds": 1.25,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "Core全天候": [
+      "510300.XSHG",
+      "510500.XSHG",
+      "510880.XSHG",
+      "511260.XSHG",
+      "511010.XSHG",
+      "518880.XSHG",
+      "513500.XSHG",
+      "513100.XSHG"
+    ],
+    "TSMOM信用商品": [
+      "511220.XSHG",
+      "511090.XSHG",
+      "159985.XSHE",
+      "159980.XSHE",
+      "159981.XSHE",
+      "513520.XSHG",
+      "513030.XSHG"
+    ],
+    "行业HRP轮动": [
+      "512800.XSHG",
+      "159928.XSHE",
+      "512480.XSHG",
+      "159995.XSHE",
+      "515880.XSHG",
+      "159992.XSHE",
+      "512010.XSHG",
+      "512170.XSHG",
+      "512660.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512400.XSHG",
+      "515220.XSHG",
+      "159611.XSHE",
+      "512880.XSHG",
+      "512980.XSHG",
+      "512690.XSHG",
+      "512200.XSHG",
+      "510880.XSHG"
+    ],
+    "短融现金池": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "全 ETF 三腿正交母组合 v1.2.1 Agg (激进档 10/60/30 · 三方红队全闭环 · 聚宽零依赖)",
+    "category": "trileg_etf_live"
+  },
+  "job_id": "2026-12-10_ds_rot_2024_agg",
+  "code_sha": "f3b6679",
+  "author": "DeepSeek",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

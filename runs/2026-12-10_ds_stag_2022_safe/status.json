@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-10_ds_stag_2022_safe",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "f3b6679",
+  "updated_at": "2026-12-10T10:40:37Z",
+  "finished_at": "2026-12-10T10:40:37Z",
+  "elapsed_seconds": 2.13,
+  "total_return_pct": -0.01,
+  "max_drawdown_pct": -2.18
+}

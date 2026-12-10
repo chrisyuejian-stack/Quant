@@ -1,0 +1,51 @@
+{
+  "name": "全 ETF 三腿正交母组合 v1.2 Agg (激进档 10/60/30 · V1.2 Safe 同底座安全带)",
+  "category": "trileg_etf_live",
+  "description": "激进档官方定稿（前沿优胜 #05：9年 +10.31% / -6.07% / Cal 1.70 / Shp4 1.06 / 8/9 正年）：与 V1.2 Safe 100% 共享同一红队安全带底座（0 新增因子、0 事后 REITs、交错半仓 + 28% 真实持仓硬顶 + 债熊护盾），仅将三腿风险预算调至 10% Core / 60% TSMOM(tv=13%) / 30% Sector(pvol=12%/vcap=22%)",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "parameters": [
+    {
+      "key": "w_core",
+      "label": "Core全天候权重",
+      "type": "float",
+      "default": 0.1
+    },
+    {
+      "key": "w_tsmom",
+      "label": "TSMOM趋势权重",
+      "type": "float",
+      "default": 0.6
+    },
+    {
+      "key": "w_sector",
+      "label": "行业HRP轮动权重",
+      "type": "float",
+      "default": 0.3
+    },
+    {
+      "key": "tsmom_target_vol",
+      "label": "TSMOM目标波动率",
+      "type": "float",
+      "default": 0.13
+    },
+    {
+      "key": "sector_port_vol_cap",
+      "label": "行业腿组合波动上限",
+      "type": "float",
+      "default": 0.12
+    },
+    {
+      "key": "portfolio_max_single_etf",
+      "label": "真实持仓单ETF硬上限",
+      "type": "float",
+      "default": 0.28
+    },
+    {
+      "key": "cost_stress_mult",
+      "label": "交易成本压力倍数(实盘固定1.0)",
+      "type": "float",
+      "default": 1.0
+    }
+  ]
+}

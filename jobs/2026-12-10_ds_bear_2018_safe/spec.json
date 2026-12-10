@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-10_ds_bear_2018_safe",
+  "author": "DeepSeek",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py",
+  "start_date": "2018-01-02",
+  "end_date": "2018-12-28",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[DeepSeek 坏政体独立压测] SAFE 单边熊+多次假反弹（假设2：趋势/行业动量反复扫损）"
+}

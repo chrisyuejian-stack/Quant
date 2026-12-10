@@ -1,0 +1,13 @@
+{
+  "job_id": "2026-12-10_rf_vault_08_safe_2026",
+  "author": "DeepSeek",
+  "strategy": "track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py",
+  "start_date": "2026-01-05",
+  "end_date": "2026-12-07",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {},
+  "reconcile_against": null,
+  "notes": "[RF Vault Gen-1 | User已授权] V1.2.1 Safe 2026 全新25万现金建仓盲考（样本外）"
+}

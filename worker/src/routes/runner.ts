@@ -488,7 +488,7 @@ runner.post("/paper/portfolios/:id/snapshot", async (c) => {
         b.strategy_version ?? "",
         b.benchmark ?? "000300.XSHG",
         b.start_date,
-        b.initial_cash ?? 250000,
+        b.initial_cash ?? 100000,
         JSON.stringify(b.params ?? {}),
         b.last_trade_date,
         b.total_value,
@@ -514,6 +514,7 @@ runner.post("/paper/portfolios/:id/snapshot", async (c) => {
     await c.env.DB.prepare(
       `UPDATE paper_portfolios SET
         strategy_version=COALESCE(NULLIF(?,''), strategy_version),
+        initial_cash=COALESCE(?, initial_cash),
         params_json=CASE WHEN ? IS NOT NULL THEN ? ELSE params_json END,
         last_trade_date=?,
         total_value=?,
@@ -536,6 +537,7 @@ runner.post("/paper/portfolios/:id/snapshot", async (c) => {
     )
       .bind(
         b.strategy_version ?? "",
+        b.initial_cash ?? null,
         b.params ? JSON.stringify(b.params) : null,
         b.params ? JSON.stringify(b.params) : null,
         b.last_trade_date,
@@ -561,3 +563,4 @@ runner.post("/paper/portfolios/:id/snapshot", async (c) => {
   }
   return c.json({ ok: true, portfolio_id: pid, last_trade_date: b.last_trade_date, updated_at: t });
 });
+

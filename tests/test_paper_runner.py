@@ -201,4 +201,85 @@ def test_sync_paper_portfolios_seeds_defaults_when_empty(monkeypatch):
     )
     assert res['ok'] is True
     assert res['synced'] == [p['portfolio_id'] for p in DEFAULT_PAPER_PORTFOLIOS]
+    assert all(p['initial_cash'] == 100000.0 for p in DEFAULT_PAPER_PORTFOLIOS)
     assert cf.upload_paper_snapshot.call_count == len(DEFAULT_PAPER_PORTFOLIOS)
+
+
+def test_health_and_crowding_monitor_and_set_cash_override(monkeypatch):
+    from runner.paper_runner import compute_paper_health_and_crowding
+
+    # Build 65-day steady upward curve (green health)
+    curve_ok = []
+    val = 100000.0
+    for i in range(65):
+        val *= 1.001
+        d = f'2026-01-{(i % 28) + 1:02d}'
+        curve_ok.append([d, round(val, 2), round((val / 100000.0 - 1) * 100, 3), 0.5, 0.0])
+
+    # Mock market crowding as calm (55%) -> GREEN
+    monkeypatch.setattr(
+        'runner.paper_runner._extract_market_crowding_and_absorption',
+        lambda *a, **kw: {
+            'portfolio_crowding_pct': 55.0,
+            'crowding_level': 'cool',
+            'holding_crowding': [{'code': '518880.XSHG', 'name': '黄金ETF', 'weight_pct': 25.0, 'crowding_pct': 55.0, 'level': 'cool'}],
+            'mean_pairwise_corr': 0.18,
+            'absorption_ratio': 0.42,
+            'absorption_zscore': 0.35,
+            'n_active_assets': 4,
+        },
+    )
+    h_green = compute_paper_health_and_crowding(
+        curve=curve_ok,
+        holdings=[{'code': '518880.XSHG', 'name': '黄金ETF', 'weight_pct': 25.0, 'over_cap': False}],
+        data_dir=None,
+        last_trade_date='2026-04-10',
+        strategy_rel='trileg_etf_v1.2.1_agg_jq_standalone.py',
+    )
+    assert h_green['status'] == 'green'
+    assert h_green['score'] == 100
+    assert h_green['portfolio_crowding_pct'] == 55.0
+    assert h_green['absorption_ratio'] == 0.42
+
+    # Mock hot crowding (93%) + high correlation (0.68) -> YELLOW/RED warning
+    monkeypatch.setattr(
+        'runner.paper_runner._extract_market_crowding_and_absorption',
+        lambda *a, **kw: {
+            'portfolio_crowding_pct': 93.0,
+            'crowding_level': 'hot',
+            'holding_crowding': [{'code': '518880.XSHG', 'name': '黄金ETF', 'weight_pct': 29.0, 'crowding_pct': 93.0, 'level': 'hot'}],
+            'mean_pairwise_corr': 0.68,
+            'absorption_ratio': 0.78,
+            'absorption_zscore': 2.3,
+            'n_active_assets': 4,
+        },
+    )
+    h_warn = compute_paper_health_and_crowding(
+        curve=curve_ok,
+        holdings=[{'code': '518880.XSHG', 'name': '黄金ETF', 'weight_pct': 29.0, 'over_cap': True}],
+        data_dir=None,
+        last_trade_date='2026-04-10',
+        strategy_rel='trileg_etf_v1.2.1_agg_jq_standalone.py',
+    )
+    assert h_warn['status'] in ('yellow', 'red')
+    assert h_warn['score'] < 60
+    assert any('拥挤度' in r for r in h_warn['reasons'])
+    assert any('相关性' in r for r in h_warn['reasons'])
+
+    # Test override_initial_cash=100000 in sync_paper_portfolios
+    cf = CFClient(api_base='https://quant.test', runner_token='tok_123', runner_id='mac-1')
+    cf.list_paper_portfolios = MagicMock(return_value=[
+        {'portfolio_id': 'paper_v121_agg_250k', 'name': 'Agg', 'strategy': 's.py', 'start_date': '2026-01-05', 'initial_cash': 250000.0},
+    ])
+    cf.upload_paper_snapshot = MagicMock(return_value=True)
+    seen_cash = []
+
+    def fake_run(spec, **kw):
+        seen_cash.append(spec['initial_cash'])
+        return {'last_trade_date': '2026-12-10', 'total_value': 105000.0, 'total_return_pct': 5.0, 'max_drawdown_pct': -1.0, 'holdings': [], 'meta': {'health': h_green}}
+
+    monkeypatch.setattr('runner.paper_runner.run_single_paper_portfolio', fake_run)
+    res = sync_paper_portfolios(data_dir='/tmp', cf=cf, latest_date='2026-12-10', override_initial_cash=100000.0)
+    assert res['ok'] is True
+    assert seen_cash == [100000.0]
+

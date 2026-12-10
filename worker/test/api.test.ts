@@ -1310,12 +1310,40 @@ describe("comparison, filtering and webhook", () => {
     expect(detailRes.portfolio.recent_trades).toHaveLength(1);
     expect(detailRes.portfolio.curve).toHaveLength(2);
 
-    // 5. Public refresh button re-queues pending_paper_ids; PATCH pauses/renames; DELETE removes
+    // 5. Public refresh button re-queues pending_paper_ids; PATCH edits capital/start_date/status & auto-triggers refresh
     expect((await req("/paper/portfolios/paper_v121_agg_test/refresh", "POST")).status).toBe(200);
     const hb3 = await json(
       await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
     );
     expect(hb3.pending_paper_ids).toEqual(["paper_v121_agg_test"]);
+
+    // Clear refresh via snapshot, then edit initial_cash 250000 -> 100000 & start_date -> must auto-trigger refresh!
+    await req(
+      "/runner/paper/portfolios/paper_v121_agg_test/snapshot",
+      "POST",
+      {
+        last_trade_date: "2026-12-09",
+        total_value: 274500.5,
+        cash: 12500.5,
+        total_return_pct: 9.8,
+      },
+      true,
+    );
+    const edited = await json(
+      await req("/paper/portfolios/paper_v121_agg_test", "PATCH", {
+        name: "TriLeg V1.2.1 Agg (10万)",
+        initial_cash: 100000,
+        start_date: "2026-02-01",
+      }),
+    );
+    expect(edited.refresh_triggered).toBe(true);
+    expect(edited.portfolio.initial_cash).toBe(100000);
+    expect(edited.portfolio.start_date).toBe("2026-02-01");
+    expect(edited.portfolio.meta.refresh_requested).toBe(true);
+    const hb3b = await json(
+      await req("/runner/heartbeat", "POST", { runner_id: "mac-paper", status: "idle" }, true),
+    );
+    expect(hb3b.pending_paper_ids).toEqual(["paper_v121_agg_test"]);
 
     const patched = await json(
       await req("/paper/portfolios/paper_v121_agg_test", "PATCH", {

@@ -1,0 +1,11 @@
+{
+  "job_id": "2026-12-10_s5s7_w01fix_03_pure_s7",
+  "status": "failed",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 87412,
+  "code_sha": "14eb25d",
+  "updated_at": "2026-12-10T15:07:49Z",
+  "finished_at": "2026-12-10T15:07:49Z",
+  "error": "dictionary changed size during iteration",
+  "traceback": "Traceback (most recent call last):\n  File \"/Users/chrisyuejianchen/jqsim/Quant/runner/mac_runner.py\", line 698, in execute_job\n    summary = run_backtest(\n        strategy_path=strategy_abs,\n    ...<10 lines>...\n        should_cancel=lambda: reporter.cancel_requested or _is_locally_cancelled(local_queue_dir, job_id),\n    )\n  File \"/Users/chrisyuejianchen/jqsim/Quant/engine/backtester.py\", line 348, in run_backtest\n    func(rt.context)\n    ~~~~^^^^^^^^^^^^\n  File \"/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/008_s5s7_smallcap_alpha/s5s7_smallcap_alpha_v1.py\", line 288, in on_monthly\n    for c, pos in context.portfolio.positions.items():\n                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\nRuntimeError: dictionary changed size during iteration\n"
+}

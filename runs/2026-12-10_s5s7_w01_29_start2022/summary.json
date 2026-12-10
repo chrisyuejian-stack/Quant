@@ -1,0 +1,111 @@
+{
+  "total_return_pct": -5.34,
+  "benchmark_return_pct": -5.18,
+  "excess_return_pct": -0.17,
+  "annualized_return_pct": -1.37,
+  "max_drawdown_pct": -10.96,
+  "max_drawdown_date": "2022-01-28",
+  "calmar_ratio": -0.125,
+  "max_underwater_days": 969,
+  "sharpe_rf0": -0.388,
+  "sharpe_rf04": -1.561,
+  "final_value": 236641.0,
+  "trading_days": 969,
+  "annual": {
+    "2022": {
+      "strategy_pct": -8.29,
+      "benchmark_pct": -21.58,
+      "excess_pct": 13.29,
+      "max_dd_pct": -10.96
+    },
+    "2023": {
+      "strategy_pct": 1.05,
+      "benchmark_pct": -6.28,
+      "excess_pct": 7.33,
+      "max_dd_pct": -0.42
+    },
+    "2024": {
+      "strategy_pct": 0.41,
+      "benchmark_pct": 1.2,
+      "excess_pct": -0.78,
+      "max_dd_pct": -1.27
+    },
+    "2025": {
+      "strategy_pct": 1.72,
+      "benchmark_pct": 27.49,
+      "excess_pct": -25.77,
+      "max_dd_pct": -1.88
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 1.21,
+      "benchmark_pct": -28.86,
+      "max_dd_pct": -0.89
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 1.98,
+      "benchmark_pct": 69.96,
+      "max_dd_pct": -1.88
+    }
+  },
+  "trades": {
+    "count": 129,
+    "total_fee": 1110.0,
+    "realized_pnl": -25735.4,
+    "buy_count": 66,
+    "sell_count": 63,
+    "error_count": 377,
+    "warn_count": 5
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/008_s5s7_smallcap_alpha/s5s7_smallcap_alpha_v1.py",
+  "start_date": "2022-01-04",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000852.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "universe_mode": "csi500_1000",
+    "min_avg_money_20": 3000.0,
+    "exclude_st": true,
+    "w_reversal": 0.5,
+    "w_turnover": 0.5,
+    "reversal_lookback": 20,
+    "top_k": 20,
+    "weight_mode": "equal",
+    "max_single_weight": 0.1,
+    "shield_mode": "ma120_cash",
+    "mkt_ma_window": 120,
+    "cost_stress_mult": 1.0
+  },
+  "elapsed_seconds": 2.89,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "strategy_meta": {
+    "name": "S5/S7 小盘反转+低换手 独立策略 v1",
+    "category": "s5s7_smallcap_alpha"
+  },
+  "job_id": "2026-12-10_s5s7_w01_29_start2022",
+  "code_sha": "7b597b1",
+  "author": "DeepSeek",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

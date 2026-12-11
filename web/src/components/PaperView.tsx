@@ -3,6 +3,9 @@ import type { EChartsOption } from 'echarts';
 import {
   Activity,
   AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  ClipboardList,
   Flame,
   Gauge,
   HeartPulse,
@@ -30,6 +33,8 @@ import {
 } from '../api/client';
 import type {
   LiveQuote,
+  NextOpenPreview,
+  PaperDataIndependence,
   PaperHealthReport,
   PaperHolding,
   PaperPortfolio,
@@ -148,6 +153,8 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
 
   const [refreshing, setRefreshing] = useState(false);
   const [showAllParams, setShowAllParams] = useState(false);
+  const [showPreviewLogs, setShowPreviewLogs] = useState(false);
+  const [copiedTicket, setCopiedTicket] = useState(false);
 
   // Unified Create / Edit modal state
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
@@ -283,6 +290,10 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
   // Compute live-overlaid holdings & valuation metrics
   const hardCapPct = Number(detail?.meta?.hard_cap_pct ?? 28.0);
   const health: PaperHealthReport | null = (detail?.meta?.health as PaperHealthReport | undefined) ?? null;
+  const nextPreview: NextOpenPreview | null =
+    (detail?.meta?.next_open_preview as NextOpenPreview | undefined) ?? null;
+  const dataIndep: PaperDataIndependence | null =
+    (detail?.meta?.data_independence as PaperDataIndependence | undefined) ?? null;
 
   const computed = useMemo(() => {
     if (!detail) return null;
@@ -1039,6 +1050,200 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 <div className="text-muted mono" style={{ padding: 36, textAlign: 'center' }}>
                   等待 Mac mini 上传首次净值曲线...
                 </div>
+              )}
+            </div>
+          </div>
+
+          {/* Next-Trading-Day 09:30 Rebalance Order Ticket (100% JoinQuant-Independent Live Execution) */}
+          <div className="panel" style={{ marginBottom: 14 }}>
+            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <ClipboardList size={15} className="text-accent" />
+                <span className="panel-title">
+                  下个交易日 09:30 预估调仓指令单
+                  {nextPreview?.next_trade_date ? ` (${nextPreview.next_trade_date})` : ''}
+                </span>
+                {dataIndep?.latest_nav_date && (
+                  <span
+                    className="badge status-done mono"
+                    style={{ fontSize: 10.5 }}
+                    title={`公网独立日线截至 ${dataIndep.latest_verified_date || '—'}，公网 ETF/QDII 官方净值截至 ${dataIndep.latest_nav_date}（已校验 ${dataIndep.verified_nav_symbol_count ?? 0} 只）`}
+                  >
+                    独立数据源 · 净值截至 {dataIndep.latest_nav_date}
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {nextPreview?.signal_logs && nextPreview.signal_logs.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setShowPreviewLogs((v) => !v)}
+                  >
+                    {showPreviewLogs ? '隐藏信号日志' : `信号日志 (${nextPreview.signal_logs.length})`}
+                  </button>
+                )}
+                {nextPreview && nextPreview.orders.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      const lines = [
+                        `[${detail.name}] ${nextPreview.next_trade_date || ''} 09:30 预估调仓单（基于 ${nextPreview.signal_based_on || ''} 收盘）`,
+                        ...nextPreview.orders.map(
+                          (o, idx) =>
+                            `${idx + 1}. ${o.side === 'sell' ? '卖出' : '买入'} ${o.name}(${o.code}) ${o.shares}股 (${Math.round(o.shares / 100)}手) 参考价 ${o.ref_price.toFixed(3)} 预估 ${fmtMoney(o.est_amount)} [${o.cur_weight_pct.toFixed(1)}% -> ${o.target_weight_pct.toFixed(1)}%]`,
+                        ),
+                      ];
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(lines.join('\n')).then(() => {
+                          setCopiedTicket(true);
+                          window.setTimeout(() => setCopiedTicket(false), 2000);
+                        });
+                      }
+                    }}
+                  >
+                    {copiedTicket ? <ClipboardCheck size={13} /> : <ClipboardList size={13} />}
+                    {copiedTicket ? '已复制指令单' : '复制调仓清单'}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="panel-body">
+              {!nextPreview ? (
+                <div className="text-muted mono" style={{ fontSize: 12, textAlign: 'center', padding: 12 }}>
+                  点击上方「重算结算」（或待每日 16:45 / 21:30 自动结算）后，自动生成下一交易日 09:30 精确调仓指令单。
+                </div>
+              ) : nextPreview.error ? (
+                <div className="error-banner" style={{ borderRadius: 6 }}>
+                  <AlertTriangle size={14} />
+                  <span>预演异常：{nextPreview.error}</span>
+                </div>
+              ) : nextPreview.orders.length === 0 ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(16, 185, 129, 0.08)',
+                    border: '1px solid rgba(52, 211, 153, 0.28)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <CheckCircle2 size={16} style={{ color: '#34d399', flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: '#34d399' }}>
+                        下个交易日 ({nextPreview.next_trade_date} 09:30) 无需调仓
+                      </div>
+                      <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 2 }}>
+                        基于 {nextPreview.signal_based_on} 收盘信号与最新 ETF/QDII 净值，保持当前 {computed.rows.length} 只持仓不变
+                      </div>
+                    </div>
+                  </div>
+                  <span className="badge status-done mono">HOLD // 零交易</span>
+                </div>
+              ) : (
+                <>
+                  <div
+                    className="text-muted mono"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      fontSize: 11.5,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <span>
+                      信号基准日 {nextPreview.signal_based_on} 收盘 · 严格按「先卖后买」排序（参考价为上一收盘价，开盘以实盘价微调手数）
+                    </span>
+                    <span>
+                      预计卖出 <strong className="neg">{fmtMoney(nextPreview.est_sell_amount)}</strong> · 预计买入{' '}
+                      <strong className="pos">{fmtMoney(nextPreview.est_buy_amount)}</strong>
+                    </span>
+                  </div>
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>顺序</th>
+                          <th>方向</th>
+                          <th>标的</th>
+                          <th style={{ textAlign: 'right' }}>参考股数 (手)</th>
+                          <th style={{ textAlign: 'right' }}>参考价</th>
+                          <th style={{ textAlign: 'right' }}>预估金额</th>
+                          <th style={{ textAlign: 'right' }}>当前 → 目标权重</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {nextPreview.orders.map((o, idx) => (
+                          <tr key={`${o.side}_${o.code}_${idx}`}>
+                            <td className="mono text-muted">#{idx + 1}</td>
+                            <td>
+                              <span
+                                className={`badge ${o.side === 'buy' ? 'status-done' : 'status-failed'}`}
+                                style={{ fontSize: 11 }}
+                              >
+                                {o.side === 'buy' ? '买入' : '卖出'}
+                              </span>
+                            </td>
+                            <td>
+                              <div style={{ fontWeight: 600 }}>{o.name}</div>
+                              <div className="mono text-muted" style={{ fontSize: 11 }}>
+                                {o.code}
+                              </div>
+                            </td>
+                            <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
+                              {o.shares.toLocaleString()}{' '}
+                              <span className="text-muted" style={{ fontWeight: 400 }}>
+                                ({Math.round(o.shares / 100)}手)
+                              </span>
+                            </td>
+                            <td className="mono" style={{ textAlign: 'right' }}>
+                              {o.ref_price.toFixed(3)}
+                            </td>
+                            <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
+                              {fmtMoney(o.est_amount)}
+                            </td>
+                            <td className="mono" style={{ textAlign: 'right' }}>
+                              <span className="text-muted">{o.cur_weight_pct.toFixed(1)}%</span> →{' '}
+                              <span className="text-accent" style={{ fontWeight: 600 }}>
+                                {o.target_weight_pct.toFixed(1)}%
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {showPreviewLogs && nextPreview?.signal_logs && nextPreview.signal_logs.length > 0 && (
+                <pre
+                  className="mono"
+                  style={{
+                    marginTop: 10,
+                    marginBottom: 0,
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(5, 9, 17, 0.85)',
+                    border: '1px solid var(--border)',
+                    fontSize: 11,
+                    lineHeight: 1.5,
+                    color: '#cbd5e1',
+                    maxHeight: 200,
+                    overflow: 'auto',
+                    whiteSpace: 'pre-wrap',
+                  }}
+                >
+                  {nextPreview.signal_logs.join('\n')}
+                </pre>
               )}
             </div>
           </div>

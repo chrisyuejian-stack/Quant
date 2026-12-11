@@ -5,6 +5,7 @@
 自动构建 .cache 二进制 float32 内存映射面板（mmap_mode='r'）。
 """
 import bisect
+import contextlib
 import datetime as dt
 import glob
 import hashlib
@@ -12,11 +13,73 @@ import json
 import os
 import pickle
 import re
+import threading
 import warnings
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Optional, Sequence
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 
 import numpy as np
 import pandas as pd
+
+
+@contextlib.contextmanager
+def data_dir_lock(
+    data_dir: Optional[str],
+    lock_name: str = '.jqsim_data.lock',
+    exclusive: bool = False,
+) -> Iterator[None]:
+    """Cross-process advisory file lock on data_dir so sync_daily, paper_runner, and mac_runner never race."""
+    if not data_dir or fcntl is None:
+        yield
+        return
+    os.makedirs(data_dir, exist_ok=True)
+    lock_path = os.path.join(data_dir, lock_name)
+    fh = open(lock_path, 'a+', encoding='utf-8')
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        yield
+    finally:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            fh.close()
+
+
+def _atomic_save_npy(path: str, arr: np.ndarray) -> None:
+    tmp_path = f'{path}.tmp.{os.getpid()}.{threading.get_ident()}'
+    try:
+        with open(tmp_path, 'wb') as f:
+            np.save(f, arr)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
+def _atomic_dump_pickle(path: str, obj: Any) -> None:
+    tmp_path = f'{path}.tmp.{os.getpid()}.{threading.get_ident()}'
+    try:
+        with open(tmp_path, 'wb') as f:
+            pickle.dump(obj, f, protocol=pickle.HIGHEST_PROTOCOL)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
 
 PRICE_FIELDS = [
     'open',
@@ -221,6 +284,16 @@ class DataStore:
         self.trade_day_strs: List[str] = [d.strftime('%Y-%m-%d') for d in self.trade_days]
         self.day_to_idx: Dict[dt.date, int] = {d: i for i, d in enumerate(self.trade_days)}
         self.str_to_idx: Dict[str, int] = {s: i for i, s in enumerate(self.trade_day_strs)}
+        cal_dates = list(merged_dates)
+        p_cal = self._find_file('trade_days_calendar')
+        if p_cal:
+            try:
+                dfc = _read_table(p_cal)
+                if 'date' in dfc.columns and not dfc.empty:
+                    cal_dates = sorted(set(cal_dates) | set(pd.to_datetime(dfc['date']).dt.date.dropna().tolist()))
+            except Exception:
+                pass
+        self.calendar_trade_days: List[dt.date] = cal_dates
 
     def _load_securities(self):
         p = self._find_file('securities')
@@ -656,10 +729,13 @@ class DataStore:
         if self.factor_overlay != 'full':
             warnings.warn(f'WARN factor_overlay={self.factor_overlay}; not a verified reconciliation run', RuntimeWarning)
 
-        for fld, arr in panels.items():
-            np.save(os.path.join(self.cache_dir, f'px_{fld}.npy'), arr)
-        with open(meta_p, 'wb') as f:
-            pickle.dump({'sig': sig, 'days': days, 'codes': codes, 'factor_overlay': self.factor_overlay}, f, protocol=pickle.HIGHEST_PROTOCOL)
+        with data_dir_lock(self.cache_dir, '.cache_write.lock', exclusive=True):
+            for fld, arr in panels.items():
+                _atomic_save_npy(os.path.join(self.cache_dir, f'px_{fld}.npy'), arr)
+            _atomic_dump_pickle(
+                meta_p,
+                {'sig': sig, 'days': days, 'codes': codes, 'factor_overlay': self.factor_overlay},
+            )
 
         self.px_days = days
         self.px_codes = codes
@@ -725,10 +801,10 @@ class DataStore:
                 arr[di, ci] = full[fld].to_numpy(dtype=np.float32)
             panels[fld] = arr
 
-        for fld, arr in panels.items():
-            np.save(os.path.join(self.cache_dir, f'fund_{fld}.npy'), arr)
-        with open(meta_p, 'wb') as f:
-            pickle.dump({'sig': sig, 'days': days, 'codes': codes}, f, protocol=pickle.HIGHEST_PROTOCOL)
+        with data_dir_lock(self.cache_dir, '.cache_write.lock', exclusive=True):
+            for fld, arr in panels.items():
+                _atomic_save_npy(os.path.join(self.cache_dir, f'fund_{fld}.npy'), arr)
+            _atomic_dump_pickle(meta_p, {'sig': sig, 'days': days, 'codes': codes})
 
         self.fund_days = days
         self.fund_codes = codes

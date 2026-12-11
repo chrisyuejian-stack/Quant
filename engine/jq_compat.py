@@ -223,6 +223,22 @@ class CurrentDataProxy:
         if self.price_mode == 'preview_close':
             last_price = close_px if np.isfinite(close_px) else day_open
             paused = True if (np.isnan(paused_raw) or paused_raw >= 0.5 or not np.isfinite(last_price)) else False
+            if np.isfinite(last_price) and last_price > 0:
+                day_open = float(last_price)
+                # Compute next-trading-day theoretical price limits centered on T-day close,
+                # so a T-day limit-up/limit-down close does NOT falsely block T+1 open orders.
+                band = 0.20 if code.startswith(('588', '159915', '159949', '300', '301', '688')) else 0.10
+                if (
+                    np.isfinite(high_limit)
+                    and np.isfinite(low_limit)
+                    and high_limit > low_limit > 0
+                ):
+                    est_band = (high_limit - low_limit) / (high_limit + low_limit)
+                    if 0.04 <= est_band <= 0.25:
+                        band = round(est_band * 20.0) / 20.0  # snap to nearest 5% (5%/10%/20%)
+                decimals = 3 if code.startswith(('51', '56', '58', '159', '16', '50')) else 2
+                high_limit = round(float(last_price) * (1.0 + band), decimals)
+                low_limit = round(float(last_price) * (1.0 - band), decimals)
             source = 'preview_close'
         elif self.price_mode == 'mid' and np.isfinite(day_open) and np.isfinite(close_px):
             last_price = 0.5 * (day_open + close_px)
@@ -459,6 +475,7 @@ class JQRuntime:
         self.price_sources = set()
         self._current_data_time = None
         self._preview_price_date: Optional[str] = None
+        self._preview_rejected_orders: List[Dict[str, Any]] = []
         self.day_buy_amount = 0.0
         self.day_sell_amount = 0.0
 
@@ -903,6 +920,16 @@ class JQRuntime:
         decimals = 3 if atype in ('fund', 'bond') else 2
         return round(px, decimals)
 
+    def _record_preview_reject(self, security: str, side: str, reason: str) -> None:
+        if self.price_mode == 'preview_close':
+            info = self.ds.sec_info.get(security, {})
+            self._preview_rejected_orders.append({
+                'code': security,
+                'name': info.get('display_name') or security,
+                'side': side,
+                'reason': reason,
+            })
+
     def order(self, security: str, amount: int) -> Optional[Order]:
         if security == 'MEDIAN.CB':
             self.log.warn('[conbond] 无个券表，跳过双低清单；禁止交易合成券')
@@ -910,9 +937,11 @@ class JQRuntime:
         req = int(amount)
         if req == 0:
             return None
+        side_label = 'buy' if req > 0 else 'sell'
         cd = self.get_current_data()[security]
         if cd.paused or not np.isfinite(cd.last_price) or cd.last_price <= 0:
             self.log.warn(f'[order] 停牌或无价格，撤单: {security}')
+            self._record_preview_reject(security, side_label, 'paused_or_no_price')
             return None
 
         atype = self._asset_type(security)
@@ -925,6 +954,7 @@ class JQRuntime:
         if is_buy:
             if np.isfinite(cd.high_limit) and cd.last_price >= cd.high_limit:
                 self.log.warn(f'[order] 涨停无法买入: {security}')
+                self._record_preview_reject(security, 'buy', 'high_limit')
                 return None
             exec_px = self._exec_price(security, True)
             if exec_px is None or exec_px <= 0:
@@ -944,6 +974,7 @@ class JQRuntime:
                 self.log.error(
                     f'下单 {security} 买入失败: 可用资金不足 (available_cash={cash:.2f}, price={exec_px:.3f})'
                 )
+                self._record_preview_reject(security, 'buy', 'insufficient_cash')
                 return None
             filled = lots
             trade_amt = filled * exec_px
@@ -964,9 +995,11 @@ class JQRuntime:
         else:
             if np.isfinite(cd.low_limit) and cd.last_price <= cd.low_limit:
                 self.log.warn(f'[order] 跌停无法卖出: {security}')
+                self._record_preview_reject(security, 'sell', 'low_limit')
                 return None
             if closeable <= 0:
                 self.log.warn(f'[order] 无可卖数量(T+1): {security}')
+                self._record_preview_reject(security, 'sell', 't1_locked')
                 return None
             exec_px = self._exec_price(security, False)
             if exec_px is None or exec_px <= 0:
@@ -1034,6 +1067,7 @@ class JQRuntime:
     def order_value(self, security: str, value: float) -> Optional[Order]:
         cd = self.get_current_data()[security]
         if cd.paused or not np.isfinite(cd.last_price) or cd.last_price <= 0:
+            self._record_preview_reject(security, 'buy' if value >= 0 else 'sell', 'paused_or_no_price')
             return None
         amt = int(value / cd.last_price)
         if amt > 0:
@@ -1049,6 +1083,7 @@ class JQRuntime:
         cd = self.get_current_data()[security]
         if cd.paused or not np.isfinite(cd.last_price) or cd.last_price <= 0:
             self.log.warn(f'[order_target_value] 停牌或无价格，跳过: {security}')
+            self._record_preview_reject(security, 'rebalance', 'paused_or_no_price')
             return None
         pos = self.context.portfolio.positions.get(security)
         cur_amt = pos.total_amount if pos else 0

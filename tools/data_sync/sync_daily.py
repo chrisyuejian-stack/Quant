@@ -30,7 +30,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from engine.data_store import DataStore, _read_table
+from engine.data_store import DataStore, _read_table, data_dir_lock
 from tools.jq_export.export_warehouse_2018 import ALL_PANORAMIC_ETFS, CORE_INDEXES
 
 US_TIMEZONE_INDICATORS = {
@@ -71,6 +71,23 @@ NAV_SYNC_CODES: Tuple[str, ...] = (
     '501018.XSHG',  # 南方原油LOF
     '164824.XSHE',  # 印度基金LOF
 )
+
+# Subset of NAV_SYNC_CODES with T-1/T-2 cross-timezone QDII settlement lag
+QDII_NAV_CODES = frozenset({
+    '513500.XSHG',
+    '513100.XSHG',
+    '513520.XSHG',
+    '513030.XSHG',
+    '513050.XSHG',
+    '159920.XSHE',
+    '513180.XSHG',
+    '513330.XSHG',
+    '159941.XSHE',
+    '513130.XSHG',
+    '513690.XSHG',
+    '501018.XSHG',
+    '164824.XSHE',
+})
 
 
 class MarketDataProvider(Protocol):
@@ -272,6 +289,10 @@ def reconcile_and_align_symbol(
             ).astype('float32')
             nav_rows = valid_nav[['time', 'code', 'unit_nav', 'acc_nav', 'premium_rate_pct']].copy()
 
+    soft_warn = None
+    if not is_index and max_fac_rel_err > 6e-4:
+        soft_warn = f'factor_soft_tol({code}:max_rel={max_fac_rel_err:.6f}>0.0006)'
+
     return {
         'ok': True,
         'reason': 'verified',
@@ -284,6 +305,7 @@ def reconcile_and_align_symbol(
             'overlap_days': int(len(overlap)),
             'max_price_err': round(max_px_err, 6),
             'max_factor_rel_err': round(max_fac_rel_err, 8),
+            'factor_soft_tol_warn': soft_warn,
         },
     }
 
@@ -525,57 +547,69 @@ class LiveMarketProvider:
         return pd.DataFrame(rows) if rows else pd.DataFrame(columns=['indicator', 'period_date', 'release_date', 'value'])
 
     def fetch_etf_nav(self, code: str, start_date: str, end_date: str) -> pd.DataFrame:
-        """Fetch official daily unit_nav & acc_nav from EastMoney Fund F10 public JSON (zero key) with AkShare fallback."""
+        """Fetch official daily unit_nav & acc_nav from EastMoney Fund F10 public JSON (paginated) with AkShare fallback."""
         sym, _ = self._strip_jq_suffix(code)
         rows: List[Dict[str, Any]] = []
-        # 1) Primary: EastMoney Fund F10 LSJZ public API (fast, covers all CN ETFs & QDIIs)
+        # 1) Primary: EastMoney Fund F10 LSJZ public API (paginated up to 5 pages = 300 trading days)
         try:
-            url = (
-                f'https://api.fund.eastmoney.com/f10/lsjz'
-                f'?fundCode={sym}&pageIndex=1&pageSize=60&startDate={start_date}&endDate={end_date}'
-            )
-            req = urllib.request.Request(
-                url,
-                headers={
-                    'User-Agent': 'Mozilla/5.0 QuantWarehouse/2.0',
-                    'Referer': f'https://fundf10.eastmoney.com/jjjz_{sym}.html',
-                },
-            )
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                payload = json.loads(resp.read().decode('utf-8', errors='replace'))
-            lsjz = ((payload.get('Data') or {}).get('LSJZList')) or []
-            for item in lsjz:
-                d_str = str(item.get('FSRQ') or '')[:10]
-                dw = pd.to_numeric(item.get('DWJZ'), errors='coerce')
-                lj = pd.to_numeric(item.get('LJJZ'), errors='coerce')
-                if d_str and pd.notna(dw) and float(dw) > 0:
-                    rows.append({
-                        'time': d_str,
-                        'code': code,
-                        'unit_nav': float(dw),
-                        'acc_nav': float(lj) if pd.notna(lj) and float(lj) > 0 else float(dw),
-                    })
+            page_size = 60
+            for page_idx in range(1, 6):
+                url = (
+                    f'https://api.fund.eastmoney.com/f10/lsjz'
+                    f'?fundCode={sym}&pageIndex={page_idx}&pageSize={page_size}'
+                    f'&startDate={start_date}&endDate={end_date}'
+                )
+                req = urllib.request.Request(
+                    url,
+                    headers={
+                        'User-Agent': 'Mozilla/5.0 QuantWarehouse/2.0',
+                        'Referer': f'https://fundf10.eastmoney.com/jjjz_{sym}.html',
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    payload = json.loads(resp.read().decode('utf-8', errors='replace'))
+                data_obj = payload.get('Data') or {}
+                lsjz = data_obj.get('LSJZList') or []
+                if not lsjz:
+                    break
+                min_seen: Optional[str] = None
+                for item in lsjz:
+                    d_str = str(item.get('FSRQ') or '')[:10]
+                    dw = pd.to_numeric(item.get('DWJZ'), errors='coerce')
+                    lj = pd.to_numeric(item.get('LJJZ'), errors='coerce')
+                    if d_str and pd.notna(dw) and float(dw) > 0:
+                        rows.append({
+                            'time': d_str,
+                            'code': code,
+                            'unit_nav': float(dw),
+                            'acc_nav': float(lj) if pd.notna(lj) and float(lj) > 0 else np.nan,
+                        })
+                        if min_seen is None or d_str < min_seen:
+                            min_seen = d_str
+                total_count = int(payload.get('TotalCount') or 0)
+                if len(lsjz) < page_size or (total_count > 0 and page_idx * page_size >= total_count):
+                    break
+                if min_seen is not None and min_seen <= start_date:
+                    break
             if rows:
                 df = pd.DataFrame(rows).drop_duplicates(subset=['time'], keep='last').sort_values('time')
                 return df.reset_index(drop=True)
         except Exception:
             pass
 
-        # 2) Secondary fallback: AkShare official open-fund NAV history
+        # 2) Secondary fallback: AkShare official open-fund NAV history (strict column names; do not spoof acc_nav)
         try:
             import akshare as ak
             raw = ak.fund_open_fund_info_em(symbol=sym, indicator='单位净值走势')
-            if raw is not None and not raw.empty:
-                d_col = '净值日期' if '净值日期' in raw.columns else raw.columns[0]
-                v_col = '单位净值' if '单位净值' in raw.columns else raw.columns[1]
+            if raw is not None and not raw.empty and '净值日期' in raw.columns and '单位净值' in raw.columns:
                 sub = pd.DataFrame({
-                    'time': pd.to_datetime(raw[d_col], errors='coerce').dt.strftime('%Y-%m-%d'),
+                    'time': pd.to_datetime(raw['净值日期'], errors='coerce').dt.strftime('%Y-%m-%d'),
                     'code': code,
-                    'unit_nav': pd.to_numeric(raw[v_col], errors='coerce'),
+                    'unit_nav': pd.to_numeric(raw['单位净值'], errors='coerce'),
                 }).dropna(subset=['time', 'unit_nav'])
                 sub = sub[(sub['time'] >= start_date) & (sub['time'] <= end_date) & (sub['unit_nav'] > 0)]
                 if not sub.empty:
-                    sub['acc_nav'] = sub['unit_nav']
+                    sub['acc_nav'] = np.nan
                     return sub.drop_duplicates(subset=['time'], keep='last').sort_values('time').reset_index(drop=True)
         except Exception:
             pass
@@ -589,10 +623,11 @@ def reconcile_etf_nav_symbol(
     base_nav_df: pd.DataFrame,
     close_lookup: Dict[str, float],
     nav_rel_tol: float = 0.005,
+    end_date: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Gate-1.5 verification for ETF/QDII unit_nav: overlap check against base NAV + compute premium_rate_pct."""
+    """Gate-1.5 verification for ETF/QDII unit_nav: date bounds, overlap check, 1-day shift guard & premium calc."""
     if ext_nav is None or ext_nav.empty:
-        return {'ok': False, 'reason': 'empty_nav', 'rows': pd.DataFrame()}
+        return {'ok': False, 'verified': False, 'reason': 'empty_nav', 'rows': pd.DataFrame()}
 
     df = ext_nav.copy()
     df['time'] = df['time'].astype(str).str.slice(0, 10)
@@ -601,14 +636,26 @@ def reconcile_etf_nav_symbol(
     df = df.dropna(subset=['time', 'unit_nav'])
     df = df[df['unit_nav'] > 0].drop_duplicates(subset=['time'], keep='last').sort_values('time')
     if df.empty:
-        return {'ok': False, 'reason': 'no_valid_nav_rows', 'rows': pd.DataFrame()}
+        return {'ok': False, 'verified': False, 'reason': 'no_valid_nav_rows', 'rows': pd.DataFrame()}
+
+    if end_date is not None:
+        max_ext_d = str(df['time'].max())[:10]
+        if max_ext_d > str(end_date)[:10]:
+            return {
+                'ok': False,
+                'verified': False,
+                'reason': f'quarantined_nav_future_date({max_ext_d}>{str(end_date)[:10]})',
+                'rows': pd.DataFrame(),
+            }
 
     if 'acc_nav' not in df.columns:
-        df['acc_nav'] = df['unit_nav']
+        df['acc_nav'] = np.nan
     else:
-        df['acc_nav'] = pd.to_numeric(df['acc_nav'], errors='coerce').fillna(df['unit_nav'])
+        df['acc_nav'] = pd.to_numeric(df['acc_nav'], errors='coerce')
 
-    # Overlap check against existing authoritative NAV history
+    # Overlap & continuity check against existing authoritative NAV history
+    overlap_count = 0
+    verified = False
     if base_nav_df is not None and not base_nav_df.empty and 'code' in base_nav_df.columns:
         sub_base = base_nav_df[base_nav_df['code'] == code]
         if not sub_base.empty and 'unit_nav' in sub_base.columns:
@@ -617,15 +664,59 @@ def reconcile_etf_nav_symbol(
                 for t, v in zip(sub_base['time'], sub_base['unit_nav'])
                 if pd.notna(v) and float(v) > 0
             }
-            for _, r in df.iterrows():
-                d_str = str(r['time'])
-                if d_str in base_map:
-                    ref_v = base_map[d_str]
-                    rel_err = abs(float(r['unit_nav']) - ref_v) / max(1e-6, ref_v)
-                    if rel_err > nav_rel_tol:
+            if base_map:
+                base_sorted_days = sorted(base_map.keys())
+                max_base_day = base_sorted_days[-1]
+                max_ext_day = str(df['time'].max())[:10]
+                if max_ext_day < max_base_day:
+                    return {
+                        'ok': False,
+                        'verified': False,
+                        'reason': f'quarantined_nav_stale_regression(ext_max={max_ext_day}<base_max={max_base_day})',
+                        'rows': pd.DataFrame(),
+                    }
+                ov_pairs: List[Tuple[str, float, float]] = []
+                for _, r in df.iterrows():
+                    d_str = str(r['time'])
+                    if d_str in base_map:
+                        ref_v = base_map[d_str]
+                        ext_v = float(r['unit_nav'])
+                        rel_err = abs(ext_v - ref_v) / max(1e-6, ref_v)
+                        if rel_err > nav_rel_tol:
+                            return {
+                                'ok': False,
+                                'verified': False,
+                                'reason': f'quarantined_nav_mismatch(@{d_str}:ext={ext_v:.4f}_vs_ref={ref_v:.4f}_rel={rel_err:.4f})',
+                                'rows': pd.DataFrame(),
+                            }
+                        ov_pairs.append((d_str, ext_v, ref_v))
+                overlap_count = len(ov_pairs)
+                if overlap_count >= 1:
+                    verified = True
+                # Date-shift sanity check when >= 3 overlapping dates exist
+                if overlap_count >= 3:
+                    day_idx_map = {d: i for i, d in enumerate(base_sorted_days)}
+                    err0_list: List[float] = []
+                    err_prev_list: List[float] = []
+                    err_next_list: List[float] = []
+                    for d_str, ext_v, ref_v in ov_pairs:
+                        bi = day_idx_map.get(d_str)
+                        err0_list.append(abs(ext_v - ref_v) / max(1e-6, ref_v))
+                        if bi is not None and bi - 1 >= 0:
+                            rv_p = base_map[base_sorted_days[bi - 1]]
+                            err_prev_list.append(abs(ext_v - rv_p) / max(1e-6, rv_p))
+                        if bi is not None and bi + 1 < len(base_sorted_days):
+                            rv_n = base_map[base_sorted_days[bi + 1]]
+                            err_next_list.append(abs(ext_v - rv_n) / max(1e-6, rv_n))
+                    mean_err0 = float(np.mean(err0_list)) if err0_list else 0.0
+                    min_shift = min(
+                        [float(np.mean(x)) for x in (err_prev_list, err_next_list) if len(x) >= 3] or [1.0]
+                    )
+                    if mean_err0 > 0.0015 and min_shift < mean_err0 * 0.25:
                         return {
                             'ok': False,
-                            'reason': f'quarantined_nav_mismatch(@{d_str}:ext={float(r["unit_nav"]):.4f}_vs_ref={ref_v:.4f}_rel={rel_err:.4f})',
+                            'verified': False,
+                            'reason': f'quarantined_nav_date_shift_suspected(err0={mean_err0:.5f}_shift={min_shift:.5f})',
                             'rows': pd.DataFrame(),
                         }
 
@@ -640,7 +731,9 @@ def reconcile_etf_nav_symbol(
     df['premium_rate_pct'] = prem_vals
     return {
         'ok': True,
-        'reason': 'ok',
+        'verified': verified,
+        'overlap_count': overlap_count,
+        'reason': 'ok' if verified else 'unverified_no_overlap',
         'rows': df[['time', 'code', 'unit_nav', 'acc_nav', 'premium_rate_pct']].copy(),
     }
 
@@ -657,6 +750,17 @@ def run_daily_sync(
     prov = provider or LiveMarketProvider()
     end_dt = end_date or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime('%Y-%m-%d')
 
+    macro_warnings: List[str] = []
+    quarantined: Dict[str, str] = {}
+    nav_quarantined: Dict[str, str] = {}
+    nav_unverified: Dict[str, str] = {}
+    verified_nav_codes: List[str] = []
+    verified_metrics: Dict[str, Any] = {}
+    max_px_err_all = 0.0
+    max_fac_err_all = 0.0
+    verified_px_parts: List[pd.DataFrame] = []
+    verified_nav_parts: List[pd.DataFrame] = []
+
     ds = DataStore(data_dir=data_dir)
     try:
         latest_jq_date = ds.px_days[-1] if ds.px_days else '2018-01-02'
@@ -666,15 +770,6 @@ def run_daily_sync(
             c for c in dict.fromkeys(list(CORE_INDEXES) + list(ALL_PANORAMIC_ETFS))
             if c in ds.px_code_idx
         ]
-
-        verified_px_parts: List[pd.DataFrame] = []
-        verified_nav_parts: List[pd.DataFrame] = []
-        quarantined: Dict[str, str] = {}
-        nav_quarantined: Dict[str, str] = {}
-        verified_nav_codes: List[str] = []
-        verified_metrics: Dict[str, Any] = {}
-        max_px_err_all = 0.0
-        max_fac_err_all = 0.0
 
         for code in target_codes:
             is_idx = code in index_set
@@ -695,6 +790,8 @@ def run_daily_sync(
                 continue
             m = res['metrics']
             verified_metrics[code] = m
+            if m.get('factor_soft_tol_warn'):
+                macro_warnings.append(str(m['factor_soft_tol_warn']))
             max_px_err_all = max(max_px_err_all, float(m.get('max_price_err', 0.0)))
             max_fac_err_all = max(max_fac_err_all, float(m.get('max_factor_rel_err', 0.0)))
             if not res['new_rows'].empty:
@@ -710,6 +807,7 @@ def run_daily_sync(
 
         # Dedicated Gate-1.5 ETF/QDII official unit_nav sync (runs independently so 21:30 NAV updates land even when bars didn't change)
         nav_fetch_fn = getattr(prov, 'fetch_etf_nav', None)
+        nav_targets: List[str] = []
         if callable(nav_fetch_fn):
             nav_targets = [c for c in NAV_SYNC_CODES if c in ds.px_code_idx and (codes is None or c in codes)]
             # Build fast unadjusted close lookup including newly fetched bars
@@ -726,6 +824,7 @@ def run_daily_sync(
                     nav_quarantined[code] = f'nav_fetch_error:{exc}'
                     continue
                 if ext_nav is None or ext_nav.empty:
+                    nav_quarantined[code] = 'empty_nav_fetch'
                     continue
                 close_lookup: Dict[str, float] = {}
                 ci = ds.px_code_idx.get(code)
@@ -744,48 +843,25 @@ def run_daily_sync(
                     ext_nav=ext_nav,
                     base_nav_df=ds.etf_nav_df,
                     close_lookup=close_lookup,
+                    end_date=end_dt,
                 )
-                if nres['ok'] and not nres['rows'].empty:
-                    verified_nav_parts.append(nres['rows'])
-                    verified_nav_codes.append(code)
-                elif not nres['ok']:
+                if not nres['ok']:
                     nav_quarantined[code] = nres['reason']
+                elif not nres['rows'].empty:
+                    if nres.get('verified', False):
+                        verified_nav_parts.append(nres['rows'])
+                        verified_nav_codes.append(code)
+                    else:
+                        nav_unverified[code] = str(nres.get('reason') or 'unverified_no_overlap')
     finally:
         ds.close()
 
-    new_dates_added: List[str] = []
-    if verified_px_parts or not existing_auto_df.empty:
-        parts = ([existing_auto_df] if not existing_auto_df.empty else []) + verified_px_parts
-        merged_auto = pd.concat(parts, ignore_index=True)
-        merged_auto['time'] = merged_auto['time'].astype(str).str.slice(0, 10)
-        merged_auto = merged_auto.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
-        _atomic_write_table(merged_auto, data_dir, 'px_auto_daily')
-        new_dates_added = sorted(merged_auto['time'].unique().tolist())
-        _atomic_write_table(pd.DataFrame({'date': new_dates_added}), data_dir, 'trade_days_auto')
-
-    latest_nav_date: Optional[str] = None
-    if verified_nav_parts or not existing_nav_df.empty:
-        n_parts = ([existing_nav_df] if not existing_nav_df.empty else []) + verified_nav_parts
-        merged_nav = pd.concat(n_parts, ignore_index=True)
-        merged_nav['time'] = merged_nav['time'].astype(str).str.slice(0, 10)
-        merged_nav = merged_nav.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
-        _atomic_write_table(merged_nav, data_dir, 'etf_nav_auto_daily')
-        if not merged_nav.empty:
-            latest_nav_date = str(merged_nav['time'].max())[:10]
-
-    # Gate 3: Global & CN daily rates + PIT macro
-    macro_warnings: List[str] = []
+    # Gate 3: Fetch macro rates & PIT macro BEFORE acquiring exclusive data_dir write lock
+    stamped_rates = pd.DataFrame()
+    valid_pit = pd.DataFrame()
     try:
         raw_rates = prov.fetch_macro_rates('2014-01-01', end_dt)
         stamped_rates = stamp_global_macro_rates(raw_rates)
-        if not stamped_rates.empty:
-            _atomic_write_table(stamped_rates, data_dir, 'macro_rates_daily')
-            # Also update cn10y_yield_pct in macro_erp_valuation if CN10Y is available
-            cn10 = stamped_rates[stamped_rates['indicator'] == 'CN10Y'][['date', 'value']].rename(
-                columns={'value': 'cn10y_yield_pct'}
-            )
-            if not cn10.empty:
-                _atomic_write_table(cn10.sort_values('date'), data_dir, 'macro_erp_valuation')
     except Exception as exc:
         macro_warnings.append(f'macro_rates_fetch_warn:{exc}')
 
@@ -793,45 +869,110 @@ def run_daily_sync(
         raw_pit = prov.fetch_cn_macro_pit('2014-01-01', end_dt)
         valid_pit, pit_warns = validate_cn_macro_pit(raw_pit)
         macro_warnings.extend(pit_warns)
-        if not valid_pit.empty:
-            _atomic_write_table(valid_pit, data_dir, 'macro_cn_pit')
     except Exception as exc:
         macro_warnings.append(f'macro_pit_fetch_warn:{exc}')
 
-    # Rebuild DataStore binary mmap cache & inspect final factor_overlay
-    ds_rebuilt = DataStore(data_dir=data_dir)
-    try:
-        final_latest_day = ds_rebuilt.px_days[-1] if ds_rebuilt.px_days else latest_jq_date
-        final_overlay = ds_rebuilt.factor_overlay
-        total_days = len(ds_rebuilt.trade_days)
-        total_codes = len(ds_rebuilt.px_codes)
-        if not latest_nav_date and not ds_rebuilt.etf_nav_df.empty:
-            latest_nav_date = str(ds_rebuilt.etf_nav_df['time'].max())[:10]
-    finally:
-        ds_rebuilt.close()
+    # Gate 4: Exclusive cross-process lock for atomic table writes, cache rebuild & health report
+    with data_dir_lock(data_dir, exclusive=True):
+        new_dates_added: List[str] = []
+        if verified_px_parts or not existing_auto_df.empty:
+            parts = ([existing_auto_df] if not existing_auto_df.empty else []) + verified_px_parts
+            merged_auto = pd.concat(parts, ignore_index=True)
+            merged_auto['time'] = merged_auto['time'].astype(str).str.slice(0, 10)
+            merged_auto = merged_auto.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
+            _atomic_write_table(merged_auto, data_dir, 'px_auto_daily')
+            new_dates_added = sorted(merged_auto['time'].unique().tolist())
+            _atomic_write_table(pd.DataFrame({'date': new_dates_added}), data_dir, 'trade_days_auto')
 
-    health = {
-        'updated_at_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-        'status': 'healthy' if (not quarantined and not nav_quarantined) else 'degraded_partial_quarantine',
-        'factor_overlay': final_overlay,
-        'latest_jq_base_date': latest_jq_date,
-        'latest_verified_date': final_latest_day,
-        'latest_nav_date': latest_nav_date,
-        'total_trade_days': total_days,
-        'total_px_codes': total_codes,
-        'verified_symbol_count': len(verified_metrics),
-        'verified_nav_symbol_count': len(set(verified_nav_codes)),
-        'quarantined_symbol_count': len(quarantined),
-        'quarantined_symbols': quarantined,
-        'nav_quarantined': nav_quarantined,
-        'overlap_max_price_err': round(max_px_err_all, 6),
-        'overlap_max_factor_rel_err': round(max_fac_err_all, 8),
-        'macro_warnings': macro_warnings,
-    }
-    h_path = os.path.join(data_dir, 'data_health.json')
-    with open(h_path + '.tmp', 'w', encoding='utf-8') as f:
-        json.dump(health, f, ensure_ascii=False, indent=2)
-    os.replace(h_path + '.tmp', h_path)
+        latest_nav_date: Optional[str] = None
+        if verified_nav_parts or not existing_nav_df.empty:
+            n_parts = ([existing_nav_df] if not existing_nav_df.empty else []) + verified_nav_parts
+            merged_nav = pd.concat(n_parts, ignore_index=True)
+            merged_nav['time'] = merged_nav['time'].astype(str).str.slice(0, 10)
+            merged_nav = merged_nav.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
+            _atomic_write_table(merged_nav, data_dir, 'etf_nav_auto_daily')
+            if not merged_nav.empty:
+                latest_nav_date = str(merged_nav['time'].max())[:10]
+
+        if not stamped_rates.empty:
+            _atomic_write_table(stamped_rates, data_dir, 'macro_rates_daily')
+            cn10 = stamped_rates[stamped_rates['indicator'] == 'CN10Y'][['date', 'value']].rename(
+                columns={'value': 'cn10y_yield_pct'}
+            )
+            if not cn10.empty:
+                _atomic_write_table(cn10.sort_values('date'), data_dir, 'macro_erp_valuation')
+
+        if not valid_pit.empty:
+            _atomic_write_table(valid_pit, data_dir, 'macro_cn_pit')
+
+        # Rebuild DataStore binary mmap cache & inspect final factor_overlay & per-symbol NAV freshness
+        nav_symbol_latest_dates: Dict[str, str] = {}
+        ds_rebuilt = DataStore(data_dir=data_dir)
+        try:
+            final_latest_day = ds_rebuilt.px_days[-1] if ds_rebuilt.px_days else latest_jq_date
+            final_overlay = ds_rebuilt.factor_overlay
+            total_days = len(ds_rebuilt.trade_days)
+            total_codes = len(ds_rebuilt.px_codes)
+            if not ds_rebuilt.etf_nav_df.empty and 'code' in ds_rebuilt.etf_nav_df.columns:
+                tracked = set(nav_targets) if nav_targets else set(NAV_SYNC_CODES)
+                sub_all = ds_rebuilt.etf_nav_df[ds_rebuilt.etf_nav_df['code'].isin(tracked)]
+                if not sub_all.empty:
+                    per_code_max = sub_all.groupby('code')['time'].max()
+                    for c_k, d_v in per_code_max.items():
+                        nav_symbol_latest_dates[str(c_k)] = str(d_v)[:10]
+                if not latest_nav_date:
+                    latest_nav_date = str(ds_rebuilt.etf_nav_df['time'].max())[:10]
+        finally:
+            ds_rebuilt.close()
+
+        dom_dates = [d for c, d in nav_symbol_latest_dates.items() if c not in QDII_NAV_CODES]
+        qdii_dates = [d for c, d in nav_symbol_latest_dates.items() if c in QDII_NAV_CODES]
+        all_tracked_dates = list(nav_symbol_latest_dates.values())
+
+        oldest_nav_date = min(all_tracked_dates) if all_tracked_dates else latest_nav_date
+        latest_domestic_nav_date = max(dom_dates) if dom_dates else None
+        oldest_domestic_nav_date = min(dom_dates) if dom_dates else None
+        latest_qdii_nav_date = max(qdii_dates) if qdii_dates else None
+        oldest_qdii_nav_date = min(qdii_dates) if qdii_dates else None
+
+        if oldest_domestic_nav_date and final_latest_day and oldest_domestic_nav_date >= final_latest_day:
+            nav_draft_stage = 'final_t_nav'
+        elif latest_domestic_nav_date or latest_qdii_nav_date:
+            nav_draft_stage = 'preliminary_t1_nav'
+        else:
+            nav_draft_stage = 'unknown'
+
+        is_healthy = (not quarantined) and (not nav_quarantined) and (not nav_unverified)
+        health = {
+            'updated_at_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'status': 'healthy' if is_healthy else 'degraded_partial_quarantine',
+            'factor_overlay': final_overlay,
+            'latest_jq_base_date': latest_jq_date,
+            'latest_verified_date': final_latest_day,
+            'latest_nav_date': latest_nav_date,
+            'oldest_nav_date': oldest_nav_date,
+            'latest_domestic_nav_date': latest_domestic_nav_date,
+            'oldest_domestic_nav_date': oldest_domestic_nav_date,
+            'latest_qdii_nav_date': latest_qdii_nav_date,
+            'oldest_qdii_nav_date': oldest_qdii_nav_date,
+            'nav_draft_stage': nav_draft_stage,
+            'nav_symbol_latest_dates': nav_symbol_latest_dates,
+            'total_trade_days': total_days,
+            'total_px_codes': total_codes,
+            'verified_symbol_count': len(verified_metrics),
+            'verified_nav_symbol_count': len(set(verified_nav_codes)),
+            'quarantined_symbol_count': len(quarantined),
+            'quarantined_symbols': quarantined,
+            'nav_quarantined': nav_quarantined,
+            'nav_unverified': nav_unverified,
+            'overlap_max_price_err': round(max_px_err_all, 6),
+            'overlap_max_factor_rel_err': round(max_fac_err_all, 8),
+            'macro_warnings': macro_warnings,
+        }
+        h_path = os.path.join(data_dir, 'data_health.json')
+        with open(h_path + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(health, f, ensure_ascii=False, indent=2)
+        os.replace(h_path + '.tmp', h_path)
     return health
 
 

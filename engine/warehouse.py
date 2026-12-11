@@ -190,11 +190,13 @@ class WarehouseDB:
 
     SINGLE_TABLES = (
         'trade_days',
+        'trade_days_auto',
         'securities',
         'px_index_etf',
         'px_alloc_etf',
         'px_auto_daily',
         'etf_nav_daily',
+        'etf_nav_auto_daily',
         'index_members_intervals',
         'industry_sw_l1',
         'is_st',

@@ -32,7 +32,7 @@ def compute_turnover_crowding_pct(
       1. Smooth each asset's daily dollar turnover with a trailing `short_win`-day mean.
       2. Divide by cross-sectional sum across all active assets on day t -> turnover share.
       3. Rank today's share within its own trailing `hist_win`-day history -> [0, 100].
-         Values >= 90 indicate top-decile crowding / liquidity overheat.
+         The paper dashboard displays >=70 as warm and >=85 as hot (no operational penalty).
     """
     if money_df is None or money_df.empty:
         return pd.DataFrame()
@@ -326,3 +326,108 @@ def analyze_strategy_decay(
         'traffic_light': light,
         'reasons': reasons,
     }
+
+
+def compute_prior_cusum(
+    rets, prior_daily_mean, prior_daily_vol, min_days=60, k_allow=0.05, h_thresh=18.0,
+) -> dict[str, Any]:
+    """Causal short-sample CUSUM using an externally frozen strategy prior.
+
+    The legacy detector is untouched; >=488 observations use its self-calibration.
+    This is a market diagnostic, never an operational-health verdict.
+    """
+    arr = np.asarray(rets, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) < max(60, int(min_days)):
+        return dict(available=False, cusum_downward=None, cusum_alert=False, mode='insufficient_sample')
+    if len(arr) >= 488:
+        value, alert = _page_hinkley_downward(arr)
+        return dict(available=True, cusum_downward=value, cusum_alert=alert, mode='self_calibrated')
+    if not np.isfinite(prior_daily_mean) or not np.isfinite(prior_daily_vol) or prior_daily_vol <= 0:
+        return dict(available=False, cusum_downward=None, cusum_alert=False, mode='invalid_prior')
+    value = 0.0
+    for ret in arr:
+        value = max(0.0, value + (prior_daily_mean - float(ret)) / prior_daily_vol - k_allow)
+    return dict(available=True, cusum_downward=round(value, 2), cusum_alert=bool(value >= h_thresh), mode='prior')
+
+
+def compute_realized_volatility(rets, window=60, trading_days=244) -> float | None:
+    """Trailing realized annual volatility in percentage points; no partial window."""
+    arr = np.asarray(rets, dtype=float)[-window:]
+    if len(arr) < window or not np.isfinite(arr).all():
+        return None
+    return float(np.std(arr, ddof=1) * math.sqrt(trading_days) * 100.0)
+
+
+def compute_diversification_ratio(
+    returns_df: pd.DataFrame, weights: Mapping[str, float], window=60, hist_win=252,
+) -> dict[str, Any]:
+    """DR and trailing empirical percentile at fixed *current* noncash weights.
+
+    Each historical observation uses only its own trailing window. No filling or
+    dropping whole dates across gaps: incomplete windows remain unavailable.
+    Caller must truncate the input to its settlement date.
+    """
+    out = dict(diversification_ratio=None, dr_percentile=None)
+    codes = [c for c, w in weights.items() if np.isfinite(w) and w > 0]
+    if not codes or any(c not in returns_df for c in codes):
+        return out
+    frame = returns_df[codes].astype(float).replace([np.inf, -np.inf], np.nan).sort_index()
+    w = np.array([weights[c] for c in codes], dtype=float)
+    w /= w.sum()
+    values = []
+    current = None
+    for end in range(max(window, len(frame) - hist_win + 1), len(frame) + 1):
+        mat = frame.iloc[end-window:end].to_numpy()
+        dr = None
+        if len(mat) == window and np.isfinite(mat).all():
+            marginal = np.std(mat, axis=0, ddof=1)
+            port_sd = float(np.std(mat @ w, ddof=1))
+            if port_sd > 1e-12:
+                dr = float(np.dot(w, marginal) / port_sd)
+                values.append(dr)
+        if end == len(frame):
+            current = dr
+    if current is not None:
+        out['diversification_ratio'] = current
+        # A percentile needs a distribution, not one or two observations.
+        if len(values) >= 60:
+            out['dr_percentile'] = float(np.mean(np.array(values) <= current) * 100.0)
+    return out
+
+
+def compute_volume_multiples(money_df: pd.DataFrame, short_win=20, hist_win=252) -> dict[str, float | None]:
+    """Own turnover mean(20d)/median(252d), independent of any reference basket."""
+    out = {}
+    for code in money_df:
+        tail = money_df[code].astype(float).iloc[-hist_win:]
+        valid = np.isfinite(tail) & (tail >= 0)
+        median = float(tail.median()) if len(tail) == hist_win and valid.all() else 0.0
+        out[str(code)] = float(tail.iloc[-short_win:].mean() / median) if median > 0 else None
+    return out
+
+
+def compute_premium_exposure(nav_df: pd.DataFrame, weights: Mapping[str, float], as_of, max_age_days=10) -> dict[str, Any]:
+    """Latest finite point-in-time premium per held ETF, aged from settlement date."""
+    out = dict(weighted_premium_pct=None, max_premium_pct=None, max_premium_code=None, premium_coverage_pct=0.0)
+    if nav_df.empty or not {'time', 'code', 'premium_rate_pct'}.issubset(nav_df.columns):
+        return out
+    cutoff = pd.Timestamp(as_of).normalize()
+    frame = nav_df.copy()
+    frame['_date'] = pd.to_datetime(frame['time'], errors='coerce').dt.normalize()
+    frame = frame[(frame['_date'] <= cutoff) & (frame['_date'] >= cutoff - pd.Timedelta(days=max_age_days))]
+    frame = frame.sort_values('_date').drop_duplicates('code', keep='last')
+    premiums = {}
+    for row in frame.to_dict('records'):
+        code = str(row['code'])
+        val = pd.to_numeric(row['premium_rate_pct'], errors='coerce')
+        if weights.get(code, 0) > 0 and np.isfinite(val):
+            premiums[code] = float(val)
+    if premiums:
+        denom = sum(weights[c] for c in premiums)
+        total_weight = sum(w for w in weights.values() if np.isfinite(w) and w > 0)
+        out['premium_coverage_pct'] = 100 * denom / total_weight if total_weight > 0 else 0.0
+        out['weighted_premium_pct'] = sum(weights[c] * v for c, v in premiums.items()) / denom
+        code = max(premiums, key=premiums.get)
+        out.update(max_premium_code=code, max_premium_pct=premiums[code])
+    return out

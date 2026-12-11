@@ -507,30 +507,53 @@ export interface PaperHoldingCrowding {
   weight_pct: number;
   crowding_pct: number;
   level: 'cool' | 'warm' | 'hot';
+  vol_multiple_20d_252d?: number | null;
 }
 
 export interface PaperHealthReport {
-  status: 'green' | 'yellow' | 'red';
-  label: string;
-  score: number;
-  reasons: string[];
+  // Optional fields allow previously persisted reports to remain readable.
+  status?: 'green' | 'yellow' | 'red';
+  label?: string;
+  score?: number;
+  reasons?: string[];
+  ops_reasons?: string[];
+  advisory_notes?: string[];
+  regime_level?: 'calm' | 'warm' | 'hot';
+  regime_label?: '平稳' | '偏热' | '过热';
+  regime_notes?: string[];
   as_of?: string;
-  ref_max_dd_pct: number;
-  current_dd_pct: number;
-  current_uw_days: number;
-  dd_headroom_ratio: number;
-  rolling_60d_sharpe: number | null;
-  rolling_1y_sharpe: number | null;
-  decay_slope_per_yr: number | null;
-  cusum_downward: number;
-  cusum_alert: boolean;
-  portfolio_crowding_pct: number | null;
-  crowding_level: 'cool' | 'warm' | 'hot' | 'unknown';
-  holding_crowding: PaperHoldingCrowding[];
-  mean_pairwise_corr: number | null;
-  absorption_ratio: number | null;
-  absorption_zscore: number | null;
-  n_active_assets: number;
+  ref_max_dd_pct?: number;
+  current_dd_pct?: number;
+  current_uw_days?: number;
+  dd_headroom_ratio?: number;
+  rolling_60d_sharpe?: number | null;
+  rolling_1y_sharpe?: number | null;
+  decay_slope_per_yr?: number | null;
+  cusum_downward?: number | null;
+  cusum_alert?: boolean;
+  cusum_available?: boolean;
+  cusum_mode?: string;
+  portfolio_crowding_pct?: number | null;
+  crowding_level?: 'cool' | 'warm' | 'hot' | 'unknown';
+  holding_crowding?: PaperHoldingCrowding[];
+  mean_pairwise_corr?: number | null;
+  corr_is_fallback?: boolean;
+  absorption_ratio?: number | null;
+  absorption_zscore?: number | null;
+  n_active_assets?: number;
+  diversification_ratio?: number | null;
+  dr_percentile?: number | null;
+  realized_60d_vol_pct?: number | null;
+  ref_ann_vol_pct?: number;
+  vol_ratio?: number | null;
+  premium_coverage_pct?: number;
+  volume_coverage_pct?: number;
+  weighted_premium_pct?: number | null;
+  max_premium_pct?: number | null;
+  max_premium_code?: string | null;
+  portfolio_vol_multiple?: number | null;
+  max_vol_multiple?: number | null;
+  holding_volumes?: { code: string; vol_multiple_20d_252d: number | null }[];
 }
 
 export interface PaperTrade {

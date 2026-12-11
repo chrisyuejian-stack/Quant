@@ -15,23 +15,33 @@ Mac mini 本地 5ms 零延迟量化研究工作台（Local Hub）。
 """
 import argparse
 import datetime as dt
+import fcntl
 import glob
+import hashlib
 import http.server
 import json
 import mimetypes
 import os
+import py_compile
 import re
+import shutil
 import socket
 import socketserver
+import ssl
+import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
+
+from runner.cf_client import _build_ssl_context, load_secrets_env
 
 SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
 ALLOWED_ARTIFACTS = {
@@ -130,15 +140,22 @@ class LocalHubStore:
         local_queue_dir: Optional[str] = None,
         web_dist_dir: Optional[str] = None,
     ):
+        load_secrets_env()
         self.repo_root = os.path.abspath(repo_root)
         jq_home = os.path.expanduser('~/jqsim')
         self.data_dir = os.path.abspath(data_dir or os.environ.get('JQ_DATA_DIR') or os.path.join(jq_home, 'data'))
         self.state_file = os.path.abspath(state_file or os.environ.get('JQ_RUNNER_STATE_FILE') or os.path.join(jq_home, 'runner_state.json'))
         self.local_queue_dir = os.path.abspath(local_queue_dir or os.environ.get('JQ_LOCAL_QUEUE_DIR') or os.path.join(jq_home, 'local_queue'))
         self.web_dist_dir = os.path.abspath(web_dist_dir or os.path.join(self.repo_root, 'web', 'dist'))
+        self.paper_cache_dir = os.path.abspath(os.path.join(jq_home, 'paper_cache'))
+        self.cf_api_base = (os.environ.get('CF_API_BASE') or '').rstrip('/')
+        self._ssl_ctx = _build_ssl_context()
         os.makedirs(self.local_queue_dir, exist_ok=True)
         self._ref_cache: Dict[str, dict] = {}
         self._ref_lock = threading.Lock()
+        self._quote_cache: Dict[str, Tuple[float, dict]] = {}
+        self._quote_lock = threading.Lock()
+        self.updater: Optional['LocalHubSelfUpdater'] = None
 
     def get_runner_status(self) -> dict:
         st = _read_json(self.state_file)
@@ -670,6 +687,355 @@ class LocalHubStore:
                 self._ref_cache[key] = payload
         return 200, payload
 
+    def proxy_paper_api(self, method: str, path: str, body: Optional[dict] = None) -> Tuple[int, dict]:
+        """Proxy /api/paper/* to Cloudflare D1 so Local Hub and Cloud stay 100% synced, with offline cache fallback."""
+        if self.cf_api_base:
+            url = f'{self.cf_api_base}{path}'
+            data = json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else None
+            headers = {'User-Agent': 'QuantLocalHub/2.0', 'Connection': 'close'}
+            if data is not None:
+                headers['Content-Type'] = 'application/json; charset=utf-8'
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            try:
+                open_kw: Dict[str, Any] = {'timeout': 10.0}
+                if url.startswith('https://'):
+                    open_kw['context'] = self._ssl_ctx
+                with urllib.request.urlopen(req, **open_kw) as resp:
+                    raw = resp.read()
+                    parsed = json.loads(raw.decode('utf-8')) if raw else {'ok': True}
+                    return resp.getcode(), parsed
+            except urllib.error.HTTPError as he:
+                try:
+                    err_obj = json.loads(he.read().decode('utf-8', errors='replace'))
+                except Exception:
+                    err_obj = {'error': {'code': f'UPSTREAM_{he.code}', 'message': str(he)}}
+                return he.code, err_obj
+            except Exception:
+                pass
+
+        # Offline fallback for GET requests using Mac mini's local paper_cache snapshots
+        if method == 'GET':
+            local_items = self._load_local_paper_snapshots()
+            if path == '/api/paper/portfolios':
+                return 200, {'portfolios': local_items, 'offline_fallback': True}
+            m_one = re.fullmatch(r'/api/paper/portfolios/([^/]+)', path)
+            if m_one:
+                pid = urllib.parse.unquote(m_one.group(1))
+                for it in local_items:
+                    if it.get('portfolio_id') == pid:
+                        return 200, {'portfolio': it, 'offline_fallback': True}
+                return 404, {'error': {'code': 'PAPER_NOT_FOUND', 'message': 'Unknown paper portfolio'}}
+        return 503, {'error': {'code': 'CF_UNREACHABLE', 'message': 'Cloudflare paper API unreachable and offline write not supported'}}
+
+    def _load_local_paper_snapshots(self) -> List[dict]:
+        out: List[dict] = []
+        if not os.path.isdir(self.paper_cache_dir):
+            return out
+        for name in sorted(os.listdir(self.paper_cache_dir)):
+            snap_p = os.path.join(self.paper_cache_dir, name, 'latest_snapshot.json')
+            snap = _read_json(snap_p)
+            if isinstance(snap, dict):
+                rec = dict(snap)
+                rec.setdefault('portfolio_id', name)
+                rec.setdefault('enabled', True)
+                rec.setdefault('status', 'active')
+                rec.setdefault('updated_at', _mtime_iso(snap_p))
+                rec.setdefault('created_at', _mtime_iso(snap_p))
+                out.append(rec)
+        return out
+
+    def get_live_paper_quotes(self, codes: List[str]) -> dict:
+        fetched_at = now_iso()
+        unique = list(dict.fromkeys(c.strip().upper() for c in codes if c.strip()))[:40]
+        out: Dict[str, dict] = {}
+        to_fetch: List[Tuple[str, str]] = []
+        t_now = time.monotonic()
+
+        with self._quote_lock:
+            for jq in unique:
+                cached = self._quote_cache.get(jq)
+                if cached and cached[0] > t_now:
+                    out[jq] = cached[1]
+                    continue
+                m = re.fullmatch(r'(\d{6})\.(XSHG|XSHE)', jq)
+                if m:
+                    prefix = 'sh' if m.group(2) == 'XSHG' else 'sz'
+                    to_fetch.append((jq, f'{prefix}{m.group(1)}'))
+
+        if to_fetch:
+            tc_to_jq = {tc: jq for jq, tc in to_fetch}
+            query = ','.join(tc for _, tc in to_fetch)
+            try:
+                req = urllib.request.Request(
+                    f'https://qt.gtimg.cn/q={query}',
+                    headers={'User-Agent': 'Mozilla/5.0 QuantLocalHub/2.0'},
+                )
+                with urllib.request.urlopen(req, timeout=6.0, context=self._ssl_ctx) as resp:
+                    raw_bytes = resp.read()
+                try:
+                    text = raw_bytes.decode('gb18030', errors='replace')
+                except Exception:
+                    text = raw_bytes.decode('utf-8', errors='replace')
+                for line in text.split(';'):
+                    m = re.search(r'v_((?:sh|sz)\d{6})="([^"]+)"', line, re.I)
+                    if not m:
+                        continue
+                    jq = tc_to_jq.get(m.group(1).lower())
+                    if not jq:
+                        continue
+                    parts = m.group(2).split('~')
+                    if len(parts) < 33:
+                        continue
+                    try:
+                        price = float(parts[3])
+                        prev_close = float(parts[4]) if parts[4] else price
+                        chg_pct = float(parts[32]) if parts[32] else (((price - prev_close) / prev_close * 100.0) if prev_close > 0 else 0.0)
+                    except ValueError:
+                        continue
+                    if price > 0:
+                        q_obj = {
+                            'code': jq,
+                            'name': parts[1] or jq,
+                            'price': price,
+                            'prev_close': prev_close if prev_close > 0 else price,
+                            'change_pct': round(chg_pct, 2),
+                            'quote_time': parts[30] or '',
+                        }
+                        out[jq] = q_obj
+                        with self._quote_lock:
+                            self._quote_cache[jq] = (t_now + 15.0, q_obj)
+            except Exception:
+                pass
+        return {'quotes': out, 'fetched_at': fetched_at}
+
+
+def _file_sha256(path: str) -> str:
+    if not path or not os.path.isfile(path):
+        return ''
+    h = hashlib.sha256()
+    try:
+        with open(path, 'rb') as f:
+            for chunk in iter(lambda: f.read(65536), b''):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return ''
+
+
+def _git_object_sha_hub(spec: str, repo_root: str) -> str:
+    try:
+        p = subprocess.run(
+            ['git', 'rev-parse', '--verify', spec],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return (p.stdout or '').strip() if p.returncode == 0 else ''
+    except Exception:
+        return ''
+
+
+def _build_node_env_hub() -> dict:
+    env = dict(os.environ)
+    home = os.path.expanduser('~')
+    nvm_bins = sorted(glob.glob(os.path.join(home, '.nvm', 'versions', 'node', '*', 'bin')), reverse=True)
+    candidates = nvm_bins + [
+        '/opt/homebrew/bin',
+        '/usr/local/bin',
+        '/opt/anaconda3/bin',
+        os.path.join(home, 'anaconda3', 'bin'),
+        os.path.join(home, 'miniconda3', 'bin'),
+        os.path.join(home, '.volta', 'bin'),
+        os.path.join(home, '.fnm', 'aliases', 'default', 'bin'),
+        os.path.join(home, '.asdf', 'shims'),
+        os.path.join(home, '.nodenv', 'shims'),
+        os.path.join(home, '.local', 'bin'),
+        '/usr/bin',
+        '/bin',
+    ]
+    cur = env.get('PATH', '')
+    parts = [p for p in cur.split(os.pathsep) if p]
+    for p in reversed(candidates):
+        if p and os.path.isdir(p) and p not in parts:
+            parts.insert(0, p)
+    for fb in ('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'):
+        if fb not in parts:
+            parts.append(fb)
+    env['PATH'] = os.pathsep.join(parts)
+    return env
+
+
+class LocalHubSelfUpdater:
+    """
+    Independent watchdog inside Local Hub:
+    1. Automatically rebuilds web/dist whenever HEAD:web changes on disk (cross-process locked with mac_runner).
+    2. Automatically hot-restarts local_hub.py via os.execv() whenever runner/local_hub.py changes & compiles cleanly.
+    """
+
+    def __init__(
+        self,
+        repo_root: str,
+        state_file: str,
+        interval_sec: float = 15.0,
+        on_restart_requested=None,
+    ):
+        self.repo_root = os.path.abspath(repo_root)
+        base_dir = os.path.dirname(os.path.abspath(state_file)) if state_file else os.path.expanduser('~/jqsim')
+        self.stamp_path = os.path.join(base_dir, 'local_hub_build_stamp.json')
+        self.lock_path = os.path.join(base_dir, 'web_build.lock')
+        self.interval_sec = max(2.0, float(interval_sec))
+        self.on_restart_requested = on_restart_requested
+        self.hub_file = os.path.abspath(__file__)
+        self.startup_hub_sha = _file_sha256(self.hub_file)
+        self.restart_requested = False
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._last_failed_sha = ''
+        self._last_failed_at = 0.0
+
+    def check_once(self) -> dict:
+        """Run one check cycle (web/dist rebuild + local_hub.py self-restart check)."""
+        res = {'web_rebuilt': False, 'hub_restart_needed': False}
+
+        # 1. Check if web/ source changed or web/dist/index.html is missing
+        if os.environ.get('LOCAL_HUB_AUTO_REBUILD_WEB', '1').strip() != '0':
+            web_dir = os.path.join(self.repo_root, 'web')
+            dist_index = os.path.join(web_dir, 'dist', 'index.html')
+            web_sha = _git_object_sha_hub('HEAD:web', self.repo_root)
+            lock_sha = _git_object_sha_hub('HEAD:web/package-lock.json', self.repo_root)
+            st = _read_json(self.stamp_path) or {}
+            dist_missing = os.path.isdir(web_dir) and not os.path.isfile(dist_index)
+            retry_ok = (web_sha != self._last_failed_sha) or ((time.monotonic() - self._last_failed_at) >= 120.0)
+            if web_sha and os.path.isdir(web_dir) and (web_sha != st.get('web_tree_sha') or dist_missing) and retry_ok:
+                if self._rebuild_web(web_dir, web_sha, lock_sha, st):
+                    res['web_rebuilt'] = True
+
+        # 2. Check if runner/local_hub.py itself changed on disk -> graceful self-execv restart
+        if os.environ.get('LOCAL_HUB_AUTO_RESTART', '1').strip() != '0':
+            cur_sha = _file_sha256(self.hub_file)
+            if self.startup_hub_sha and cur_sha and cur_sha != self.startup_hub_sha:
+                try:
+                    py_compile.compile(self.hub_file, doraise=True)
+                    print(
+                        f'[{now_iso()}] [LOCAL HUB] 🔄 检测到 runner/local_hub.py 已更新 ({self.startup_hub_sha[:8]}->{cur_sha[:8]})，自动优雅热重启...',
+                        flush=True,
+                    )
+                    self.restart_requested = True
+                    res['hub_restart_needed'] = True
+                    if self.on_restart_requested:
+                        self.on_restart_requested()
+                except Exception as ce:
+                    print(f'[LOCAL HUB WARN] runner/local_hub.py 语法检查未通过，跳过自重启: {ce}', flush=True)
+
+        return res
+
+    def _rebuild_web(self, web_dir: str, web_sha: str, lock_sha: str, prev_stamp: dict) -> bool:
+        env = _build_node_env_hub()
+        npm_bin = shutil.which('npm', path=env.get('PATH', ''))
+        if not npm_bin:
+            print('[LOCAL HUB WARN] 未检测到 npm（已扫描 Homebrew/nvm/conda/volta），无法自动重建 web/dist。', flush=True)
+            self._last_failed_sha = web_sha
+            self._last_failed_at = time.monotonic()
+            return False
+
+        os.makedirs(os.path.dirname(self.lock_path), exist_ok=True)
+        lock_fp = open(self.lock_path, 'w')
+        try:
+            try:
+                fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+
+            # Re-check stamp after acquiring lock
+            st = _read_json(self.stamp_path) or {}
+            if st.get('web_tree_sha') == web_sha and os.path.isfile(os.path.join(web_dir, 'dist', 'index.html')):
+                return False
+
+            need_install = (not os.path.isdir(os.path.join(web_dir, 'node_modules'))) or (
+                bool(lock_sha) and lock_sha != str(st.get('pkg_lock_sha') or prev_stamp.get('pkg_lock_sha') or '')
+            )
+            t0 = time.time()
+            print(f'[{now_iso()}] [LOCAL HUB] 检测到前端 web/ 更新 (tree={web_sha[:8]})，开始自动构建 web/dist...', flush=True)
+            if need_install:
+                p_i = subprocess.run(
+                    [npm_bin, 'install', '--no-audit', '--no-fund'],
+                    cwd=web_dir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                if p_i.returncode != 0:
+                    print(f'[LOCAL HUB WARN] npm install 失败 (rc={p_i.returncode}): {(p_i.stderr or p_i.stdout)[-300:]}', flush=True)
+                    self._last_failed_sha = web_sha
+                    self._last_failed_at = time.monotonic()
+                    return False
+
+            p_b = subprocess.run(
+                [npm_bin, 'run', 'build'],
+                cwd=web_dir,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=240,
+            )
+            if p_b.returncode != 0:
+                print(f'[LOCAL HUB WARN] npm run build 失败 (rc={p_b.returncode}): {(p_b.stderr or p_b.stdout)[-300:]}', flush=True)
+                self._last_failed_sha = web_sha
+                self._last_failed_at = time.monotonic()
+                return False
+
+            st = _read_json(self.stamp_path) or {}
+            st['web_tree_sha'] = web_sha
+            st['pkg_lock_sha'] = lock_sha
+            st['web_built_at'] = now_iso()
+            st['built_by'] = 'local_hub'
+            _atomic_write_json(self.stamp_path, st)
+            self._last_failed_sha = ''
+            self._last_failed_at = 0.0
+            print(
+                f'[{now_iso()}] [LOCAL HUB] ✅ 本地 GUI 自动热更新完成 ({time.time() - t0:.1f}s, tree={web_sha[:8]}) -> 刷新浏览器即生效',
+                flush=True,
+            )
+            return True
+        except Exception as e:
+            print(f'[LOCAL HUB WARN] 自动重建 web/dist 异常: {e}', flush=True)
+            self._last_failed_sha = web_sha
+            self._last_failed_at = time.monotonic()
+            return False
+        finally:
+            try:
+                fcntl.flock(lock_fp, fcntl.LOCK_UN)
+                lock_fp.close()
+            except Exception:
+                pass
+
+    def trigger_now(self):
+        self._wake.set()
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name='local-hub-self-updater', daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        # Immediate check shortly after boot so any pending web/ update builds right away
+        time.sleep(1.5)
+        while not self._stop.is_set():
+            try:
+                self.check_once()
+            except Exception:
+                pass
+            if self.restart_requested:
+                return
+            self._wake.wait(timeout=self.interval_sec)
+            self._wake.clear()
+
+    def stop(self):
+        self._stop.set()
+        self._wake.set()
+
 
 def make_handler(store: LocalHubStore):
     class LocalHubHandler(http.server.BaseHTTPRequestHandler):
@@ -707,8 +1073,8 @@ def make_handler(store: LocalHubStore):
             if not os.path.isdir(dist):
                 html = (
                     '<html><body style="font-family:sans-serif;background:#0b1020;color:#e5e7eb;padding:32px">'
-                    '<h2>Quant Local Hub API 运行中 (web/dist 尚未构建)</h2>'
-                    '<p>请在终端运行: <code>cd ~/jqsim/Quant/web &amp;&amp; npm install &amp;&amp; npm run build</code>，然后刷新本页。</p>'
+                    '<h2>Quant Local Hub API 运行中 (web/dist 正在自动构建中...)</h2>'
+                    '<p>系统已自动启动后台前端构建，请等待约 15 秒后刷新本页；若仍未就绪可查看日志 <code>~/jqsim/logs/local_hub.log</code>。</p>'
                     '<p>API 健康检查: <a style="color:#38bdf8" href="/api/overview">/api/overview</a></p>'
                     '</body></html>'
                 ).encode('utf-8')
@@ -726,7 +1092,7 @@ def make_handler(store: LocalHubStore):
             ctype = ctype or 'application/octet-stream'
             if ctype.startswith('text/') or ctype in ('application/javascript', 'application/json'):
                 ctype = f'{ctype}; charset=utf-8'
-            cc = 'public, max-age=86400, immutable' if '/assets/' in candidate.replace(os.sep, '/') else 'no-cache'
+            cc = 'public, max-age=86400, immutable' if '/assets/' in candidate.replace(os.sep, '/') else 'no-store, no-cache, must-revalidate'
             with open(candidate, 'rb') as f:
                 self._send_bytes(200, f.read(), ctype, cache_control=cc)
 
@@ -775,6 +1141,14 @@ def make_handler(store: LocalHubStore):
                 code_q = (qs.get('code') or [''])[0]
                 code, payload = store.get_reference_series(code_q)
                 self._send_json(code, payload, cache_control='public, max-age=300')
+                return
+            if path == '/api/paper/quotes':
+                codes_raw = (qs.get('codes') or [''])[0]
+                self._send_json(200, store.get_live_paper_quotes(codes_raw.split(',')))
+                return
+            if path == '/api/paper/portfolios' or re.fullmatch(r'/api/paper/portfolios/[^/]+', path):
+                code, payload = store.proxy_paper_api('GET', path)
+                self._send_json(code, payload)
                 return
 
             m_art = re.fullmatch(r'/api/jobs/([^/]+)/artifacts/([^/]+)', path)
@@ -837,7 +1211,18 @@ def make_handler(store: LocalHubStore):
                 return
 
             if path == '/api/sync':
+                if store.updater is not None:
+                    store.updater.trigger_now()
                 self._send_json(200, {'ok': True, 'mode': 'local_hub', 'synced_at': now_iso()})
+                return
+
+            if path == '/api/paper/portfolios' or re.fullmatch(r'/api/paper/portfolios/[^/]+/refresh', path):
+                body = self._read_json_body()
+                if body is None:
+                    self._send_json(400, {'error': {'code': 'INVALID_JSON', 'message': 'Invalid JSON body'}})
+                    return
+                code, payload = store.proxy_paper_api('POST', path, body if path == '/api/paper/portfolios' else {})
+                self._send_json(code, payload)
                 return
 
             m_cancel = re.fullmatch(r'/api/jobs/([^/]+)/cancel', path)
@@ -847,6 +1232,28 @@ def make_handler(store: LocalHubStore):
                 self._send_json(code, payload)
                 return
 
+            self._send_json(404, {'error': {'code': 'NOT_FOUND', 'message': f'Unknown endpoint {path}'}})
+
+        def do_PATCH(self):
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
+            if re.fullmatch(r'/api/paper/portfolios/[^/]+', path):
+                body = self._read_json_body()
+                if body is None:
+                    self._send_json(400, {'error': {'code': 'INVALID_JSON', 'message': 'Invalid JSON body'}})
+                    return
+                code, payload = store.proxy_paper_api('PATCH', path, body)
+                self._send_json(code, payload)
+                return
+            self._send_json(404, {'error': {'code': 'NOT_FOUND', 'message': f'Unknown endpoint {path}'}})
+
+        def do_DELETE(self):
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
+            if re.fullmatch(r'/api/paper/portfolios/[^/]+', path):
+                code, payload = store.proxy_paper_api('DELETE', path)
+                self._send_json(code, payload)
+                return
             self._send_json(404, {'error': {'code': 'NOT_FOUND', 'message': f'Unknown endpoint {path}'}})
 
     return LocalHubHandler
@@ -889,12 +1296,22 @@ def main():
         local_queue_dir=args.local_queue_dir,
     )
     srv = create_server(store, host=args.host, port=args.port)
+    updater = LocalHubSelfUpdater(
+        repo_root=args.repo_root,
+        state_file=args.state_file,
+        interval_sec=15.0,
+        on_restart_requested=lambda: threading.Thread(target=srv.shutdown, daemon=True).start(),
+    )
+    store.updater = updater
+    updater.start()
+
     lan_ip = _detect_lan_ip()
     print(
-        f'[{now_iso()}] Quant Local Hub 已启动:\n'
+        f'[{now_iso()}] Quant Local Hub 已启动 (自动热更新守护已激活):\n'
         f'  本机极速入口: http://127.0.0.1:{args.port}\n'
         f'  局域网入口:   http://{lan_ip}:{args.port}\n'
-        f'  静态目录:     {store.web_dist_dir}',
+        f'  静态目录:     {store.web_dist_dir}\n'
+        f'  模拟盘云代理: {store.cf_api_base or "离线缓存模式"}',
         flush=True,
     )
     try:
@@ -902,8 +1319,15 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        updater.stop()
         srv.server_close()
+
+    if updater.restart_requested:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
 if __name__ == '__main__':
     main()
+

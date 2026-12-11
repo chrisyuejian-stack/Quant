@@ -46,6 +46,8 @@ RAW_ARCHIVAL_ARTIFACTS = ('log.txt', 'result.csv', 'transaction.csv', 'position.
 _LOCAL_HUB_REFRESH_LOCK = threading.Lock()
 _LOCAL_HUB_WEB_BUILD_IN_FLIGHT = False
 _LOCAL_HUB_FAILED_WEB_SHA = ''
+_LOCAL_HUB_FAILED_WEB_AT = 0.0
+_LOCAL_HUB_WEB_BUILD_THREAD: Optional[threading.Thread] = None
 
 
 def run_cmd(cmd, cwd=REPO_ROOT, check=True):
@@ -897,12 +899,33 @@ def _read_stamp(path: str) -> dict:
 
 def _build_env_with_homebrew() -> dict:
     env = dict(os.environ)
-    extra = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
+    home = os.path.expanduser('~')
+    candidates = [
+        '/opt/homebrew/bin',
+        '/usr/local/bin',
+        '/opt/anaconda3/bin',
+        os.path.join(home, 'anaconda3', 'bin'),
+        os.path.join(home, 'miniconda3', 'bin'),
+        os.path.join(home, '.volta', 'bin'),
+        os.path.join(home, '.fnm', 'aliases', 'default', 'bin'),
+        os.path.join(home, '.asdf', 'shims'),
+        os.path.join(home, '.nodenv', 'shims'),
+        os.path.join(home, '.local', 'bin'),
+        '/usr/bin',
+        '/bin',
+    ]
+    # Also scan ~/.nvm/versions/node/*/bin (newest version first)
+    nvm_bins = sorted(glob.glob(os.path.join(home, '.nvm', 'versions', 'node', '*', 'bin')), reverse=True)
+    extra = nvm_bins + candidates
     cur = env.get('PATH', '')
     parts = [p for p in cur.split(os.pathsep) if p]
     for p in reversed(extra):
-        if p not in parts:
+        if p and os.path.isdir(p) and p not in parts:
             parts.insert(0, p)
+    # Keep standard system dirs even on non-macOS test hosts
+    for fallback in ('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'):
+        if fallback not in parts:
+            parts.append(fallback)
     env['PATH'] = os.pathsep.join(parts)
     return env
 
@@ -914,18 +937,36 @@ def _rebuild_local_web_bg(
     pkg_lock_sha: str,
     need_npm_install: bool,
 ):
-    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT, _LOCAL_HUB_FAILED_WEB_SHA
+    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT, _LOCAL_HUB_FAILED_WEB_SHA, _LOCAL_HUB_FAILED_WEB_AT
     web_dir = os.path.join(repo_root, 'web')
     env = _build_env_with_homebrew()
     npm_bin = shutil.which('npm', path=env.get('PATH', ''))
+    lock_path = os.path.join(os.path.dirname(os.path.abspath(stamp_path)), 'web_build.lock')
+    lock_fp = None
     try:
         if not npm_bin:
-            print('[LOCAL HUB WARN] 未检测到 npm，跳过 web/dist 自动重建。', flush=True)
+            print('[LOCAL HUB WARN] 未检测到 npm（已扫描 Homebrew/nvm/conda/volta），跳过 web/dist 自动重建。', flush=True)
             _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+            _LOCAL_HUB_FAILED_WEB_AT = time.monotonic()
             return
+
+        os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+        lock_fp = open(lock_path, 'w')
+        try:
+            fcntl.flock(lock_fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            # Another process (e.g. local_hub.py self-updater) is already building web/dist
+            return
+
+        # Re-check stamp after acquiring cross-process lock
+        cur_st = _read_stamp(stamp_path)
+        dist_index = os.path.join(web_dir, 'dist', 'index.html')
+        if cur_st.get('web_tree_sha') == web_tree_sha and os.path.isfile(dist_index):
+            return
+
         t0 = time.time()
         if need_npm_install:
-            print(f'[LOCAL HUB] 检测到前端依赖变更，后台执行 npm install...', flush=True)
+            print('[LOCAL HUB] 检测到前端依赖变更，后台执行 npm install...', flush=True)
             p_inst = subprocess.run(
                 [npm_bin, 'install', '--no-audit', '--no-fund'],
                 cwd=web_dir,
@@ -940,6 +981,7 @@ def _rebuild_local_web_bg(
                     flush=True,
                 )
                 _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+                _LOCAL_HUB_FAILED_WEB_AT = time.monotonic()
                 return
 
         p_bld = subprocess.run(
@@ -956,6 +998,7 @@ def _rebuild_local_web_bg(
                 flush=True,
             )
             _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+            _LOCAL_HUB_FAILED_WEB_AT = time.monotonic()
             return
 
         with _LOCAL_HUB_REFRESH_LOCK:
@@ -965,6 +1008,7 @@ def _rebuild_local_web_bg(
             st['web_built_at'] = now_iso()
             _atomic_write_json(stamp_path, st)
             _LOCAL_HUB_FAILED_WEB_SHA = ''
+            _LOCAL_HUB_FAILED_WEB_AT = 0.0
         print(
             f'[LOCAL HUB] ✅ web/dist 自动热重建完成 ({time.time() - t0:.1f}s, tree={web_tree_sha[:8]}) -> http://127.0.0.1:8787 刷新即生效',
             flush=True,
@@ -972,7 +1016,14 @@ def _rebuild_local_web_bg(
     except Exception as e:
         print(f'[LOCAL HUB WARN] web/dist 自动重建异常: {e}', flush=True)
         _LOCAL_HUB_FAILED_WEB_SHA = web_tree_sha
+        _LOCAL_HUB_FAILED_WEB_AT = time.monotonic()
     finally:
+        if lock_fp is not None:
+            try:
+                fcntl.flock(lock_fp, fcntl.LOCK_UN)
+                lock_fp.close()
+            except Exception:
+                pass
         with _LOCAL_HUB_REFRESH_LOCK:
             _LOCAL_HUB_WEB_BUILD_IN_FLIGHT = False
 
@@ -983,7 +1034,7 @@ def maybe_auto_refresh_local_hub(
     wait: bool = False,
 ) -> dict:
     """Detect web/ or runner/local_hub.py updates on main and auto-rebuild web/dist + hot-restart Local Hub."""
-    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT
+    global _LOCAL_HUB_WEB_BUILD_IN_FLIGHT, _LOCAL_HUB_WEB_BUILD_THREAD
     if os.environ.get('RUNNER_AUTO_REBUILD_WEB', '1').strip() == '0':
         return {'web_triggered': False, 'hub_restarted': False}
 
@@ -1025,11 +1076,15 @@ def maybe_auto_refresh_local_hub(
         prev_web = str(st.get('web_tree_sha') or '')
         prev_lock = str(st.get('pkg_lock_sha') or '')
         dist_missing = os.path.isdir(web_dir) and not os.path.isfile(dist_index)
+        retry_ready = (
+            web_tree_sha != _LOCAL_HUB_FAILED_WEB_SHA
+            or (time.monotonic() - _LOCAL_HUB_FAILED_WEB_AT) >= 120.0
+        )
         need_web = bool(
             web_tree_sha
             and os.path.isdir(web_dir)
             and (web_tree_sha != prev_web or dist_missing)
-            and web_tree_sha != _LOCAL_HUB_FAILED_WEB_SHA
+            and retry_ready
             and not _LOCAL_HUB_WEB_BUILD_IN_FLIGHT
         )
         if need_web:
@@ -1048,6 +1103,7 @@ def maybe_auto_refresh_local_hub(
                 name='local-hub-web-rebuild',
                 daemon=True,
             )
+            _LOCAL_HUB_WEB_BUILD_THREAD = build_thread
             build_thread.start()
 
     if wait and build_thread is not None:
@@ -1339,6 +1395,11 @@ def main():
             )
     finally:
         hb_daemon.stop()
+        # CRITICAL: never kill an in-flight web/dist rebuild thread when hot-restarting runner!
+        bt = _LOCAL_HUB_WEB_BUILD_THREAD
+        if need_self_exec and bt is not None and bt.is_alive():
+            print('[LOCAL HUB] 等待后台 web/dist 重建完成后再热重启 runner...', flush=True)
+            bt.join(timeout=180.0)
         try:
             lock_fp.close()
         except Exception:

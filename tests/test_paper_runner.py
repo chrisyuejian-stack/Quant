@@ -283,3 +283,15 @@ def test_health_and_crowding_monitor_and_set_cash_override(monkeypatch):
     assert res['ok'] is True
     assert seen_cash == [100000.0]
 
+
+def test_resolve_data_dir_autocorrects_jq_subdir(tmp_path):
+    from runner.paper_runner import resolve_data_dir
+
+    real_dir = tmp_path / 'data'
+    real_dir.mkdir()
+    (real_dir / 'trade_days.csv').write_text('date\n2026-12-10\n', encoding='utf-8')
+    wrong_subdir = real_dir / 'jq'
+    assert resolve_data_dir(str(wrong_subdir)) == str(real_dir)
+    assert resolve_data_dir(str(real_dir)) == str(real_dir)
+
+

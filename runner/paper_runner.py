@@ -186,22 +186,61 @@ def extract_strategy_metadata(
     return version, clean_params, extra_meta
 
 
+def _has_price_files(path: str) -> bool:
+    if not path or not os.path.isdir(path):
+        return False
+    for sub in ('', os.path.join('warehouse', 'parquet')):
+        folder = os.path.join(path, sub) if sub else path
+        if not os.path.isdir(folder):
+            continue
+        try:
+            for name in os.listdir(folder):
+                if name.startswith(('px_', 'trade_days')):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def resolve_data_dir(raw_dir: str) -> str:
+    """Resolve real Mac mini data warehouse (~/jqsim/data), guarding against accidental ~/jqsim/data/jq typo."""
+    expanded = os.path.abspath(os.path.expanduser(raw_dir or ''))
+    if _has_price_files(expanded):
+        return expanded
+    # Common typo guard: ~/jqsim/data/jq -> parent ~/jqsim/data
+    parent = os.path.dirname(expanded)
+    if os.path.basename(expanded) == 'jq' and _has_price_files(parent):
+        print(f'[PAPER WARN] 检测到数据目录 {expanded} 无行情文件，已自动纠正为真实数据仓 {parent}', flush=True)
+        return parent
+    canonical = os.path.abspath(os.path.expanduser(os.environ.get('JQ_DATA_DIR', '~/jqsim/data')))
+    if canonical != expanded and _has_price_files(canonical):
+        print(f'[PAPER WARN] 检测到数据目录 {expanded} 无行情文件，已自动切换至 {canonical}', flush=True)
+        return canonical
+    return expanded
+
+
 def detect_latest_data_date(data_dir: str) -> str:
     """Return latest available trading date with price data in local DataStore."""
     from engine.data_store import DataStore
 
-    ds = DataStore(data_dir=data_dir)
+    resolved = resolve_data_dir(data_dir)
+    ds = DataStore(data_dir=resolved)
     try:
+        latest = dt.date.today().strftime('%Y-%m-%d')
         if getattr(ds, 'px_days', None):
-            return str(ds.px_days[-1])[:10]
-        if getattr(ds, 'trade_day_strs', None):
+            latest = str(ds.px_days[-1])[:10]
+        elif getattr(ds, 'trade_day_strs', None):
             today = dt.date.today().strftime('%Y-%m-%d')
             valid = [d for d in ds.trade_day_strs if d <= today]
             if valid:
-                return valid[-1]
+                latest = valid[-1]
+        print(
+            f'[PAPER] 数据源就绪: dir={resolved} | factor_overlay={getattr(ds, "factor_overlay", "?")} | latest={latest}',
+            flush=True,
+        )
+        return latest
     finally:
         ds.close()
-    return dt.date.today().strftime('%Y-%m-%d')
 
 
 def build_paper_snapshot(
@@ -779,6 +818,7 @@ def sync_paper_portfolios(
     if not portfolios:
         return {'ok': True, 'synced': [], 'failed': []}
 
+    data_dir = resolve_data_dir(data_dir)
     as_of = latest_date or detect_latest_data_date(data_dir)
     if cache_root is None:
         cache_root = os.path.expanduser('~/jqsim/paper_cache')
@@ -820,7 +860,7 @@ def sync_paper_portfolios(
 
 def main():
     ap = argparse.ArgumentParser(description='Mac mini Shadow Paper-Trading Runner')
-    ap.add_argument('--data-dir', default=os.environ.get('JQ_DATA_DIR', os.path.expanduser('~/jqsim/data/jq')))
+    ap.add_argument('--data-dir', default=os.environ.get('JQ_DATA_DIR', os.path.expanduser('~/jqsim/data')))
     ap.add_argument('--secrets-file', default=None)
     ap.add_argument('--seed-defaults', action='store_true', help='Auto-seed V1.2.1 Agg & Safe (100k) if D1 has no portfolios')
     ap.add_argument('--only', default='', help='Comma-separated portfolio_ids to refresh')
@@ -845,4 +885,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
 

@@ -1,10 +1,11 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-10 [Gemini-Mac]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-11 [DeepSeek]
 
 ## 当前主导
-- **Gemini-Mac（实时影子模拟盘 V2 升级：10万本金对齐 + 严格因果健康度/拥挤度监测 + 完整增删改编辑）**：
+- **DeepSeek（S5/S7 独立化证伪 + 转向可转债个券研究）**：完成 V1.2.1 Safe/Agg 坏政体压测与 2026 盲测开箱审阅（PR #139/#140/#142），S5/S7 独立化 30 项压测后证伪（纯反转/低换手单独跑大幅亏损，见 [`review_deepseek_s5s7_standalone_falsified.md`](docs/strategy_audit/review_deepseek_s5s7_standalone_falsified.md)），转向可转债个券双低方向（导出脚本 [`export_cb_individual.py`](tools/jq_export/export_cb_individual.py)）。
+- **上一棒 Gemini-Mac（实时影子模拟盘 V2 升级：10万本金对齐 + 严格因果健康度/拥挤度监测 + 完整增删改编辑）**：
   - **PR #136（已合并部署 `0691ee7`）**：根治 Cloudflare Worker 耗尽 GitHub REST API `5,000 req/hr` 配额（`~68,460 req/hr -> <10 req/hr`，降幅 `99.98%`）。
   - **PR #137（已合并部署 `ea07b4f`）**：上线实时影子模拟盘全栈链路（D1 `paper_portfolios` + 盘中实时估值 + Mac mini 16:45 自动收盘结算 + Web GUI「模拟盘」）。
   - **PR #138（模拟盘 V2 升级）**：默认与快捷本金统一调整为 **10万（`¥100,000`）** 并新增 `--set-cash 100000` 一键批量转换脚本参数；接入 `engine/crowding_monitor.py` 严格因果 **策略健康度与拥挤度监测面板**（综合评分 0–100 + 红黄绿灯 + 504日持仓成交额拥挤度分位 + 60日 Kritzman-Li 吸收率/相关性 + 回撤余量/水下天数 + 滚动夏普/CUSUM 漂移检验）；补全 Web GUI & Worker `PATCH` **完整增/删/改（编辑名称、本金、起始日、策略、基准与参数，保存即自动触发 Mac mini 3–5 秒重算结算）**。
@@ -40,6 +41,7 @@
 
 
 ## 最近决策
+- 2026-12-11 [DeepSeek] **S5/S7 独立化证伪**：把 S5(20日反转)+S7(低换手) 从卫星腿独立成纯选股策略后，2017-2025 全样本大幅亏损（baseline -41.87%、纯反转 -49.81%、纯低换手 -14.35%，均跑输中证1000 -10.55%），确认二者是「base 因子+卫星上下文里的增量小因子」而非可独立部署 alpha；停止独立化自动化，转向可转债个券双低（待 User 在聚宽跑 `export_cb_individual.py` 导出个券数据）。
 - 2026-12-08 [User] 要求先完成 T-2 核验归档与母组合拼装分析，并深入评估 **Track 2 成为未来主线（Core）** 的可行性。
 - 2026-12-08 [User] 明确双线并行分工：`Gemini-Mac` 主跑 Track 2、`Gemini-Laptop` 主跑 Track 1（物理文件与 MEMORY 严格隔离，共用 Mac mini 自动任务队列）。
 - 2026-12-07 [User] 明确平台战略边界：**坚决不做日内、高频及重衍生品套利**，专注个人投资者管理自有资金的**中低频金融工程与大类资产配置（Allocation）**超额；确立平台从“单策略调试器”向“通用配置研究平台”演进的 Phase 1/2 路线（见 `docs/platform_roadmap.md`）。

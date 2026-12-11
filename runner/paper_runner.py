@@ -28,7 +28,7 @@ if REPO_ROOT not in sys.path:
 
 from runner.cf_client import CFClient
 
-CASH_EXEMPT_CODES = {'511880.XSHG', '511990.XSHG', '511360.XSHG', '511010.XSHG'}
+CASH_EXEMPT_CODES = {'511880.XSHG', '511990.XSHG', '511360.XSHG'}
 PURE_CASH_CODES = {'511880.XSHG', '511990.XSHG', '511360.XSHG'}
 
 # Liquid multi-asset ETF reference basket for stable cross-sectional turnover share & crowding percentile
@@ -153,6 +153,9 @@ def extract_strategy_metadata(
                 if isinstance(sc, dict):
                     extra_meta.setdefault('meta_name', sc.get('name'))
                     extra_meta.setdefault('category', sc.get('category'))
+                    for key in ('health_reference', 'ref_max_dd_pct', 'ref_ann_vol_pct', 'prior_daily_mean', 'prior_daily_vol'):
+                        if key in sc:
+                            extra_meta.setdefault(key, sc[key])
                     if isinstance(sc.get('params'), list):
                         for p in sc['params']:
                             if isinstance(p, dict) and p.get('key') and 'default' in p:
@@ -347,7 +350,7 @@ def build_paper_snapshot(
                     'pnl': pnl,
                     'pnl_pct': pnl_pct,
                     'exempt': exempt,
-                    'over_cap': (not exempt) and (wt_pct > hard_cap_pct + 0.05),
+                    'over_cap': (not exempt) and (wt_pct > hard_cap_pct + 0.5),
                 })
 
             holdings.sort(key=lambda h: float(h['weight_pct']), reverse=True)
@@ -415,27 +418,8 @@ def build_paper_snapshot(
     if extra_meta.get('meta_name'):
         meta_out['strategy_name'] = extra_meta['meta_name']
 
-    health_info = compute_paper_health_and_crowding(
-        curve=curve,
-        holdings=holdings,
-        data_dir=data_dir,
-        last_trade_date=last_trade_date,
-        strategy_rel=str(portfolio_spec.get('strategy') or ''),
-        hard_cap_pct=hard_cap_pct,
-        error_count=int(meta_out['error_count']),
-    )
-    meta_out['health'] = health_info
     if isinstance(summary.get('next_open_preview'), dict):
-        prev_obj = summary['next_open_preview']
-        meta_out['next_open_preview'] = prev_obj
-        if prev_obj.get('error'):
-            health_info['score'] = min(int(health_info.get('score') or 100), 65)
-            if health_info.get('status') == 'healthy':
-                health_info['status'] = 'warning'
-                health_info['label'] = '警戒'
-            warns = list(health_info.get('warnings') or [])
-            warns.append(f'次日开盘预演异常：{str(prev_obj["error"])[:80]}')
-            health_info['warnings'] = warns
+        meta_out['next_open_preview'] = summary['next_open_preview']
 
     # Attach live public data-feed independence status from data_health.json (if available)
     if data_dir and os.path.isdir(data_dir):
@@ -458,12 +442,29 @@ def build_paper_snapshot(
                         'verified_symbol_count': dh.get('verified_symbol_count'),
                         'verified_nav_symbol_count': dh.get('verified_nav_symbol_count'),
                         'quarantined_symbol_count': dh.get('quarantined_symbol_count'),
+                        'quarantined_symbols': dh.get('quarantined_symbols') or {},
+                        'factor_overlay': summary.get('factor_overlay'),
                         'nav_quarantined_count': len(dh.get('nav_quarantined') or {}),
                         'nav_unverified_count': len(dh.get('nav_unverified') or {}),
                         'updated_at_utc': dh.get('updated_at_utc'),
                     }
             except Exception:
-                pass
+                meta_out['data_independence'] = {
+                    'status': 'degraded', 'factor_overlay': summary.get('factor_overlay'),
+                    'error': 'data_health.json unreadable',
+                }
+    health_info = compute_paper_health_and_crowding(
+        curve=curve, holdings=holdings, data_dir=data_dir,
+        last_trade_date=last_trade_date, strategy_rel=str(portfolio_spec.get('strategy') or ''),
+        hard_cap_pct=hard_cap_pct, error_count=int(meta_out['error_count']),
+        strategy_version=version, strategy_params=merged_params, strategy_meta=extra_meta,
+        data_independence=meta_out.get('data_independence'),
+        next_open_preview=meta_out.get('next_open_preview'),
+        core_codes=(summary.get('asset_groups') or {}).get('Core全天候', []),
+        target_weights=summary.get('target_weights'),
+        strategy_target_weights=summary.get('strategy_target_weights'),
+    )
+    meta_out['health'] = health_info
     crowding_by_code = {
         str(item['code']): item['crowding_pct']
         for item in (health_info.get('holding_crowding') or [])
@@ -500,15 +501,46 @@ def build_paper_snapshot(
     }
 
 
+STRATEGY_HEALTH_REFERENCES = {
+    'trileg_etf_v1.2.1_safe_jq_standalone.py': {
+        'ref_max_dd_pct': -4.22, 'ref_ann_vol_pct': 4.6,
+        'prior_daily_mean': 0.0854 / 244, 'prior_daily_vol': 0.046 / math.sqrt(244),
+    },
+    'trileg_etf_v1.2.1_agg_jq_standalone.py': {
+        'ref_max_dd_pct': -6.07, 'ref_ann_vol_pct': 6.5,
+        'prior_daily_mean': 0.1035 / 244, 'prior_daily_vol': 0.065 / math.sqrt(244),
+    },
+}
+
+
+def _resolve_health_reference(strategy_rel, strategy_version='', params=None, meta=None):
+    """Explicit version priors; metadata/parameter overrides win; all other versions use generic priors."""
+    key = os.path.basename(strategy_rel or '').lower()
+    if key not in STRATEGY_HEALTH_REFERENCES:
+        match = re.search(r'v1\.2\.1[ _-]+(safe|agg)\b', strategy_version or '', re.I)
+        if match:
+            key = f'trileg_etf_v1.2.1_{match[1].lower()}_jq_standalone.py'
+    if key in STRATEGY_HEALTH_REFERENCES:
+        out = dict(STRATEGY_HEALTH_REFERENCES[key])
+    else:
+        out = {
+            'ref_max_dd_pct': -10.0, 'ref_ann_vol_pct': 10.0,
+            'prior_daily_mean': 0.0, 'prior_daily_vol': 0.10 / math.sqrt(244),
+        }
+    for source in (meta or {}, params or {}):
+        nested = source.get('health_reference')
+        config = {**source, **(nested if isinstance(nested, dict) else {})}
+        for k in out:
+            value = _safe_float(config.get(k))
+            if value is not None and (k == 'prior_daily_mean' or (k == 'ref_max_dd_pct' and value < 0) or (k in ('ref_ann_vol_pct', 'prior_daily_vol') and value > 0)):
+                out[k] = value
+                if k == 'ref_ann_vol_pct' and 'prior_daily_vol' not in config:
+                    out['prior_daily_vol'] = value / 100 / math.sqrt(244)
+    return out
+
+
 def _infer_ref_max_dd_pct(strategy_rel: str) -> float:
-    low = (strategy_rel or '').lower()
-    if 'agg' in low:
-        return -6.07
-    if 'safe' in low:
-        return -4.22
-    if 'trileg' in low:
-        return -4.80
-    return -10.0
+    return _resolve_health_reference(strategy_rel)['ref_max_dd_pct']
 
 
 def _extract_market_crowding_and_absorption(
@@ -525,13 +557,15 @@ def _extract_market_crowding_and_absorption(
         'absorption_ratio': None,
         'absorption_zscore': None,
         'n_active_assets': 0,
+        'corr_is_fallback': len([h for h in holdings if h.get('code') and h['code'] not in PURE_CASH_CODES]) < 2,
     }
     if not data_dir or not os.path.isdir(data_dir):
         return out
     try:
         from engine.crowding_monitor import (
             compute_cross_asset_absorption,
-            compute_turnover_crowding_pct,
+            compute_turnover_crowding_pct, compute_diversification_ratio,
+            compute_volume_multiples, compute_premium_exposure,
         )
         from engine.data_store import DataStore
     except Exception:
@@ -556,13 +590,13 @@ def _extract_market_crowding_and_absorption(
             if str(px_days[i])[:10] <= last_trade_date:
                 end_idx = i
                 break
-        if end_idx < 30:
+        if end_idx < 0:
             return out
 
         start_idx = max(0, end_idx - 560 + 1)
         win_days = px_days[start_idx:end_idx + 1]
         avail_codes = [c for c in basket_codes if c in px_code_idx]
-        if len(avail_codes) < 2:
+        if not avail_codes:
             return out
 
         c_indices = [px_code_idx[c] for c in avail_codes]
@@ -570,9 +604,25 @@ def _extract_market_crowding_and_absorption(
         factor_panel = px_panels.get('factor')
         if factor_panel is not None:
             fac_arr = np.asarray(factor_panel[start_idx:end_idx + 1, :][:, c_indices], dtype=float)
-            adj_close = np.where(np.isfinite(fac_arr) & (fac_arr > 0), close_arr * fac_arr, close_arr)
+            adj_close = np.where(np.isfinite(fac_arr) & (fac_arr > 0), close_arr * fac_arr, np.nan)
         else:
-            adj_close = close_arr
+            adj_close = np.full_like(close_arr, np.nan)
+
+        held_weights = {str(h['code']): float(h.get('weight_pct') or 0) for h in non_cash_held}
+        px_frame = pd.DataFrame(adj_close, index=win_days, columns=avail_codes)
+        rets_frame = px_frame.where(px_frame > 0).pct_change(fill_method=None).iloc[1:]
+        out.update(compute_diversification_ratio(rets_frame, held_weights))
+        out.update(compute_premium_exposure(getattr(ds, 'etf_nav_df', pd.DataFrame()), held_weights, last_trade_date))
+        volume_by_code = {}
+        if px_panels.get('money') is not None:
+            raw_money = np.asarray(px_panels['money'][start_idx:end_idx + 1, :][:, c_indices], dtype=float)
+            volume_by_code = compute_volume_multiples(pd.DataFrame(raw_money, index=win_days, columns=avail_codes))
+        valid_vol = {c: volume_by_code[c] for c in held_weights if volume_by_code.get(c) is not None and held_weights[c] > 0}
+        out['portfolio_vol_multiple'] = (sum(held_weights[c] * v for c, v in valid_vol.items()) / sum(held_weights[c] for c in valid_vol)) if valid_vol else None
+        out['max_vol_multiple'] = max(valid_vol.values()) if valid_vol else None
+        total_held_weight = sum(w for w in held_weights.values() if w > 0)
+        out['volume_coverage_pct'] = 100 * sum(held_weights[c] for c in valid_vol) / total_held_weight if total_held_weight else 0.0
+        out['holding_volumes'] = [dict(code=c, vol_multiple_20d_252d=volume_by_code.get(c)) for c in held_weights]
 
         # 1) Turnover crowding percentile (504d causal history, 20d smooth)
         money_panel = px_panels.get('money')
@@ -599,6 +649,7 @@ def _extract_market_crowding_and_absorption(
                         'weight_pct': round(wt, 2),
                         'crowding_pct': pct,
                         'level': lvl,
+                        'vol_multiple_20d_252d': volume_by_code.get(code),
                     })
                     if wt > 0:
                         w_sum += wt
@@ -613,6 +664,7 @@ def _extract_market_crowding_and_absorption(
         # 2) Cross-asset Kritzman-Li Absorption Ratio & 60d mean pairwise correlation
         ret_codes = [str(h['code']) for h in non_cash_held if str(h['code']) in px_code_idx]
         if len(ret_codes) < 2:
+            out['corr_is_fallback'] = True
             ret_codes = [c for c in ('510300.XSHG', '510880.XSHG', '518880.XSHG', '511010.XSHG', '513100.XSHG') if c in px_code_idx]
         if len(ret_codes) >= 2:
             sub_pos = [avail_codes.index(c) for c in ret_codes if c in avail_codes]
@@ -641,135 +693,147 @@ def _extract_market_crowding_and_absorption(
 
 
 def compute_paper_health_and_crowding(
-    curve: List[List[Any]],
-    holdings: List[Dict[str, Any]],
-    data_dir: Optional[str],
-    last_trade_date: str,
-    strategy_rel: str,
-    hard_cap_pct: float = 28.0,
-    error_count: int = 0,
+    curve: List[List[Any]], holdings: List[Dict[str, Any]], data_dir: Optional[str],
+    last_trade_date: str, strategy_rel: str, hard_cap_pct: float = 28.0, error_count: int = 0,
+    *, strategy_version='', strategy_params=None, strategy_meta=None,
+    data_independence=None, next_open_preview=None, target_weights=None,
+    strategy_target_weights=None, core_codes=None,
 ) -> Dict[str, Any]:
-    """Synthesize composite Health Traffic Light, Drawdown Headroom, Decay & Market Crowding."""
-    from engine.crowding_monitor import analyze_strategy_decay
+    """Two independent layers: operational flags govern the light; market metrics never do.
 
-    ref_dd = _infer_ref_max_dd_pct(strategy_rel)
+    Target weight maps follow the preview API's percentage-point convention.
+    Curve, prices, NAV and turnover are all truncated to the settlement date.
+    """
+    from engine.crowding_monitor import analyze_strategy_decay, compute_prior_cusum, compute_realized_volatility
+
+    ref = _resolve_health_reference(strategy_rel, strategy_version, strategy_params, strategy_meta)
+    ref_dd = ref['ref_max_dd_pct']
     mkt = _extract_market_crowding_and_absorption(holdings, data_dir, last_trade_date)
-
-    # Extract daily returns from curve: [date, total_value, strat_ret_pct, bench_ret_pct, dd_pct]
-    daily_rets_map: Dict[str, float] = {}
-    eq_vals = [float(pt[1]) for pt in curve if len(pt) >= 2 and _safe_float(pt[1]) is not None]
-    dates = [str(pt[0]) for pt in curve if len(pt) >= 2 and _safe_float(pt[1]) is not None]
-    for i in range(1, len(eq_vals)):
-        if eq_vals[i - 1] > 0:
-            daily_rets_map[dates[i]] = eq_vals[i] / eq_vals[i - 1] - 1.0
-
-    rets_arr = np.array(list(daily_rets_map.values()), dtype=float)
-    rolling_60d_sharpe: Optional[float] = None
-    if len(rets_arr) >= 20:
-        tail = rets_arr[-min(60, len(rets_arr)):]
-        sd = float(np.std(tail, ddof=1))
-        if sd > 1e-12:
-            rolling_60d_sharpe = round(float((np.mean(tail) / sd) * math.sqrt(244.0)), 2)
-
-    decay = analyze_strategy_decay(
-        daily_rets_map,
-        ref_max_dd_pct=ref_dd,
-        trading_days=244,
-        corr_warning=mkt.get('mean_pairwise_corr'),
-    ) if len(daily_rets_map) >= 30 else {}
-
-    cur_dd = float(curve[-1][4]) if curve and len(curve[-1]) >= 5 else 0.0
-    uw_days = int(decay.get('current_uw_days', 0))
-    if not decay and curve:
-        for pt in reversed(curve):
-            if len(pt) >= 5 and float(pt[4]) < -1e-6:
-                uw_days += 1
-            else:
-                break
-    dd_ratio = round(abs(cur_dd) / max(0.5, abs(ref_dd)), 2)
-
+    points = {str(pt[0])[:10]: pt for pt in curve if len(pt) >= 2 and str(pt[0])[:10] <= last_trade_date and (_safe_float(pt[1], 0) or 0) > 0}
+    curve = [points[k] for k in sorted(points)]
+    daily = {}
+    for i, pt in enumerate(curve):
+        ret = (float(pt[1]) / float(curve[i-1][1]) - 1) if i else (_safe_float(pt[2]) / 100 if len(pt) > 2 and _safe_float(pt[2]) is not None else None)
+        if ret is not None and np.isfinite(ret):
+            daily[str(pt[0])[:10]] = ret
+    arr = np.array(list(daily.values()), dtype=float)
+    shp60 = None
+    if len(arr) >= 60:
+        sd = float(np.std(arr[-60:], ddof=1))
+        shp60 = round(float(np.mean(arr[-60:]) / sd * math.sqrt(244)), 2) if sd > 1e-12 else 0.0
+    decay = analyze_strategy_decay(daily, ref_max_dd_pct=ref_dd) if len(arr) >= 30 else {}
+    cusum = compute_prior_cusum(arr, ref['prior_daily_mean'], ref['prior_daily_vol'])
+    realized = compute_realized_volatility(arr)
+    vol_ratio = realized / ref['ref_ann_vol_pct'] if realized is not None else None
+    cur_dd = float(_safe_float(curve[-1][4], 0) or 0) if curve and len(curve[-1]) >= 5 else 0.0
+    uw_days = 0
+    for pt in reversed(curve):
+        if len(pt) >= 5 and (_safe_float(pt[4], 0) or 0) < -1e-6:
+            uw_days += 1
+        else:
+            break
+    dd_ratio = abs(cur_dd) / abs(ref_dd)
+    red, yellow, advisory, notes = [], [], [], []
     score = 100
-    red_flags: List[str] = []
-    yellow_flags: List[str] = []
-
     if error_count > 0:
-        score -= 25
-        red_flags.append(f'策略运行日志检测到 {error_count} 处报错，需立即核查')
-
+        red.append(f'运行报错 {error_count} 次，请检查结算日志')
+        score -= 45
     if dd_ratio >= 2.0:
-        score -= 40
-        red_flags.append(f'当前回撤 {cur_dd:.2f}% 已达参考最大回撤 ({ref_dd:.2f}%) 的 {dd_ratio:.2f}x 红线')
+        red.append(f'当前回撤 {cur_dd:.2f}% 达历史参考 {ref_dd:.2f}% 的 {dd_ratio:.2f}x 红线')
+        score -= 45
     elif dd_ratio >= 1.5:
-        score -= 22
-        yellow_flags.append(f'当前回撤 {cur_dd:.2f}% 达参考最大回撤 ({ref_dd:.2f}%) 的 {dd_ratio:.2f}x 黄线')
+        yellow.append(f'当前回撤 {cur_dd:.2f}% 达参考最大回撤的 {dd_ratio:.2f}x 黄线')
+        score -= 25
     elif dd_ratio >= 1.0:
-        score -= 10
-        yellow_flags.append(f'当前回撤 {cur_dd:.2f}% 已接近历史参考极值 ({ref_dd:.2f}%)')
+        advisory.append('回撤接近历史参考极值，属正常观察区间')
 
-    over_cap_codes = [h['code'] for h in holdings if h.get('over_cap')]
-    if over_cap_codes:
-        score -= 12
-        yellow_flags.append(f'{len(over_cap_codes)} 只持仓突破 {hard_cap_pct:.0f}% 单票硬顶 ({", ".join(over_cap_codes[:3])})')
+    preview = next_open_preview or {}
+    if preview.get('error'):
+        yellow.append(f'次日开盘预演异常：{str(preview["error"])[:120]}')
+        score -= 25
+    # Prefer intended strategy weights over simulated post-fill holdings (which may drift).
+    intended = strategy_target_weights if strategy_target_weights is not None else target_weights
+    if intended is None:
+        intended = preview.get('strategy_target_weights')
+        if intended is None:
+            intended = preview.get('target_weights')
+    for source in (strategy_params or {}, strategy_meta or {}):
+        if intended is None:
+            intended = source.get('strategy_target_weights', source.get('target_weights'))
+    intended = intended if isinstance(intended, dict) else {}
+    active_over = [c for c, wt in intended.items() if c not in CASH_EXEMPT_CODES and (_safe_float(wt, 0) or 0) > hard_cap_pct + 0.5] if hard_cap_pct > 0 else []
+    if active_over:
+        yellow.append(f'主动调仓目标超 {hard_cap_pct:.1f}% 硬顶容忍带：{", ".join(active_over)}')
+        score -= 22
+    passive = [str(h['code']) for h in holdings if h.get('code') not in CASH_EXEMPT_CODES and (_safe_float(h.get('weight_pct'), 0) or 0) > hard_cap_pct + 0.5 and h.get('code') not in active_over] if hard_cap_pct > 0 else []
+    if passive:
+        advisory.append(f'被动市值漂移超顶（或未取得目标权重），仅观察：{", ".join(passive)}')
 
-    port_crowd = mkt.get('portfolio_crowding_pct')
-    if port_crowd is not None:
-        if port_crowd >= 90.0:
+    if data_independence is not None:
+        data = data_independence
+        core = set(core_codes or []) | {str(h['code']) for h in holdings if h.get('code')} | set(intended)
+        quarantined = data.get('quarantined_symbols') or {}
+        affected = bool(data.get('affects_core_symbols')) or bool(core.intersection(quarantined))
+        critical = data.get('factor_overlay') != 'full' or (int(data.get('quarantined_symbol_count') or 0) > 0 and affected)
+        if critical:
+            red.append('关键数据源异常：复权因子不完整或核心标的被隔离')
+            score -= 45
+        elif data.get('status') != 'healthy' or any(int(data.get(k) or 0) > 0 for k in ('quarantined_symbol_count', 'nav_quarantined_count', 'nav_unverified_count')) or (data.get('latest_verified_date') and last_trade_date < str(data['latest_verified_date'])[:10]):
+            yellow.append('数据过期或数据源轻度降级，请复核结算与净值同步')
             score -= 22
-            yellow_flags.append(f'持仓加权成交额拥挤度 {port_crowd:.1f}% (>=90% 历史极热分位，防拥挤踩踏)')
-        elif port_crowd >= 80.0:
-            score -= 10
-            yellow_flags.append(f'持仓加权成交额拥挤度偏高 ({port_crowd:.1f}%，注意轮动节奏)')
 
-    mc = mkt.get('mean_pairwise_corr')
-    az = mkt.get('absorption_zscore')
-    if mc is not None and mc > 0.55:
-        score -= 14
-        yellow_flags.append(f'跨持仓 60日平均相关性升至 {mc:.2f} (>0.55 分散化减弱)')
-    if az is not None and az >= 2.0:
-        score -= 15
-        yellow_flags.append(f'Kritzman-Li 吸收率 Z-Score 达 {az:+.2f} (>=2.0 系统性共振升温)')
-
-    if decay.get('cusum_alert'):
-        score -= 18
-        yellow_flags.append(f'CUSUM 检测到下行均值漂移 ({decay.get("cusum_downward")})')
-    if rolling_60d_sharpe is not None and rolling_60d_sharpe < -0.5:
-        score -= 12
-        yellow_flags.append(f'近 60 日滚动夏普走弱 ({rolling_60d_sharpe:.2f})')
-
-    score = max(0, min(100, int(score)))
-    if red_flags or score < 55:
-        status, label = 'red', '异常'
-    elif yellow_flags or score < 80:
-        status, label = 'yellow', '警戒'
+    # Market diagnostics: no writes to score/red/yellow below this boundary.
+    port_crowd = _safe_float(mkt.get('portfolio_crowding_pct'))
+    dr_pct = _safe_float(mkt.get('dr_percentile'))
+    premium = _safe_float(mkt.get('max_premium_pct'))
+    volume = _safe_float(mkt.get('portfolio_vol_multiple'))
+    max_volume = _safe_float(mkt.get('max_vol_multiple'))
+    if dr_pct is not None and dr_pct <= 20:
+        notes.append(f'分散度处于自身历史低分位 {dr_pct:.1f}%，复核共同风险暴露')
+    if vol_ratio is not None and vol_ratio >= 1.5:
+        notes.append(f'实现波动率为参考的 {vol_ratio:.2f}x' + ('，请复核仓位' if vol_ratio >= 2 else '，波动偏高'))
+    if premium is not None and premium >= 3:
+        code = mkt.get('max_premium_code')
+        notes.append(f'场内溢价偏高：{code} {premium:.2f}%')
+        if any(o.get('code') == code and o.get('side') in ('buy', '买') for o in preview.get('orders', [])):
+            notes.append(f'重点复核：次日预演仍买入高溢价标的 {code}')
+    if (volume is not None and volume >= 1.8) or (max_volume is not None and max_volume >= 2.5):
+        notes.append(f'自身成交额升温：组合 {volume:.2f}x' if volume is not None else f'单券自身成交额过热 {max_volume:.2f}x')
+    if port_crowd is not None and port_crowd >= 70:
+        notes.append(f'旧篮子成交额占比分位 {port_crowd:.1f}%（70偏热/85过热，仅展示）')
+    if mkt.get('corr_is_fallback', len([h for h in holdings if h.get('code') not in PURE_CASH_CODES]) < 2):
+        notes.append('非现金持仓不足两只或持仓收益缺失：相关性为参考篮子回退值')
+    for coverage_key, metric_name in (('premium_coverage_pct', '溢价'), ('volume_coverage_pct', '成交额倍率')):
+        coverage = _safe_float(mkt.get(coverage_key))
+        if coverage is not None and coverage < 99.99:
+            notes.append(f'{metric_name}仅覆盖非现金持仓权重的 {coverage:.1f}%，加权值按已覆盖部分计算')
+    if cusum['cusum_alert']:
+        notes.append(f'CUSUM收益下行漂移提示 {cusum["cusum_downward"]}（市场诊断）')
+    if shp60 is not None and shp60 < -0.5:
+        notes.append(f'近60日夏普偏弱 {shp60:.2f}，仅作市场观察')
+    hot = (vol_ratio is not None and vol_ratio >= 2) or (premium is not None and premium >= 5) or (volume is not None and volume >= 2.5) or (dr_pct is not None and dr_pct <= 10) or cusum['cusum_alert']
+    warm = (vol_ratio is not None and vol_ratio >= 1.5) or (premium is not None and premium >= 3) or (volume is not None and volume >= 1.8) or (dr_pct is not None and dr_pct <= 20) or (port_crowd is not None and port_crowd >= 85)
+    regime = 'hot' if hot else ('warm' if warm else 'calm')
+    if red:
+        status, label, score = 'red', '异常', max(0, min(54, score))
+    elif yellow:
+        status, label, score = 'yellow', '警戒', max(55, min(79, score))
     else:
-        status, label = 'green', '健康'
-
-    reasons = red_flags + yellow_flags
-    if not reasons:
-        reasons = ['回撤余量、单票硬顶、持仓拥挤度与跨资产分散度均处于健康区间']
-
+        status, label, score = 'green', '健康', 100
+    ops = red + yellow
     return {
-        'status': status,
-        'label': label,
-        'score': score,
-        'reasons': reasons,
-        'as_of': last_trade_date,
-        'ref_max_dd_pct': ref_dd,
-        'current_dd_pct': round(cur_dd, 2),
-        'current_uw_days': uw_days,
-        'dd_headroom_ratio': dd_ratio,
-        'rolling_60d_sharpe': rolling_60d_sharpe,
-        'rolling_1y_sharpe': decay.get('rolling_1y_sharpe'),
-        'decay_slope_per_yr': decay.get('decay_slope_per_yr'),
-        'cusum_downward': decay.get('cusum_downward', 0.0),
-        'cusum_alert': bool(decay.get('cusum_alert', False)),
-        'portfolio_crowding_pct': mkt.get('portfolio_crowding_pct'),
-        'crowding_level': mkt.get('crowding_level', 'unknown'),
-        'holding_crowding': mkt.get('holding_crowding', []),
-        'mean_pairwise_corr': mkt.get('mean_pairwise_corr'),
-        'absorption_ratio': mkt.get('absorption_ratio'),
-        'absorption_zscore': mkt.get('absorption_zscore'),
-        'n_active_assets': mkt.get('n_active_assets', 0),
+        **mkt, 'status': status, 'label': label, 'score': score,
+        'ops_reasons': ops, 'advisory_notes': advisory,
+        'reasons': ops or advisory or ['运维与回撤预算未触发异常'],
+        'regime_level': regime, 'regime_label': {'calm': '平稳', 'warm': '偏热', 'hot': '过热'}[regime], 'regime_notes': notes,
+        'as_of': last_trade_date, **ref, 'current_dd_pct': round(cur_dd, 2), 'current_uw_days': uw_days,
+        'dd_headroom_ratio': round(dd_ratio, 3), 'rolling_60d_sharpe': shp60,
+        'rolling_1y_sharpe': decay.get('rolling_1y_sharpe'), 'decay_slope_per_yr': decay.get('decay_slope_per_yr'),
+        'cusum_downward': cusum['cusum_downward'], 'cusum_alert': cusum['cusum_alert'],
+        'cusum_available': cusum['available'], 'cusum_mode': cusum['mode'],
+        'realized_60d_vol_pct': round(realized, 3) if realized is not None else None,
+        'vol_ratio': round(vol_ratio, 3) if vol_ratio is not None else None,
+        'corr_is_fallback': mkt.get('corr_is_fallback', len([h for h in holdings if h.get('code') not in PURE_CASH_CODES]) < 2),
     }
 
 

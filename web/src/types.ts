@@ -545,6 +545,39 @@ export interface PaperTrade {
   fee: number;
 }
 
+export interface NextOpenOrder {
+  side: 'buy' | 'sell';
+  code: string;
+  name: string;
+  shares: number;
+  ref_price: number;
+  est_amount: number;
+  cur_weight_pct: number;
+  target_weight_pct: number;
+}
+
+export interface NextOpenPreview {
+  next_trade_date?: string;
+  signal_based_on?: string;
+  reference_price_mode?: string;
+  order_count?: number;
+  est_buy_amount?: number;
+  est_sell_amount?: number;
+  orders: NextOpenOrder[];
+  target_weights?: Record<string, number>;
+  signal_logs?: string[];
+  error?: string;
+}
+
+export interface PaperDataIndependence {
+  status?: string;
+  latest_verified_date?: string | null;
+  latest_nav_date?: string | null;
+  verified_symbol_count?: number;
+  verified_nav_symbol_count?: number;
+  updated_at_utc?: string;
+}
+
 export interface PaperPortfolio {
   portfolio_id: string;
   name: string;
@@ -571,7 +604,11 @@ export interface PaperPortfolio {
   holdings: PaperHolding[];
   recent_trades: PaperTrade[];
   curve: [string, number, number, number, number][]; // [date, total_value, strat_ret_pct, bench_ret_pct, dd_pct]
-  meta: Record<string, unknown> & { health?: PaperHealthReport };
+  meta: Record<string, unknown> & {
+    health?: PaperHealthReport;
+    next_open_preview?: NextOpenPreview;
+    data_independence?: PaperDataIndependence;
+  };
   updated_at: string;
   created_at: string;
 }

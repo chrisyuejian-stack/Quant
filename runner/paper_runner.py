@@ -425,6 +425,27 @@ def build_paper_snapshot(
         error_count=int(meta_out['error_count']),
     )
     meta_out['health'] = health_info
+    if isinstance(summary.get('next_open_preview'), dict):
+        meta_out['next_open_preview'] = summary['next_open_preview']
+
+    # Attach live public data-feed independence status from data_health.json (if available)
+    if data_dir and os.path.isdir(data_dir):
+        dh_path = os.path.join(data_dir, 'data_health.json')
+        if os.path.isfile(dh_path):
+            try:
+                with open(dh_path, 'r', encoding='utf-8') as dhf:
+                    dh = json.load(dhf)
+                if isinstance(dh, dict):
+                    meta_out['data_independence'] = {
+                        'status': dh.get('status'),
+                        'latest_verified_date': dh.get('latest_verified_date'),
+                        'latest_nav_date': dh.get('latest_nav_date'),
+                        'verified_symbol_count': dh.get('verified_symbol_count'),
+                        'verified_nav_symbol_count': dh.get('verified_nav_symbol_count'),
+                        'updated_at_utc': dh.get('updated_at_utc'),
+                    }
+            except Exception:
+                pass
     crowding_by_code = {
         str(item['code']): item['crowding_pct']
         for item in (health_info.get('holding_crowding') or [])
@@ -767,6 +788,7 @@ def run_single_paper_portfolio(
             params_override=params_override if isinstance(params_override, dict) else {},
             price_mode='open',
             benchmark_override=benchmark,
+            preview_next_open=True,
         )
         snap = build_paper_snapshot(portfolio_spec, summary, out_dir, strategy_abs, data_dir=data_dir)
         with open(os.path.join(out_dir, 'latest_snapshot.json'), 'w', encoding='utf-8') as f:
@@ -784,6 +806,7 @@ def run_single_paper_portfolio(
             params_override=params_override if isinstance(params_override, dict) else {},
             price_mode='open',
             benchmark_override=benchmark,
+            preview_next_open=True,
         )
         return build_paper_snapshot(portfolio_spec, summary, tmpdir, strategy_abs, data_dir=data_dir)
 

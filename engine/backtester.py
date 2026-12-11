@@ -208,6 +208,7 @@ def run_backtest(
     progress_every: int = 5,
     should_cancel=None,
     require_real_factors: bool = False,
+    preview_next_open: bool = False,
 ) -> Dict[str, Any]:
     t0 = time.time()
     ds = DataStore(data_dir=data_dir)
@@ -535,6 +536,126 @@ def run_backtest(
                         ensure_ascii=False,
                         indent=2,
                     )
+
+        # Optional post-backtest dry-run preview of NEXT trading day 09:30 open rebalance orders
+        # Runs strictly AFTER all real backtest CSV/log artifacts are written -> zero impact on backtest results.
+        if preview_next_open and not cancelled and len(all_days) > 0:
+            try:
+                last_day = all_days[-1]
+                last_str = _to_str(last_day)
+                future_days = [td for td in ds.trade_days if td > last_day]
+                if future_days:
+                    next_day = future_days[0]
+                else:
+                    next_day = last_day + dt.timedelta(days=1)
+                    while next_day.weekday() >= 5:
+                        next_day += dt.timedelta(days=1)
+                next_str = _to_str(next_day)
+
+                # Unlock T+1 shares & mark positions at last_day real close
+                for c_k, p_obj in rt.context.portfolio.positions.items():
+                    p_obj.closeable_amount = p_obj.total_amount
+                    p_obj.today_amount = 0
+                    cl_px = ds.get_px_scalar(c_k, last_str, 'close')
+                    if np.isfinite(cl_px) and cl_px > 0:
+                        p_obj.price = float(cl_px)
+
+                pre_total = float(rt.context.portfolio.total_value)
+                pre_weights = {
+                    c_k: round((p_obj.value / pre_total * 100.0) if pre_total > 0 else 0.0, 2)
+                    for c_k, p_obj in rt.context.portfolio.positions.items()
+                    if p_obj.total_amount > 0
+                }
+                pre_tx_len = len(rt.transactions)
+                pre_log_len = len(rt.log.lines)
+
+                rt.context.previous_date = last_day
+                rt._preview_price_date = last_str
+                rt.price_mode = 'preview_close'
+                rt.day_buy_amount = 0.0
+                rt.day_sell_amount = 0.0
+
+                due_preview: List[tuple] = [
+                    (fn, ts) for fn, ts in rt.scheduled_daily if _parse_time_str(ts) <= (10, 30)
+                ]
+                if rt.scheduled_periodic:
+                    iso_n = next_day.isocalendar()
+                    w_bucket = week_days_map.get((int(iso_n[0]), int(iso_n[1])), [next_day])
+                    m_bucket = month_days_map.get((int(next_day.year), int(next_day.month)), [next_day])
+                    for freq, fn, idx, ts in rt.scheduled_periodic:
+                        if _parse_time_str(ts) > (10, 30):
+                            continue
+                        bucket = w_bucket if freq == 'weekly' else m_bucket
+                        pos_i = (idx - 1) if idx > 0 else (len(bucket) + idx)
+                        if 0 <= pos_i < len(bucket) and bucket[pos_i] == next_day:
+                            due_preview.append((fn, ts))
+
+                for fn, ts in sorted(due_preview, key=lambda task: _parse_time_str(task[1])):
+                    hh, mm = _parse_time_str(ts)
+                    rt.context.current_dt = dt.datetime.combine(next_day, dt.time(hh, mm, 0))
+                    rt.log.current_dt = rt.context.current_dt
+                    rt._current_data_cache = None
+                    fn(rt.context)
+
+                post_total = float(rt.context.portfolio.total_value)
+                post_weights = {
+                    c_k: round((p_obj.value / post_total * 100.0) if post_total > 0 else 0.0, 2)
+                    for c_k, p_obj in rt.context.portfolio.positions.items()
+                    if p_obj.total_amount > 0
+                }
+                raw_tgt = getattr(rt.g, 'last_target_combined', None)
+                if isinstance(raw_tgt, dict) and raw_tgt:
+                    target_weights = {
+                        str(k): round(float(v) * 100.0, 2)
+                        for k, v in raw_tgt.items()
+                        if isinstance(v, (int, float)) and math.isfinite(float(v)) and float(v) > 1e-4
+                    }
+                else:
+                    target_weights = dict(post_weights)
+
+                preview_orders: List[Dict[str, Any]] = []
+                for tx in rt.transactions[pre_tx_len:]:
+                    c_code = str(tx.get('code') or '')
+                    info = ds.sec_info.get(c_code, {})
+                    disp_name = info.get('display_name') or c_code
+                    tx_type = str(tx.get('交易类型') or '')
+                    side = 'sell' if ('卖' in tx_type or 'sell' in tx_type.lower()) else 'buy'
+                    sh = abs(int(round(float(tx.get('成交数量') or 0))))
+                    px = round(float(tx.get('成交价') or 0.0), 4)
+                    amt = round(abs(float(tx.get('成交额') or (sh * px))), 2)
+                    preview_orders.append({
+                        'side': side,
+                        'code': c_code,
+                        'name': disp_name,
+                        'shares': sh,
+                        'ref_price': px,
+                        'est_amount': amt,
+                        'cur_weight_pct': pre_weights.get(c_code, 0.0),
+                        'target_weight_pct': target_weights.get(c_code, post_weights.get(c_code, 0.0)),
+                    })
+
+                # Broker-grade execution order: SELLS FIRST, then BUYS (sorted by amount descending)
+                preview_orders.sort(key=lambda o: (0 if o['side'] == 'sell' else 1, -float(o['est_amount'])))
+                preview_logs = [ln.strip() for ln in rt.log.lines[pre_log_len:] if ln.strip()][-20:]
+
+                summary['next_open_preview'] = {
+                    'next_trade_date': next_str,
+                    'signal_based_on': last_str,
+                    'reference_price_mode': 'last_close',
+                    'order_count': len(preview_orders),
+                    'est_buy_amount': round(sum(o['est_amount'] for o in preview_orders if o['side'] == 'buy'), 2),
+                    'est_sell_amount': round(sum(o['est_amount'] for o in preview_orders if o['side'] == 'sell'), 2),
+                    'orders': preview_orders,
+                    'target_weights': target_weights,
+                    'signal_logs': preview_logs,
+                }
+            except Exception as prev_exc:
+                summary['next_open_preview'] = {
+                    'error': str(prev_exc)[:300],
+                    'orders': [],
+                }
+
+        if out_dir:
             with open(os.path.join(out_dir, 'summary.json'), 'w', encoding='utf-8') as f:
                 json.dump(summary, f, ensure_ascii=False, indent=2)
 

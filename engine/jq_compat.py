@@ -220,13 +220,17 @@ class CurrentDataProxy:
 
         paused = True if (np.isnan(paused_raw) or paused_raw >= 0.5 or np.isnan(day_open)) else False
         source = 'open'
-        if self.price_mode == 'mid' and np.isfinite(day_open) and np.isfinite(close_px):
+        if self.price_mode == 'preview_close':
+            last_price = close_px if np.isfinite(close_px) else day_open
+            paused = True if (np.isnan(paused_raw) or paused_raw >= 0.5 or not np.isfinite(last_price)) else False
+            source = 'preview_close'
+        elif self.price_mode == 'mid' and np.isfinite(day_open) and np.isfinite(close_px):
             last_price = 0.5 * (day_open + close_px)
             source = 'mid'
         else:
             last_price = day_open if np.isfinite(day_open) else float('nan')
 
-        if self.price_mode != 'mid' and self.current_dt and self.current_dt.time() >= dt.time(10, 30):
+        if self.price_mode not in ('mid', 'preview_close') and self.current_dt and self.current_dt.time() >= dt.time(10, 30):
             if 'px_1030' in self.ds.px_panels:
                 px = self.ds.get_px_scalar(code, self.cur_date_str, 'px_1030')
                 if np.isfinite(px) and px > 0:
@@ -454,6 +458,7 @@ class JQRuntime:
         self._current_data_cache: Optional[CurrentDataProxy] = None
         self.price_sources = set()
         self._current_data_time = None
+        self._preview_price_date: Optional[str] = None
         self.day_buy_amount = 0.0
         self.day_sell_amount = 0.0
 
@@ -653,7 +658,7 @@ class JQRuntime:
         if self.price_mode == 'mid' and self.options.get('avoid_future_data'):
             raise ValueError("price_mode='mid' requires avoid_future_data=False (post-hoc research only)")
         if self._current_data_cache is None or self._current_data_time != self.context.current_dt:
-            cur_str = self.context.current_dt.strftime('%Y-%m-%d')
+            cur_str = self._preview_price_date or self.context.current_dt.strftime('%Y-%m-%d')
             self._current_data_cache = CurrentDataProxy(self.ds, cur_str, self.price_mode,
                                                        self.context.current_dt, self.price_sources)
             self._current_data_time = self.context.current_dt

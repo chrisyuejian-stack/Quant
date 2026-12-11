@@ -268,12 +268,20 @@ cat > "$SYNC_PLIST" <<EOF
     <string>1</string>
   </dict>
   <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>16</integer>
-    <key>Minute</key>
-    <integer>45</integer>
-  </dict>
+  <array>
+    <dict>
+      <key>Hour</key>
+      <integer>16</integer>
+      <key>Minute</key>
+      <integer>45</integer>
+    </dict>
+    <dict>
+      <key>Hour</key>
+      <integer>21</integer>
+      <key>Minute</key>
+      <integer>30</integer>
+    </dict>
+  </array>
   <key>StandardOutPath</key>
   <string>$LOG_DIR/daily_sync.log</string>
   <key>StandardErrorPath</key>
@@ -288,7 +296,7 @@ launchctl unload "$HUB_PLIST" >/dev/null 2>&1 || true
 launchctl load "$HUB_PLIST"
 launchctl unload "$SYNC_PLIST" >/dev/null 2>&1 || true
 launchctl load "$SYNC_PLIST"
-echo "✅ 三项常驻服务已启动：极速 Runner (--loop 3) + Local Hub (:$LOCAL_HUB_PORT) + 每日 16:45 追更。"
+echo "✅ 三项常驻服务已启动：极速 Runner (--loop 3) + Local Hub (:$LOCAL_HUB_PORT 自动热更) + 每日 16:45 & 21:30 自动收盘/净值结算。"
 
 echo "=== 9. 健康自检 ==="
 sleep 2

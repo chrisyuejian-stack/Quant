@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
-  Flame,
-  Gauge,
   HeartPulse,
   Pause,
   Pencil,
@@ -125,11 +123,15 @@ function toneClass(v: number | null | undefined): string {
   return v > 0 ? 'pos' : 'neg';
 }
 
+function healthNumber(value: number | null | undefined, digits = 2): string {
+  return value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
+}
+
 function crowdingLevelMeta(pct: number | null | undefined): { cls: string; text: string } {
   if (pct == null || !Number.isFinite(pct)) return { cls: 'unknown', text: '待计算' };
   if (pct >= 85) return { cls: 'hot', text: '拥挤过热' };
   if (pct >= 70) return { cls: 'warm', text: '温和偏热' };
-  return { cls: 'cool', text: '低拥挤健康' };
+  return { cls: 'cool', text: '平稳' };
 }
 
 function healthStatusMeta(status?: string): { cls: string; dot: string; label: string } {
@@ -640,7 +642,6 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
 
   const visibleParams = showAllParams ? paramEntries : paramEntries.slice(0, 12);
   const hMeta = healthStatusMeta(health?.status);
-  const cMeta = crowdingLevelMeta(health?.portfolio_crowding_pct);
 
   return (
     <div className="paper-view">
@@ -907,14 +908,9 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <HeartPulse size={15} className="text-accent" />
                 <span className="panel-title">策略健康度与拥挤度监测</span>
-                {health && (
-                  <span className={`paper-health-pill is-${hMeta.cls} mono`}>
-                    {hMeta.dot} {hMeta.label} · {health.score}/100
-                  </span>
-                )}
               </div>
               <span className="text-muted mono" style={{ fontSize: 11.5 }}>
-                严格因果 504日成交额拥挤分位 + 60日 Kritzman-Li 吸收率 + CUSUM 漂移检验
+                运维风控与市场状态分开评估 · 市场指标仅展示，不影响健康灯或分数
               </span>
             </div>
             <div className="panel-body">
@@ -924,137 +920,85 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 </div>
               ) : (
                 <>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                    <span className={`paper-health-pill is-${hMeta.cls}`}>
+                      {hMeta.dot} 运维风控状态：{hMeta.label} · {health.score ?? '—'}/100
+                    </span>
+                    <span className={`paper-health-pill is-${health.regime_level === 'hot' ? 'red' : health.regime_level === 'warm' ? 'yellow' : 'green'}`}>
+                      市场状态：{health.regime_label ?? '待重算'}
+                    </span>
+                    <span className="text-muted mono">体检基准日 {health.as_of || detail.last_trade_date || '—'}</span>
+                  </div>
                   <div className="paper-health-grid">
-                    {/* Left: Traffic Light & Reasons */}
                     <div className={`paper-health-summary is-${hMeta.cls}`}>
-                      <div className="paper-health-score-row">
-                        <span className="paper-health-score mono">{health.score}</span>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: 13.5 }}>
-                            {hMeta.dot} 综合状态：{hMeta.label}
-                          </div>
-                          <div className="text-muted mono" style={{ fontSize: 11 }}>
-                            体检基准日 {health.as_of || detail.last_trade_date || '—'}
-                          </div>
-                        </div>
-                      </div>
+                      <div style={{ fontWeight: 700 }}>运维与风控</div>
                       <ul className="paper-health-reasons">
-                        {health.reasons.map((r, idx) => (
-                          <li key={idx}>{r}</li>
-                        ))}
+                        {(health.ops_reasons?.length ? health.ops_reasons : health.reasons ?? []).map((r, idx) => <li key={idx}>{r}</li>)}
+                      </ul>
+                      {!!health.advisory_notes?.length && <>
+                        <div className="text-muted">观察提示（不扣分）</div>
+                        <ul className="paper-health-reasons">{health.advisory_notes.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                      </>}
+                      <div style={{ fontWeight: 700, marginTop: 12 }}>市场观察（不影响健康灯）</div>
+                      <ul className="paper-health-reasons">
+                        {(health.regime_notes?.length ? health.regime_notes : ['暂无市场升温提示；缺值指标请等待样本积累']).map((r, i) => <li key={i}>{r}</li>)}
                       </ul>
                     </div>
-
-                    {/* Right: 4 Telemetry Cards */}
                     <div className="paper-health-metrics">
-                      {/* 1. Portfolio Crowding */}
                       <div className="paper-health-tile">
-                        <div className="paper-health-tile-head">
-                          <span className="text-muted">持仓加权拥挤度</span>
-                          <Flame size={13} className={`crowd-icon is-${cMeta.cls}`} />
-                        </div>
-                        <div className={`paper-health-tile-val mono crowd-text is-${cMeta.cls}`}>
-                          {health.portfolio_crowding_pct != null
-                            ? `${health.portfolio_crowding_pct.toFixed(1)}%`
-                            : '—'}
-                        </div>
-                        <div className="paper-crowd-track">
-                          <div
-                            className={`paper-crowd-fill is-${cMeta.cls}`}
-                            style={{
-                              width: `${Math.min(100, Math.max(0, health.portfolio_crowding_pct ?? 0))}%`,
-                            }}
-                          />
-                          <div className="paper-crowd-mark" style={{ left: '85%' }} title="85% 拥挤预警线" />
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 4 }}>
-                          {cMeta.text}（504日成交占比分位）
-                        </div>
+                        <div className="paper-health-tile-head">回撤预算 / 水下天数</div>
+                        <div className="paper-health-tile-val mono">{healthNumber(health.dd_headroom_ratio)}x</div>
+                        <div className="text-muted mono">当前 {healthNumber(health.current_dd_pct)}% / 参考 {healthNumber(health.ref_max_dd_pct)}%</div>
+                        <div className="text-muted">连续水下 {health.current_uw_days ?? '—'} 交易日</div>
                       </div>
-
-                      {/* 2. Cross-Asset Absorption & Correlation */}
                       <div className="paper-health-tile">
-                        <div className="paper-health-tile-head">
-                          <span className="text-muted">跨资产吸收率 / 相关性</span>
-                          <Gauge size={13} className="text-accent" />
-                        </div>
-                        <div className="paper-health-tile-val mono">
-                          {health.absorption_ratio != null
-                            ? `${(health.absorption_ratio * 100).toFixed(1)}%`
-                            : '—'}
-                          <span className="text-muted" style={{ fontSize: 11, fontWeight: 500, marginLeft: 6 }}>
-                            Z={health.absorption_zscore != null ? `${health.absorption_zscore >= 0 ? '+' : ''}${health.absorption_zscore.toFixed(2)}` : '—'}
-                          </span>
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
-                          60日平均相关性:{' '}
-                          <span
-                            className={
-                              health.mean_pairwise_corr != null && health.mean_pairwise_corr > 0.55
-                                ? 'neg'
-                                : 'pos'
-                            }
-                          >
-                            {health.mean_pairwise_corr != null ? health.mean_pairwise_corr.toFixed(2) : '—'}
-                          </span>
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
-                          有效分散标的 {health.n_active_assets} 只（阈值 &lt; 0.55）
-                        </div>
+                        <div className="paper-health-tile-head">实现波动率 / 参考波动率</div>
+                        <div className="paper-health-tile-val mono">{healthNumber(health.vol_ratio)}x</div>
+                        <div className="text-muted mono">60D {healthNumber(health.realized_60d_vol_pct)}% / 参考 {healthNumber(health.ref_ann_vol_pct)}%</div>
                       </div>
-
-                      {/* 3. Drawdown Headroom */}
                       <div className="paper-health-tile">
-                        <div className="paper-health-tile-head">
-                          <span className="text-muted">回撤余量 / 水下天数</span>
-                        </div>
-                        <div
-                          className={`paper-health-tile-val mono ${
-                            health.dd_headroom_ratio >= 1.5
-                              ? 'neg'
-                              : health.dd_headroom_ratio >= 1.0
-                                ? ''
-                                : 'pos'
-                          }`}
-                        >
-                          {health.dd_headroom_ratio.toFixed(2)}x
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
-                          当前 {health.current_dd_pct.toFixed(2)}% / 参考 {health.ref_max_dd_pct.toFixed(2)}%
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
-                          当前连续水下 {health.current_uw_days} 交易日
-                        </div>
+                        <div className="paper-health-tile-head">加权分散度比 DR</div>
+                        <div className="paper-health-tile-val mono">{healthNumber(health.diversification_ratio)}</div>
+                        <div className="text-muted mono">自身历史分位 {healthNumber(health.dr_percentile, 1)}%</div>
                       </div>
-
-                      {/* 4. Rolling Sharpe & CUSUM */}
                       <div className="paper-health-tile">
-                        <div className="paper-health-tile-head">
-                          <span className="text-muted">滚动夏普 / 漂移检验</span>
+                        <div className="paper-health-tile-head">场内溢价暴露</div>
+                        <div className="paper-health-tile-val mono">{healthNumber(health.weighted_premium_pct)}%</div>
+                        <div className="text-muted mono">最高 {healthNumber(health.max_premium_pct)}% · {health.max_premium_code ?? '—'}</div>
+                        <div className="text-muted">持仓覆盖 {healthNumber(health.premium_coverage_pct, 0)}%</div>
+                      </div>
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">自身成交额倍率（20d / 252d）</div>
+                        <div className="paper-health-tile-val mono">{healthNumber(health.portfolio_vol_multiple)}x</div>
+                        <div className="text-muted mono">单券最高 {healthNumber(health.max_vol_multiple)}x</div>
+                        <div className="text-muted">持仓覆盖 {healthNumber(health.volume_coverage_pct, 0)}%</div>
+                      </div>
+                      <div className="paper-health-tile">
+                        <div className="paper-health-tile-head">CUSUM / 滚动夏普</div>
+                        <div style={{ fontWeight: 600, marginTop: 8 }}>
+                          {health.cusum_available
+                            ? `${health.cusum_alert ? '⚠️ 下行漂移' : '未触发漂移'} (${healthNumber(health.cusum_downward)})`
+                            : '样本不足 (需≥60交易日)'}
                         </div>
-                        <div
-                          className={`paper-health-tile-val mono ${toneClass(health.rolling_60d_sharpe)}`}
-                        >
-                          {health.rolling_60d_sharpe != null ? health.rolling_60d_sharpe.toFixed(2) : '—'}
-                          <span className="text-muted" style={{ fontSize: 11, fontWeight: 500, marginLeft: 6 }}>
-                            60D Shp
-                          </span>
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 11, marginTop: 6 }}>
-                          1Y Shp {health.rolling_1y_sharpe != null ? health.rolling_1y_sharpe.toFixed(2) : '样本积累中'}
-                        </div>
-                        <div className="text-muted mono" style={{ fontSize: 10.5, marginTop: 2 }}>
-                          CUSUM: {health.cusum_alert ? `⚠️ 警报 (${health.cusum_downward})` : `✅ 稳定 (${health.cusum_downward})`}
-                        </div>
+                        <div className="text-muted">{health.cusum_available ? (health.cusum_mode === 'prior' ? '策略先验模式' : '双半样本模式') : '待样本积累后计算'}</div>
+                        <div className="text-muted mono">60D Shp {healthNumber(health.rolling_60d_sharpe)} / 1Y Shp {healthNumber(health.rolling_1y_sharpe)}</div>
                       </div>
                     </div>
                   </div>
+                  <div className="text-muted mono" style={{ fontSize: 11, marginTop: 10 }}>
+                    旧篮子拥挤度 {healthNumber(health.portfolio_crowding_pct, 1)}% · 70%偏热 / 85%过热（仅展示） ·
+                    相关性 {healthNumber(health.mean_pairwise_corr)}{health.corr_is_fallback ? '（参考篮子回退）' : ''} ·
+                    吸收率 {healthNumber(health.absorption_ratio)} / Z {healthNumber(health.absorption_zscore)}
+                  </div>
+                  {!!health.holding_volumes?.length && <div className="text-muted mono" style={{ marginTop: 8, fontSize: 11 }}>
+                    {health.holding_volumes.map(h => `${h.code} ${healthNumber(h.vol_multiple_20d_252d)}x`).join(' · ')}
+                  </div>}
 
                   {/* Per-Holding Crowding Chips */}
                   {health.holding_crowding && health.holding_crowding.length > 0 && (
                     <div className="paper-crowd-holdings">
                       <div className="text-muted mono" style={{ fontSize: 11, marginBottom: 6 }}>
-                        各持仓 504日成交额拥挤度分位（≥85% 红色拥挤预警，70–85% 温和偏热，&lt;70% 舒适）：
+                        各持仓 504日成交额拥挤度分位（≥85% 过热，70–85% 偏热，&lt;70% 平稳；仅展示）：
                       </div>
                       <div className="paper-crowd-chips">
                         {health.holding_crowding.map((item) => (

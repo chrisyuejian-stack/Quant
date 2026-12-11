@@ -1,9 +1,10 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-11 [Gemini-Mac]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-11 [Codex]
 
 ## 当前主导
+- **Codex（影子模拟盘两层健康监测重构）**：已在 `refactor/paper-health-two-layer-monitor` 完成运维风控硬状态与市场晴雨表分离；仅报错/回撤红黄线/数据异常/预演失败/主动目标超顶改变灯色和分数，负短期夏普与被动漂移只提示。版本先验显式配置，新增因果DR/60日波动比/有效期内溢价/自身成交额倍率及先验CUSUM，前端六卡与双状态独立显示，兼容旧字段；冻结策略完全未改。指定四组验收 **73 passed**，Web `tsc --noEmit && vite build` 通过。典型Safe `+4.27% / DD -3.62% / 60D Shp -0.6` 验收为绿色100分；旧持久化快照需重算后呈现新规则。未经外部交叉代码复核；下一步合并后由Mac重算模拟盘快照并核对实盘数据覆盖提示。
 - **Gemini-Mac（100% 脱离聚宽模拟盘全闭环：公网官方 `unit_nav` 同步 + 下个交易日 09:30 调仓指令单 + Mac mini 本地 GUI 自动更新）**：
   - **PR #150（已合并 `d6b3042`）**：修复 `runner/paper_runner.py` 默认数据目录（`~/jqsim/data/jq` → `~/jqsim/data`）并增加 `resolve_data_dir()` 防呆，Mac mini 10万模拟盘已全量验证通过（`factor_overlay=full`，截至 `2026-12-11`：`V1.2.1 Agg` `¥106,050.16 / +6.05% / DD -5.71% / 健康 100 / 拥挤 32.2%`；`V1.2.1 Safe` `¥104,265.67 / +4.27% / DD -3.62% / 警戒 88 / 拥挤 36.5%`）。
   - **PR #151（已合并 `cf49083`）**：彻底根治 Mac mini 本地 GUI（`http://127.0.0.1:8787`）不自动更新问题（独立 `LocalHubSelfUpdater` 15 秒轮询 + 跨进程 `web_build.lock` + 补齐 Homebrew/nvm/conda/volta `PATH` + 守护 `mac_runner.py` 重启前等待前端构建完成），并完整补齐本地 `/api/paper/*` 代理与 30ms 腾讯盘中直连行情。

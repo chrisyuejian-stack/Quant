@@ -541,16 +541,40 @@ def run_backtest(
         # Runs strictly AFTER all real backtest CSV/log artifacts are written -> zero impact on backtest results.
         if preview_next_open and not cancelled and len(all_days) > 0:
             try:
+                from .cn_calendar import (
+                    get_month_trade_days,
+                    get_week_trade_days,
+                    next_cn_trade_day,
+                )
+
                 last_day = all_days[-1]
                 last_str = _to_str(last_day)
-                future_days = [td for td in ds.trade_days if td > last_day]
-                if future_days:
-                    next_day = future_days[0]
-                else:
-                    next_day = last_day + dt.timedelta(days=1)
-                    while next_day.weekday() >= 5:
-                        next_day += dt.timedelta(days=1)
+                cal_known = getattr(ds, 'calendar_trade_days', ds.trade_days)
+                next_day, calendar_verified, calendar_source = next_cn_trade_day(
+                    last_day, known_trade_days=cal_known
+                )
                 next_str = _to_str(next_day)
+                preview_warnings: List[str] = []
+                if not calendar_verified:
+                    preview_warnings.append(
+                        f'next_trade_date ({next_str}) 超出已核验节假日表，请人工核对交易所休市日历'
+                    )
+
+                # Inspect T-day raw status (paused / limit-up / limit-down) for held symbols
+                def _inspect_t_day_flags(sym: str) -> List[str]:
+                    flags: List[str] = []
+                    p_raw = ds.get_px_scalar(sym, last_str, 'paused')
+                    c_raw = ds.get_px_scalar(sym, last_str, 'close')
+                    hi_raw = ds.get_px_scalar(sym, last_str, 'high_limit')
+                    lo_raw = ds.get_px_scalar(sym, last_str, 'low_limit')
+                    if np.isnan(p_raw) or p_raw >= 0.5 or not np.isfinite(c_raw) or c_raw <= 0:
+                        flags.append('t_day_paused')
+                    else:
+                        if np.isfinite(hi_raw) and hi_raw > 0 and c_raw >= hi_raw - 1e-4:
+                            flags.append('t_day_limit_up')
+                        if np.isfinite(lo_raw) and lo_raw > 0 and c_raw <= lo_raw + 1e-4:
+                            flags.append('t_day_limit_down')
+                    return flags
 
                 # Unlock T+1 shares & mark positions at last_day real close
                 for c_k, p_obj in rt.context.portfolio.positions.items():
@@ -571,6 +595,7 @@ def run_backtest(
 
                 rt.context.previous_date = last_day
                 rt._preview_price_date = last_str
+                rt._preview_rejected_orders = []
                 rt.price_mode = 'preview_close'
                 rt.day_buy_amount = 0.0
                 rt.day_sell_amount = 0.0
@@ -579,13 +604,18 @@ def run_backtest(
                     (fn, ts) for fn, ts in rt.scheduled_daily if _parse_time_str(ts) <= (10, 30)
                 ]
                 if rt.scheduled_periodic:
-                    iso_n = next_day.isocalendar()
-                    w_bucket = week_days_map.get((int(iso_n[0]), int(iso_n[1])), [next_day])
-                    m_bucket = month_days_map.get((int(next_day.year), int(next_day.month)), [next_day])
+                    w_bucket, w_verified = get_week_trade_days(next_day, known_trade_days=cal_known)
+                    m_bucket, m_verified = get_month_trade_days(next_day, known_trade_days=cal_known)
                     for freq, fn, idx, ts in rt.scheduled_periodic:
                         if _parse_time_str(ts) > (10, 30):
                             continue
+                        is_ok = w_verified if freq == 'weekly' else m_verified
                         bucket = w_bucket if freq == 'weekly' else m_bucket
+                        if not is_ok or not bucket:
+                            preview_warnings.append(
+                                f'未核验完整{freq}交易日历，已安全跳过周期任务 idx={idx} 以防误触发'
+                            )
+                            continue
                         pos_i = (idx - 1) if idx > 0 else (len(bucket) + idx)
                         if 0 <= pos_i < len(bucket) and bucket[pos_i] == next_day:
                             due_preview.append((fn, ts))
@@ -604,25 +634,35 @@ def run_backtest(
                     if p_obj.total_amount > 0
                 }
                 raw_tgt = getattr(rt.g, 'last_target_combined', None)
+                strategy_target_weights: Dict[str, float] = {}
                 if isinstance(raw_tgt, dict) and raw_tgt:
-                    target_weights = {
+                    strategy_target_weights = {
                         str(k): round(float(v) * 100.0, 2)
                         for k, v in raw_tgt.items()
                         if isinstance(v, (int, float)) and math.isfinite(float(v)) and float(v) > 1e-4
                     }
-                else:
-                    target_weights = dict(post_weights)
 
                 preview_orders: List[Dict[str, Any]] = []
                 for tx in rt.transactions[pre_tx_len:]:
+                    tx_type = str(tx.get('交易类型') or '').strip()
+                    tx_low = tx_type.lower()
+                    if '卖' in tx_type or 'sell' in tx_low:
+                        side = 'sell'
+                    elif '买' in tx_type or 'buy' in tx_low:
+                        side = 'buy'
+                    else:
+                        continue  # ignore non-trade entries (e.g. dividends / cashflows)
                     c_code = str(tx.get('code') or '')
                     info = ds.sec_info.get(c_code, {})
                     disp_name = info.get('display_name') or c_code
-                    tx_type = str(tx.get('交易类型') or '')
-                    side = 'sell' if ('卖' in tx_type or 'sell' in tx_type.lower()) else 'buy'
                     sh = abs(int(round(float(tx.get('成交数量') or 0))))
                     px = round(float(tx.get('成交价') or 0.0), 4)
                     amt = round(abs(float(tx.get('成交额') or (sh * px))), 2)
+                    post_wt = post_weights.get(c_code, 0.0)
+                    strat_wt = strategy_target_weights.get(c_code) if strategy_target_weights else None
+                    o_flags = _inspect_t_day_flags(c_code)
+                    if sh % 100 != 0:
+                        o_flags.append('odd_lot_shares')
                     preview_orders.append({
                         'side': side,
                         'code': c_code,
@@ -631,28 +671,60 @@ def run_backtest(
                         'ref_price': px,
                         'est_amount': amt,
                         'cur_weight_pct': pre_weights.get(c_code, 0.0),
-                        'target_weight_pct': target_weights.get(c_code, post_weights.get(c_code, 0.0)),
+                        'target_weight_pct': post_wt,
+                        'post_trade_weight_pct': post_wt,
+                        'strategy_target_weight_pct': strat_wt,
+                        'risk_flags': o_flags,
                     })
+
+                # Also detect T-day paused/limit anomalies on held positions (even if no order was filled)
+                anomalous_held: List[str] = []
+                for h_code in set(pre_weights.keys()) | set(post_weights.keys()):
+                    hf = _inspect_t_day_flags(h_code)
+                    if hf:
+                        anomalous_held.append(f'{h_code}({",".join(hf)})')
+                if anomalous_held:
+                    preview_warnings.append(
+                        f'以下标的在 {last_str} 存在停牌或涨跌停状态，次日 09:25 集合竞价请人工复核：{", ".join(sorted(anomalous_held))}'
+                    )
+
+                rejected_orders = list(getattr(rt, '_preview_rejected_orders', []) or [])
+                if rejected_orders:
+                    preview_warnings.append(
+                        f'预演期间有 {len(rejected_orders)} 笔委托因停牌/涨跌停/资金或T+1被拦截，切勿误判为正常零交易'
+                    )
 
                 # Broker-grade execution order: SELLS FIRST, then BUYS (sorted by amount descending)
                 preview_orders.sort(key=lambda o: (0 if o['side'] == 'sell' else 1, -float(o['est_amount'])))
-                preview_logs = [ln.strip() for ln in rt.log.lines[pre_log_len:] if ln.strip()][-20:]
+                preview_logs = [ln.strip() for ln in rt.log.lines[pre_log_len:] if ln.strip()][-25:]
 
                 summary['next_open_preview'] = {
                     'next_trade_date': next_str,
                     'signal_based_on': last_str,
+                    'calendar_verified': bool(calendar_verified),
+                    'calendar_source': calendar_source,
                     'reference_price_mode': 'last_close',
+                    'execution_disclaimer': (
+                        '参考价为 T 日收盘价；若次日 09:30 开盘跳空，请以「目标金额 ÷ 实际开盘价」向下取整 100 股下单；'
+                        '开盘前请复核次日停复牌、涨跌停及分红除权/拆合公告。'
+                    ),
                     'order_count': len(preview_orders),
+                    'rejected_order_count': len(rejected_orders),
+                    'rejected_orders': rejected_orders,
                     'est_buy_amount': round(sum(o['est_amount'] for o in preview_orders if o['side'] == 'buy'), 2),
                     'est_sell_amount': round(sum(o['est_amount'] for o in preview_orders if o['side'] == 'sell'), 2),
                     'orders': preview_orders,
-                    'target_weights': target_weights,
+                    'target_weights': post_weights,
+                    'strategy_target_weights': strategy_target_weights,
+                    'warnings': preview_warnings,
                     'signal_logs': preview_logs,
                 }
             except Exception as prev_exc:
                 summary['next_open_preview'] = {
                     'error': str(prev_exc)[:300],
                     'orders': [],
+                    'calendar_verified': False,
+                    'warnings': [f'preview_exception: {str(prev_exc)[:200]}'],
                 }
 
         if out_dir:

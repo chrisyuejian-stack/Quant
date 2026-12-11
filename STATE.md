@@ -7,10 +7,13 @@
 - **Gemini-Mac（100% 脱离聚宽模拟盘全闭环：公网官方 `unit_nav` 同步 + 下个交易日 09:30 调仓指令单 + Mac mini 本地 GUI 自动更新）**：
   - **PR #150（已合并 `d6b3042`）**：修复 `runner/paper_runner.py` 默认数据目录（`~/jqsim/data/jq` → `~/jqsim/data`）并增加 `resolve_data_dir()` 防呆，Mac mini 10万模拟盘已全量验证通过（`factor_overlay=full`，截至 `2026-12-11`：`V1.2.1 Agg` `¥106,050.16 / +6.05% / DD -5.71% / 健康 100 / 拥挤 32.2%`；`V1.2.1 Safe` `¥104,265.67 / +4.27% / DD -3.62% / 警戒 88 / 拥挤 36.5%`）。
   - **PR #151（已合并 `cf49083`）**：彻底根治 Mac mini 本地 GUI（`http://127.0.0.1:8787`）不自动更新问题（独立 `LocalHubSelfUpdater` 15 秒轮询 + 跨进程 `web_build.lock` + 补齐 Homebrew/nvm/conda/volta `PATH` + 守护 `mac_runner.py` 重启前等待前端构建完成），并完整补齐本地 `/api/paper/*` 代理与 30ms 腾讯盘中直连行情。
-  - **PR #152（本轮提交，100% 脱离聚宽模拟盘闭环）**：
-    1. **免聚宽在线 ETF/QDII 官方 `unit_nav` 同步**：`tools/data_sync/sync_daily.py` 接入东方财富公募 F10 公开净值接口（+ AkShare 兜底），覆盖全部 18 只含溢价门控与 QDII 标的，经 Gate-1.5 历史重叠核验（相对误差 `≤0.5%`）后增量写入 `etf_nav_auto_daily`（即便当日行情 bar 未变也能在 21:30 独立刷净值）；同时放宽 `factor_rel_tol` 至 `1.5e-3`，消除 `510050.XSHG` 分红三位小数舍入误隔离。
-    2. **下个交易日 09:30 预估调仓指令单**：`engine/backtester.py` + `engine/jq_compat.py` 新增默认关闭（`preview_next_open=False`）的回测后零污染干跑，在实盘模拟盘中基于当日收盘与最新净值自动预演下个交易日 09:30 调仓（先卖后买排序、手数/参考价/预估金额、现权重→目标权重、信号日志），并在 Web GUI [`PaperView.tsx`](web/src/components/PaperView.tsx) 提供券商风调仓指令面板与一键复制清单。
-    3. **每日双时点自动调度**：`runner/setup_mac.sh` 升级 `com.quant.jqsim-daily-sync.plist` 为 `16:45`（收盘结算）+ `21:30`（晚间官方净值落库与次日 09:30 调仓单终稿刷新）。
+  - **PR #152（已合并 `75e5074`）**：公网免费 ETF/QDII 官方净值同步 + 下个交易日 09:30 预估调仓指令单 + 每日 16:45/21:30 双时点自动刷新。
+  - **PR #153（Grok 红队独立审计 `b43d5d4`）**：[`review_grok_pr152_jq_independent.md`](docs/strategy_audit/review_grok_pr152_jq_independent.md) 精准抓出 2 项 P0（法定节假日次日日历、T 日涨跌停/停牌/跳空状态沿用）、7 项 P1（周期桶退化、空净值静默、QDII 滞后掩盖、无重叠放行/日期错位、复权软容差无告警、并发 `.npy` 无锁读写、前端过期/拒单防呆）与 7 项 P2。
+  - **PR #154（本轮全闭环修复，全部 P0 + P1 + P2）**：
+    1. **P0-1 & P1-1**：新增 [`engine/cn_calendar.py`](engine/cn_calendar.py) 内置上交所/国务院 **2025–2027 官方法定节假日表** + 完整周/月交易日桶，超期自动标记 `calendar_verified=False` 并拦截周期误触发与复制；
+    2. **P0-2 & P2-2/P2-3/P2-6**：`preview_close` 按 T 日收盘价重算次日理论涨跌停价与 `day_open`（杜绝 T 日涨跌停误杀次日委托），记录被拒委托（`rejected_orders`）与单券 `t_day_paused/limit_up/limit_down/odd_lot` 警示，明确区分成交后权重与策略理论目标权重、精确显示零股手数；
+    3. **P1-2 ~ P1-6 & P2-4/P2-5/P2-7**：`sync_daily.py` 补全东财分页、AkShare 严格列名、`acc_nav=NaN`、零重叠标记 `unverified`、未来日/倒退/1 日错位检测、空净值强制降级隔离、境内/QDII 净值日期分列与 `16:45 初稿 / 21:30 终稿` 区分、`6e-4..1.5e-3` 复权软容差告警，并将 `etf_nav_auto_daily` 加入 `WarehouseDB.SINGLE_TABLES`；`DataStore` 缓存改为 `tmp+os.replace` 原子写，全链路接入跨进程 `fcntl.flock` 消除 21:30 与 `mac_runner` 并发竞态；
+    4. **P1-7 & P2-1**：前端 [`PaperView.tsx`](web/src/components/PaperView.tsx) 对过期/未校验日历/数据源降级自动禁用一键复制，有委托被拒时绝不显示绿色 `HOLD`，且预演异常自动降级健康分。
   - **前期里程碑**：PR #136（根治 Worker GitHub API 限流）、PR #137/#138（实时影子模拟盘 V2：10万本金 + 严格因果健康度/拥挤度监测 + 完整增删改）、PR #134/#135（三方盲审全闭环定稿 `TriLeg ETF V1.2.1 Safe & Agg`）。
 - **上一棒 DeepSeek（S5/S7 独立化证伪 + 转向可转债个券研究）**：完成 V1.2.1 Safe/Agg 坏政体压测与 2026 盲测开箱审阅（PR #139/#140/#142），S5/S7 独立化 30 项压测后证伪（见 [`review_deepseek_s5s7_standalone_falsified.md`](docs/strategy_audit/review_deepseek_s5s7_standalone_falsified.md)），转向可转债个券双低方向（导出脚本 [`export_cb_individual.py`](tools/jq_export/export_cb_individual.py)）。
 - **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，累计 968 项，零报错零淘汰）** 并触发 `dry_streak=3/3` 饱和熔断自动休眠（[`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。

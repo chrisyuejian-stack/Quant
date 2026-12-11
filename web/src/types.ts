@@ -554,17 +554,34 @@ export interface NextOpenOrder {
   est_amount: number;
   cur_weight_pct: number;
   target_weight_pct: number;
+  post_trade_weight_pct?: number;
+  strategy_target_weight_pct?: number | null;
+  risk_flags?: string[];
+}
+
+export interface NextOpenRejectedOrder {
+  code: string;
+  name: string;
+  side: string;
+  reason: string;
 }
 
 export interface NextOpenPreview {
   next_trade_date?: string;
   signal_based_on?: string;
+  calendar_verified?: boolean;
+  calendar_source?: string;
   reference_price_mode?: string;
+  execution_disclaimer?: string;
   order_count?: number;
+  rejected_order_count?: number;
+  rejected_orders?: NextOpenRejectedOrder[];
   est_buy_amount?: number;
   est_sell_amount?: number;
   orders: NextOpenOrder[];
   target_weights?: Record<string, number>;
+  strategy_target_weights?: Record<string, number>;
+  warnings?: string[];
   signal_logs?: string[];
   error?: string;
 }
@@ -573,8 +590,17 @@ export interface PaperDataIndependence {
   status?: string;
   latest_verified_date?: string | null;
   latest_nav_date?: string | null;
+  oldest_nav_date?: string | null;
+  latest_domestic_nav_date?: string | null;
+  oldest_domestic_nav_date?: string | null;
+  latest_qdii_nav_date?: string | null;
+  oldest_qdii_nav_date?: string | null;
+  nav_draft_stage?: 'final_t_nav' | 'preliminary_t1_nav' | 'unknown' | string;
   verified_symbol_count?: number;
   verified_nav_symbol_count?: number;
+  quarantined_symbol_count?: number;
+  nav_quarantined_count?: number;
+  nav_unverified_count?: number;
   updated_at_utc?: string;
 }
 

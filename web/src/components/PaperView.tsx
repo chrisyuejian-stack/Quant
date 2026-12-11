@@ -295,6 +295,58 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
   const dataIndep: PaperDataIndependence | null =
     (detail?.meta?.data_independence as PaperDataIndependence | undefined) ?? null;
 
+  const fmtSharesLots = (shares: number): string => {
+    const abs = Math.max(0, Math.round(shares));
+    const lots = Math.floor(abs / 100);
+    const rem = abs % 100;
+    return rem === 0 ? `${lots}手` : `${lots}手+${rem}零股`;
+  };
+
+  const previewGuard = useMemo(() => {
+    const isCalendarUnverified = nextPreview?.calendar_verified === false;
+    const sigDate = nextPreview?.signal_based_on || '';
+    const verifiedDate = dataIndep?.latest_verified_date || '';
+    let isPreviewStale = false;
+    let staleReason = '';
+    if (sigDate && verifiedDate && sigDate < verifiedDate) {
+      isPreviewStale = true;
+      staleReason = `信号基准日 (${sigDate}) 早于本地最新日线 (${verifiedDate})，请点击「重算结算」`;
+    } else if (sigDate) {
+      const parsed = Date.parse(`${sigDate}T15:00:00+08:00`);
+      if (Number.isFinite(parsed)) {
+        const lagDays = (Date.now() - parsed) / (86400 * 1000);
+        if (lagDays > 11) {
+          isPreviewStale = true;
+          staleReason = `信号基准日 (${sigDate}) 距今已超 ${Math.floor(lagDays)} 天，数据可能过期`;
+        }
+      }
+    }
+    const isDataDegraded = Boolean(dataIndep?.status && dataIndep.status !== 'healthy');
+    const rejectedCount = nextPreview?.rejected_order_count ?? 0;
+    const hasRejectedOrders = rejectedCount > 0;
+    const copyBlocked = Boolean(
+      nextPreview?.error || isCalendarUnverified || isPreviewStale || isDataDegraded,
+    );
+    const blockReasons: string[] = [];
+    if (isCalendarUnverified) blockReasons.push('交易所节假日日历未核验');
+    if (isPreviewStale) blockReasons.push(staleReason || '信号数据过期');
+    if (isDataDegraded) {
+      const qn = (dataIndep?.quarantined_symbol_count ?? 0) + (dataIndep?.nav_quarantined_count ?? 0) + (dataIndep?.nav_unverified_count ?? 0);
+      blockReasons.push(`公网数据源降级（异常/未核验 ${qn} 项）`);
+    }
+    const draftStage = dataIndep?.nav_draft_stage || 'unknown';
+    return {
+      isCalendarUnverified,
+      isPreviewStale,
+      isDataDegraded,
+      hasRejectedOrders,
+      rejectedCount,
+      copyBlocked,
+      blockReasons,
+      draftStage,
+    };
+  }, [nextPreview, dataIndep]);
+
   const computed = useMemo(() => {
     if (!detail) return null;
     const cash = detail.cash ?? 0;
@@ -1055,7 +1107,16 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
           </div>
 
           {/* Next-Trading-Day 09:30 Rebalance Order Ticket (100% JoinQuant-Independent Live Execution) */}
-          <div className="panel" style={{ marginBottom: 14 }}>
+          <div
+            className="panel"
+            style={{
+              marginBottom: 14,
+              borderColor:
+                previewGuard.copyBlocked || previewGuard.hasRejectedOrders
+                  ? 'rgba(245, 158, 11, 0.45)'
+                  : undefined,
+            }}
+          >
             <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <ClipboardList size={15} className="text-accent" />
@@ -1063,13 +1124,51 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                   下个交易日 09:30 预估调仓指令单
                   {nextPreview?.next_trade_date ? ` (${nextPreview.next_trade_date})` : ''}
                 </span>
-                {dataIndep?.latest_nav_date && (
+                {nextPreview?.calendar_verified === true && (
                   <span
                     className="badge status-done mono"
                     style={{ fontSize: 10.5 }}
-                    title={`公网独立日线截至 ${dataIndep.latest_verified_date || '—'}，公网 ETF/QDII 官方净值截至 ${dataIndep.latest_nav_date}（已校验 ${dataIndep.verified_nav_symbol_count ?? 0} 只）`}
+                    title={`交易日历来源：${nextPreview.calendar_source || 'official_sse'}`}
                   >
-                    独立数据源 · 净值截至 {dataIndep.latest_nav_date}
+                    已核验节假日
+                  </span>
+                )}
+                {previewGuard.isCalendarUnverified && (
+                  <span className="badge status-failed mono" style={{ fontSize: 10.5 }}>
+                    未校验节假日
+                  </span>
+                )}
+                {previewGuard.draftStage === 'final_t_nav' && (
+                  <span
+                    className="badge status-done mono"
+                    style={{ fontSize: 10.5 }}
+                    title={`境内ETF净值截至 ${dataIndep?.oldest_domestic_nav_date || dataIndep?.latest_domestic_nav_date || '—'}（最旧）；QDII净值截至 ${dataIndep?.oldest_qdii_nav_date || dataIndep?.latest_qdii_nav_date || '—'}（T-1/T-2属正常跨时区滞后）`}
+                  >
+                    21:30 终稿 · 境内净值 {dataIndep?.oldest_domestic_nav_date || dataIndep?.latest_nav_date}
+                    {dataIndep?.oldest_qdii_nav_date ? ` / QDII ${dataIndep.oldest_qdii_nav_date}` : ''}
+                  </span>
+                )}
+                {previewGuard.draftStage === 'preliminary_t1_nav' && (
+                  <span
+                    className="badge mono"
+                    style={{
+                      fontSize: 10.5,
+                      background: 'rgba(245, 158, 11, 0.14)',
+                      color: '#fbbf24',
+                      border: '1px solid rgba(245, 158, 11, 0.35)',
+                    }}
+                    title={`16:45 初稿使用 T-1 官方净值；待 21:30 晚间自动同步最新净值后刷新为终稿。境内最旧：${dataIndep?.oldest_domestic_nav_date || '—'}，QDII最旧：${dataIndep?.oldest_qdii_nav_date || '—'}`}
+                  >
+                    16:45 初稿 (T-1净值) · 最旧 {dataIndep?.oldest_nav_date || dataIndep?.latest_nav_date || '—'}
+                  </span>
+                )}
+                {previewGuard.isDataDegraded && (
+                  <span
+                    className="badge status-failed mono"
+                    style={{ fontSize: 10.5 }}
+                    title={`data_health.status = ${dataIndep?.status}`}
+                  >
+                    数据源降级
                   </span>
                 )}
               </div>
@@ -1087,13 +1186,28 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
+                    disabled={previewGuard.copyBlocked}
+                    title={
+                      previewGuard.copyBlocked
+                        ? `已拦截复制：${previewGuard.blockReasons.join('；')}`
+                        : '复制先卖后买调仓指令单（含跳空重算与停牌/除权核对提示）'
+                    }
                     onClick={() => {
+                      if (previewGuard.copyBlocked) return;
+                      const stageTxt =
+                        previewGuard.draftStage === 'final_t_nav'
+                          ? '21:30终稿(含T日境内净值)'
+                          : '16:45初稿(T-1净值,待21:30刷新)';
                       const lines = [
-                        `[${detail.name}] ${nextPreview.next_trade_date || ''} 09:30 预估调仓单（基于 ${nextPreview.signal_based_on || ''} 收盘）`,
-                        ...nextPreview.orders.map(
-                          (o, idx) =>
-                            `${idx + 1}. ${o.side === 'sell' ? '卖出' : '买入'} ${o.name}(${o.code}) ${o.shares}股 (${Math.round(o.shares / 100)}手) 参考价 ${o.ref_price.toFixed(3)} 预估 ${fmtMoney(o.est_amount)} [${o.cur_weight_pct.toFixed(1)}% -> ${o.target_weight_pct.toFixed(1)}%]`,
-                        ),
+                        `[${detail.name}] ${nextPreview.next_trade_date || ''} 09:30 预估调仓单（${stageTxt} · 基于 ${nextPreview.signal_based_on || ''} 收盘）`,
+                        ...nextPreview.orders.map((o, idx) => {
+                          const riskTag =
+                            o.risk_flags && o.risk_flags.length > 0
+                              ? ` [⚠️ ${o.risk_flags.join(',')}]`
+                              : '';
+                          return `${idx + 1}. ${o.side === 'sell' ? '卖出' : '买入'} ${o.name}(${o.code}) 目标金额 ${fmtMoney(o.est_amount)} | 参考 ${o.shares}股(${fmtSharesLots(o.shares)}) @T收${o.ref_price.toFixed(3)} [${o.cur_weight_pct.toFixed(1)}% -> ${o.target_weight_pct.toFixed(1)}%]${riskTag}`;
+                        }),
+                        `提示：${nextPreview.execution_disclaimer || '参考价为T日收盘价，09:30若开盘跳空请按[目标金额÷实际开盘价]向下取整100股下单；开盘前请复核停复牌、涨跌停及除权公告。'}`,
                       ];
                       if (typeof navigator !== 'undefined' && navigator.clipboard) {
                         void navigator.clipboard.writeText(lines.join('\n')).then(() => {
@@ -1104,12 +1218,59 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     }}
                   >
                     {copiedTicket ? <ClipboardCheck size={13} /> : <ClipboardList size={13} />}
-                    {copiedTicket ? '已复制指令单' : '复制调仓清单'}
+                    {previewGuard.copyBlocked
+                      ? '已拦截复制'
+                      : copiedTicket
+                        ? '已复制指令单'
+                        : '复制调仓清单'}
                   </button>
                 )}
               </div>
             </div>
             <div className="panel-body">
+              {previewGuard.blockReasons.length > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '9px 12px',
+                    marginBottom: 10,
+                    borderRadius: 6,
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                    color: '#fbbf24',
+                    fontSize: 12,
+                  }}
+                >
+                  <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <div>
+                    <strong>实盘防呆警示（已禁用一键复制）：</strong>
+                    {previewGuard.blockReasons.join('；')}
+                  </div>
+                </div>
+              )}
+
+              {nextPreview?.warnings && nextPreview.warnings.length > 0 && (
+                <div
+                  className="mono"
+                  style={{
+                    padding: '8px 12px',
+                    marginBottom: 10,
+                    borderRadius: 6,
+                    background: 'rgba(245, 158, 11, 0.08)',
+                    border: '1px solid rgba(245, 158, 11, 0.25)',
+                    color: '#fcd34d',
+                    fontSize: 11.5,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  {nextPreview.warnings.map((w, i) => (
+                    <div key={i}>⚠ {w}</div>
+                  ))}
+                </div>
+              )}
+
               {!nextPreview ? (
                 <div className="text-muted mono" style={{ fontSize: 12, textAlign: 'center', padding: 12 }}>
                   点击上方「重算结算」（或待每日 16:45 / 21:30 自动结算）后，自动生成下一交易日 09:30 精确调仓指令单。
@@ -1118,6 +1279,35 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 <div className="error-banner" style={{ borderRadius: 6 }}>
                   <AlertTriangle size={14} />
                   <span>预演异常：{nextPreview.error}</span>
+                </div>
+              ) : nextPreview.orders.length === 0 && previewGuard.hasRejectedOrders ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 8,
+                    background: 'rgba(245, 158, 11, 0.10)',
+                    border: '1px solid rgba(245, 158, 11, 0.38)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                    <AlertTriangle size={16} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: '#fbbf24' }}>
+                        有 {previewGuard.rejectedCount} 笔委托在预演中被拦截（非正常零交易）
+                      </div>
+                      <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 3 }}>
+                        {(nextPreview.rejected_orders || [])
+                          .map((r) => `${r.name}(${r.code}) ${r.side}:${r.reason}`)
+                          .join(' · ') || '请展开信号日志核查停牌/涨跌停/资金受限原因'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="badge status-failed mono">BLOCKED // 需人工复核</span>
                 </div>
               ) : nextPreview.orders.length === 0 ? (
                 <div
@@ -1129,22 +1319,38 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     gap: 10,
                     padding: '10px 14px',
                     borderRadius: 8,
-                    background: 'rgba(16, 185, 129, 0.08)',
-                    border: '1px solid rgba(52, 211, 153, 0.28)',
+                    background: previewGuard.copyBlocked
+                      ? 'rgba(245, 158, 11, 0.08)'
+                      : 'rgba(16, 185, 129, 0.08)',
+                    border: previewGuard.copyBlocked
+                      ? '1px solid rgba(245, 158, 11, 0.32)'
+                      : '1px solid rgba(52, 211, 153, 0.28)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <CheckCircle2 size={16} style={{ color: '#34d399', flexShrink: 0 }} />
+                    {previewGuard.copyBlocked ? (
+                      <AlertTriangle size={16} style={{ color: '#fbbf24', flexShrink: 0 }} />
+                    ) : (
+                      <CheckCircle2 size={16} style={{ color: '#34d399', flexShrink: 0 }} />
+                    )}
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, color: '#34d399' }}>
-                        下个交易日 ({nextPreview.next_trade_date} 09:30) 无需调仓
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: 13.5,
+                          color: previewGuard.copyBlocked ? '#fbbf24' : '#34d399',
+                        }}
+                      >
+                        下个交易日 ({nextPreview.next_trade_date} 09:30) 预计无需调仓
                       </div>
                       <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 2 }}>
-                        基于 {nextPreview.signal_based_on} 收盘信号与最新 ETF/QDII 净值，保持当前 {computed.rows.length} 只持仓不变
+                        基于 {nextPreview.signal_based_on} 收盘信号，保持当前 {computed.rows.length} 只持仓不变（开盘仍需复核临时停牌/分红公告）
                       </div>
                     </div>
                   </div>
-                  <span className="badge status-done mono">HOLD // 零交易</span>
+                  <span className={`badge ${previewGuard.copyBlocked ? 'status-failed' : 'status-done'} mono`}>
+                    {previewGuard.copyBlocked ? 'STALE // 请先刷新' : 'HOLD // 零交易'}
+                  </span>
                 </div>
               ) : (
                 <>
@@ -1160,7 +1366,8 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     }}
                   >
                     <span>
-                      信号基准日 {nextPreview.signal_based_on} 收盘 · 严格按「先卖后买」排序（参考价为上一收盘价，开盘以实盘价微调手数）
+                      {nextPreview.execution_disclaimer ||
+                        `信号基准日 ${nextPreview.signal_based_on} 收盘 · 按「先卖后买」排序；若次日开盘跳空，请以「目标金额 ÷ 实际开盘价」重算手数`}
                     </span>
                     <span>
                       预计卖出 <strong className="neg">{fmtMoney(nextPreview.est_sell_amount)}</strong> · 预计买入{' '}
@@ -1174,50 +1381,86 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                           <th>顺序</th>
                           <th>方向</th>
                           <th>标的</th>
-                          <th style={{ textAlign: 'right' }}>参考股数 (手)</th>
-                          <th style={{ textAlign: 'right' }}>参考价</th>
-                          <th style={{ textAlign: 'right' }}>预估金额</th>
-                          <th style={{ textAlign: 'right' }}>当前 → 目标权重</th>
+                          <th style={{ textAlign: 'right' }}>预估金额 (优先)</th>
+                          <th style={{ textAlign: 'right' }}>参考股数 (按T日收盘)</th>
+                          <th style={{ textAlign: 'right' }}>T日收盘参考价</th>
+                          <th style={{ textAlign: 'right' }}>现权重 → 成交后权重</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {nextPreview.orders.map((o, idx) => (
-                          <tr key={`${o.side}_${o.code}_${idx}`}>
-                            <td className="mono text-muted">#{idx + 1}</td>
-                            <td>
-                              <span
-                                className={`badge ${o.side === 'buy' ? 'status-done' : 'status-failed'}`}
-                                style={{ fontSize: 11 }}
-                              >
-                                {o.side === 'buy' ? '买入' : '卖出'}
-                              </span>
-                            </td>
-                            <td>
-                              <div style={{ fontWeight: 600 }}>{o.name}</div>
-                              <div className="mono text-muted" style={{ fontSize: 11 }}>
-                                {o.code}
-                              </div>
-                            </td>
-                            <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
-                              {o.shares.toLocaleString()}{' '}
-                              <span className="text-muted" style={{ fontWeight: 400 }}>
-                                ({Math.round(o.shares / 100)}手)
-                              </span>
-                            </td>
-                            <td className="mono" style={{ textAlign: 'right' }}>
-                              {o.ref_price.toFixed(3)}
-                            </td>
-                            <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
-                              {fmtMoney(o.est_amount)}
-                            </td>
-                            <td className="mono" style={{ textAlign: 'right' }}>
-                              <span className="text-muted">{o.cur_weight_pct.toFixed(1)}%</span> →{' '}
-                              <span className="text-accent" style={{ fontWeight: 600 }}>
-                                {o.target_weight_pct.toFixed(1)}%
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
+                        {nextPreview.orders.map((o, idx) => {
+                          const postWt = o.post_trade_weight_pct ?? o.target_weight_pct;
+                          const stratWt = o.strategy_target_weight_pct;
+                          const showStratDiff =
+                            typeof stratWt === 'number' && Math.abs(stratWt - postWt) >= 0.6;
+                          return (
+                            <tr key={`${o.side}_${o.code}_${idx}`}>
+                              <td className="mono text-muted">#{idx + 1}</td>
+                              <td>
+                                <span
+                                  className={`badge ${o.side === 'buy' ? 'status-done' : 'status-failed'}`}
+                                  style={{ fontSize: 11 }}
+                                >
+                                  {o.side === 'buy' ? '买入' : '卖出'}
+                                </span>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                  <span>{o.name}</span>
+                                  {(o.risk_flags || []).map((rf) => (
+                                    <span
+                                      key={rf}
+                                      className="badge mono"
+                                      style={{
+                                        fontSize: 9.5,
+                                        padding: '1px 5px',
+                                        background: 'rgba(245, 158, 11, 0.16)',
+                                        color: '#fbbf24',
+                                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                                      }}
+                                    >
+                                      {rf === 't_day_limit_up'
+                                        ? 'T日涨停·开盘复核'
+                                        : rf === 't_day_limit_down'
+                                          ? 'T日跌停·开盘复核'
+                                          : rf === 't_day_paused'
+                                            ? 'T日停牌·开盘复核'
+                                            : rf === 'odd_lot_shares'
+                                              ? '含零股'
+                                              : rf}
+                                    </span>
+                                  ))}
+                                </div>
+                                <div className="mono text-muted" style={{ fontSize: 11 }}>
+                                  {o.code}
+                                </div>
+                              </td>
+                              <td className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>
+                                {fmtMoney(o.est_amount)}
+                              </td>
+                              <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>
+                                {o.shares.toLocaleString()}{' '}
+                                <span className="text-muted" style={{ fontWeight: 400 }}>
+                                  ({fmtSharesLots(o.shares)})
+                                </span>
+                              </td>
+                              <td className="mono" style={{ textAlign: 'right' }}>
+                                {o.ref_price.toFixed(3)}
+                              </td>
+                              <td className="mono" style={{ textAlign: 'right' }}>
+                                <span className="text-muted">{o.cur_weight_pct.toFixed(1)}%</span> →{' '}
+                                <span className="text-accent" style={{ fontWeight: 600 }}>
+                                  {postWt.toFixed(1)}%
+                                </span>
+                                {showStratDiff && (
+                                  <div className="text-muted" style={{ fontSize: 10 }}>
+                                    策略理论目标 {stratWt.toFixed(1)}%
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

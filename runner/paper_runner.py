@@ -426,7 +426,16 @@ def build_paper_snapshot(
     )
     meta_out['health'] = health_info
     if isinstance(summary.get('next_open_preview'), dict):
-        meta_out['next_open_preview'] = summary['next_open_preview']
+        prev_obj = summary['next_open_preview']
+        meta_out['next_open_preview'] = prev_obj
+        if prev_obj.get('error'):
+            health_info['score'] = min(int(health_info.get('score') or 100), 65)
+            if health_info.get('status') == 'healthy':
+                health_info['status'] = 'warning'
+                health_info['label'] = '警戒'
+            warns = list(health_info.get('warnings') or [])
+            warns.append(f'次日开盘预演异常：{str(prev_obj["error"])[:80]}')
+            health_info['warnings'] = warns
 
     # Attach live public data-feed independence status from data_health.json (if available)
     if data_dir and os.path.isdir(data_dir):
@@ -440,8 +449,17 @@ def build_paper_snapshot(
                         'status': dh.get('status'),
                         'latest_verified_date': dh.get('latest_verified_date'),
                         'latest_nav_date': dh.get('latest_nav_date'),
+                        'oldest_nav_date': dh.get('oldest_nav_date'),
+                        'latest_domestic_nav_date': dh.get('latest_domestic_nav_date'),
+                        'oldest_domestic_nav_date': dh.get('oldest_domestic_nav_date'),
+                        'latest_qdii_nav_date': dh.get('latest_qdii_nav_date'),
+                        'oldest_qdii_nav_date': dh.get('oldest_qdii_nav_date'),
+                        'nav_draft_stage': dh.get('nav_draft_stage'),
                         'verified_symbol_count': dh.get('verified_symbol_count'),
                         'verified_nav_symbol_count': dh.get('verified_nav_symbol_count'),
+                        'quarantined_symbol_count': dh.get('quarantined_symbol_count'),
+                        'nav_quarantined_count': len(dh.get('nav_quarantined') or {}),
+                        'nav_unverified_count': len(dh.get('nav_unverified') or {}),
                         'updated_at_utc': dh.get('updated_at_utc'),
                     }
             except Exception:
@@ -842,41 +860,45 @@ def sync_paper_portfolios(
         return {'ok': True, 'synced': [], 'failed': []}
 
     data_dir = resolve_data_dir(data_dir)
-    as_of = latest_date or detect_latest_data_date(data_dir)
     if cache_root is None:
         cache_root = os.path.expanduser('~/jqsim/paper_cache')
 
+    from engine.data_store import data_dir_lock
+
     synced: List[str] = []
     failed: List[str] = []
-    for raw_spec in portfolios:
-        spec = dict(raw_spec)
-        if override_initial_cash is not None and override_initial_cash >= 10000:
-            spec['initial_cash'] = float(override_initial_cash)
-        pid = str(spec.get('portfolio_id') or '')
-        if not pid:
-            continue
-        try:
-            print(
-                f'[PAPER] 结算模拟盘 {pid} (资金={spec.get("initial_cash")}, {spec.get("start_date")} ~ {as_of})...',
-                flush=True,
-            )
-            snap = run_single_paper_portfolio(spec, data_dir=data_dir, latest_date=as_of, cache_root=cache_root)
-            ok = cf.upload_paper_snapshot(pid, snap)
-            if ok:
-                synced.append(pid)
-                hl = (snap.get('meta') or {}).get('health') or {}
-                print(
-                    f'[PAPER OK] {pid}: as_of={snap["last_trade_date"]} '
-                    f'equity={snap["total_value"]:,.2f} ret={snap["total_return_pct"]:+.2f}% '
-                    f'dd={snap["max_drawdown_pct"]:.2f}% holdings={len(snap["holdings"])} '
-                    f'health={hl.get("label","?")}({hl.get("score","?")}) crowd={hl.get("portfolio_crowding_pct")}%',
-                    flush=True,
-                )
-            else:
-                failed.append(pid)
-        except Exception as e:
-            failed.append(pid)
-            print(f'[PAPER ERR] {pid} 运行失败: {e}', flush=True)
+    with data_dir_lock(data_dir, lock_name='.jqsim_paper_sync.lock', exclusive=True):
+        with data_dir_lock(data_dir, lock_name='.jqsim_data.lock', exclusive=False):
+            as_of = latest_date or detect_latest_data_date(data_dir)
+            for raw_spec in portfolios:
+                spec = dict(raw_spec)
+                if override_initial_cash is not None and override_initial_cash >= 10000:
+                    spec['initial_cash'] = float(override_initial_cash)
+                pid = str(spec.get('portfolio_id') or '')
+                if not pid:
+                    continue
+                try:
+                    print(
+                        f'[PAPER] 结算模拟盘 {pid} (资金={spec.get("initial_cash")}, {spec.get("start_date")} ~ {as_of})...',
+                        flush=True,
+                    )
+                    snap = run_single_paper_portfolio(spec, data_dir=data_dir, latest_date=as_of, cache_root=cache_root)
+                    ok = cf.upload_paper_snapshot(pid, snap)
+                    if ok:
+                        synced.append(pid)
+                        hl = (snap.get('meta') or {}).get('health') or {}
+                        print(
+                            f'[PAPER OK] {pid}: as_of={snap["last_trade_date"]} '
+                            f'equity={snap["total_value"]:,.2f} ret={snap["total_return_pct"]:+.2f}% '
+                            f'dd={snap["max_drawdown_pct"]:.2f}% holdings={len(snap["holdings"])} '
+                            f'health={hl.get("label","?")}({hl.get("score","?")}) crowd={hl.get("portfolio_crowding_pct")}%',
+                            flush=True,
+                        )
+                    else:
+                        failed.append(pid)
+                except Exception as e:
+                    failed.append(pid)
+                    print(f'[PAPER ERR] {pid} 运行失败: {e}', flush=True)
 
     return {'ok': len(failed) == 0, 'as_of': as_of, 'synced': synced, 'failed': failed}
 

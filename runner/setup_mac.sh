@@ -105,6 +105,7 @@ else
 fi
 
 echo "=== 7. 构建本地前端静态资源 (web/dist，供 Local Hub 5ms 直连) ==="
+export PATH="/opt/homebrew/bin:/usr/local/bin:/opt/anaconda3/bin:$HOME/.volta/bin:$PATH"
 if command -v npm >/dev/null 2>&1; then
   (
     cd "$REPO_DIR/web"
@@ -112,7 +113,25 @@ if command -v npm >/dev/null 2>&1; then
       npm ci --no-audit --no-fund >/dev/null 2>&1 || npm install --no-audit --no-fund >/dev/null 2>&1
     fi
     npm run build >/dev/null 2>&1
-  ) && echo "✅ 本地前端 web/dist 构建完成" || echo "⚠️ web/dist 本地构建跳过（不影响后端 API 与 Cloudflare 线上控制台）"
+  ) && {
+    WEB_SHA="$(git -C "$REPO_DIR" rev-parse --verify HEAD:web 2>/dev/null || true)"
+    LOCK_SHA="$(git -C "$REPO_DIR" rev-parse --verify HEAD:web/package-lock.json 2>/dev/null || true)"
+    HUB_SHA="$(git -C "$REPO_DIR" rev-parse --verify HEAD:runner/local_hub.py 2>/dev/null || true)"
+    "$VENV_DIR/bin/python" -c "
+import json, datetime
+p = '$JQSIME_HOME/local_hub_build_stamp.json'
+st = {
+  'web_tree_sha': '$WEB_SHA',
+  'pkg_lock_sha': '$LOCK_SHA',
+  'hub_blob_sha': '$HUB_SHA',
+  'web_built_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+  'built_by': 'setup_mac',
+}
+with open(p, 'w', encoding='utf-8') as f:
+    json.dump(st, f, indent=2)
+" >/dev/null 2>&1 || true
+    echo "✅ 本地前端 web/dist 构建完成"
+  } || echo "⚠️ web/dist 本地构建跳过（不影响后端 API 与 Cloudflare 线上控制台）"
 else
   echo "⚠️ 未检测到 npm，跳过 web/dist 本地构建（安装 Node.js 后重跑本脚本即可开启本地页面）"
 fi
@@ -156,7 +175,7 @@ cat > "$PLIST_PATH" <<EOF
     <key>PYTHONUNBUFFERED</key>
     <string>1</string>
     <key>PATH</key>
-    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <string>/opt/homebrew/bin:/usr/local/bin:/opt/anaconda3/bin:/usr/bin:/bin</string>
   </dict>
   <key>KeepAlive</key>
   <true/>
@@ -204,10 +223,12 @@ cat > "$HUB_PLIST" <<EOF
   <dict>
     <key>JQ_DATA_DIR</key>
     <string>$DATA_DIR</string>
+    <key>JQ_SECRETS_FILE</key>
+    <string>$JQSIME_HOME/secrets.env</string>
     <key>PYTHONUNBUFFERED</key>
     <string>1</string>
     <key>PATH</key>
-    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <string>/opt/homebrew/bin:/usr/local/bin:/opt/anaconda3/bin:/usr/bin:/bin</string>
   </dict>
   <key>KeepAlive</key>
   <true/>

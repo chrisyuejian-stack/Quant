@@ -473,3 +473,50 @@ def test_sync_daily_intraday_cutoff_and_self_heal_poisoned_auto_daily(tmp_path):
     finally:
         rebuilt.close()
 
+
+def test_live_provider_qq501_failover_to_sina_and_factor_math(monkeypatch):
+    """Verify Tencent HTTP 501 trips per-host breaker and seamlessly fails over to Sina Finance with exact multiplicative factors."""
+    import urllib.error
+    from tools.data_sync.sync_daily import LiveMarketProvider
+
+    df_div = pd.DataFrame([
+        {'time': '2026-09-15', 'close': 1.572},
+        {'time': '2026-09-16', 'close': 1.550},
+        {'time': '2026-09-17', 'close': 1.560},
+    ])
+    qfq_js = (
+        'var sh515080qfq={"total":2,"data":['
+        '{"d":"2026-09-16", "f":"1", "s":"1.0000000000000000", "u":"0.0000000000000000"},'
+        '{"d":"2026-06-18", "f":"1", "s":"1.0000000000000000", "u":"0.0150000000000000"}'
+        ']};'
+    )
+    fac = LiveMarketProvider._build_sina_multiplicative_factors(df_div, qfq_js)
+    assert abs(fac[0] - 1.0) < 1e-9
+    expected_jump = 1.572 / (1.572 - 0.015)
+    assert abs(fac[1] - expected_jump) < 1e-6
+    assert abs(fac[2] - expected_jump) < 1e-6
+
+    prov = LiveMarketProvider(em_delay_sec=0.0, qq_delay_sec=0.0, sina_delay_sec=0.0)
+    qq_calls = []
+
+    def _boom_qq(qq_code, start_date, end_date, adjust='', base_url=''):
+        qq_calls.append(base_url)
+        raise urllib.error.HTTPError(base_url, 501, 'Not Implemented', {}, None)
+
+    sina_df = pd.DataFrame([
+        {'time': '2026-12-11', 'open': 1.86, 'high': 1.869, 'low': 1.822, 'close': 1.828, 'volume': 1e6, 'money': 1.828e6, 'ext_factor': 1.0}
+    ])
+    monkeypatch.setattr(prov, '_fetch_tencent_kline', _boom_qq)
+    monkeypatch.setattr(prov, '_fetch_sina_kline', lambda qq, idx, s, e: sina_df.copy())
+
+    out1 = prov.fetch_daily_bars('159981.XSHE', False, '2026-10-01', '2026-12-13')
+    assert len(out1) == 1 and abs(out1.iloc[0]['close'] - 1.828) < 1e-6
+    assert prov._qq_throttled_hosts == {'qq_proxy', 'gtimg'}
+    assert len(qq_calls) == 2
+
+    # Second symbol skips both throttled QQ hosts immediately without hitting them again
+    out2 = prov.fetch_daily_bars('511360.XSHG', False, '2026-10-01', '2026-12-13')
+    assert len(out2) == 1
+    assert len(qq_calls) == 2
+
+

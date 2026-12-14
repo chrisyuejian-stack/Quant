@@ -40,6 +40,7 @@ import type {
   StrategiesResponse,
 } from '../types';
 import { EChartBox } from './EChartBox';
+import { RealAccountReconciler } from './RealAccountReconciler';
 
 interface PaperViewProps {
   runner: RunnerStatus | null;
@@ -224,10 +225,23 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
   }, [selectedId, isPendingSettlement, loadDetail, loadList]);
 
   // Live intraday ETF quote overlay (polls every 30s when liveMode is ON)
-  const holdingCodes = useMemo(
-    () => (detail?.holdings || []).map((h) => h.code).filter(Boolean),
-    [detail?.holdings],
-  );
+  const [extraQuoteCodes, setExtraQuoteCodes] = useState<string[]>([]);
+  const handleExtraCodesChange = useCallback((codes: string[]) => {
+    const next = Array.from(new Set(codes.filter(Boolean))).sort();
+    setExtraQuoteCodes((prev) =>
+      prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next,
+    );
+  }, []);
+  const holdingCodes = useMemo(() => {
+    const merged = new Set<string>();
+    for (const h of detail?.holdings || []) {
+      if (h.code) merged.add(h.code);
+    }
+    for (const c of extraQuoteCodes) {
+      if (c) merged.add(c);
+    }
+    return Array.from(merged).sort();
+  }, [detail?.holdings, extraQuoteCodes]);
 
   const fetchQuotesNow = useCallback(async () => {
     if (!holdingCodes.length) {
@@ -1434,6 +1448,17 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
               )}
             </div>
           </div>
+
+          {/* Real Brokerage Account Reconciler & 100-Share Delta Order Calculator */}
+          <RealAccountReconciler
+            portfolio={detail}
+            nextPreview={nextPreview}
+            quotes={quotes}
+            copyBlocked={previewGuard.copyBlocked}
+            blockReasons={previewGuard.blockReasons}
+            draftStage={previewGuard.draftStage}
+            onExtraCodesChange={handleExtraCodesChange}
+          />
 
           {/* Current Holdings Table (with 28% Hard-Cap Visual Bar + Crowding + Live Intraday Overlay) */}
           <div className="panel" style={{ marginBottom: 14 }}>

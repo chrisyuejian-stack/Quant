@@ -687,8 +687,8 @@ class LocalHubStore:
                 self._ref_cache[key] = payload
         return 200, payload
 
-    def proxy_paper_api(self, method: str, path: str, body: Optional[dict] = None) -> Tuple[int, dict]:
-        """Proxy /api/paper/* to Cloudflare D1 so Local Hub and Cloud stay 100% synced, with offline cache fallback."""
+    def proxy_paper_api(self, method: str, path: str, body: Optional[dict] = None, timeout: float = 10.0) -> Tuple[int, dict]:
+        """Proxy /api/paper/* and /api/market/today to Cloudflare Worker so Local Hub and Cloud stay 100% synced."""
         if self.cf_api_base:
             url = f'{self.cf_api_base}{path}'
             data = json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else None
@@ -697,7 +697,7 @@ class LocalHubStore:
                 headers['Content-Type'] = 'application/json; charset=utf-8'
             req = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
-                open_kw: Dict[str, Any] = {'timeout': 10.0}
+                open_kw: Dict[str, Any] = {'timeout': float(timeout)}
                 if url.startswith('https://'):
                     open_kw['context'] = self._ssl_ctx
                 with urllib.request.urlopen(req, **open_kw) as resp:
@@ -1141,6 +1141,11 @@ def make_handler(store: LocalHubStore):
                 code_q = (qs.get('code') or [''])[0]
                 code, payload = store.get_reference_series(code_q)
                 self._send_json(code, payload, cache_control='public, max-age=300')
+                return
+            if path == '/api/market/today':
+                full_path = f'{path}?{parsed.query}' if parsed.query else path
+                code, payload = store.proxy_paper_api('GET', full_path, timeout=18.0)
+                self._send_json(code, payload)
                 return
             if path == '/api/paper/quotes':
                 codes_raw = (qs.get('codes') or [''])[0]

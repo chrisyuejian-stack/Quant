@@ -6,6 +6,7 @@ import { getBeijingTimeParts } from "./marketToday";
 
 export const COPILOT_COOKIE_NAME = "quant_copilot_session";
 const SESSION_TTL_SEC = 30 * 24 * 3600; // 30 days
+const PROPOSAL_TTL_SEC = 30 * 60; // 30 minutes
 const MAX_AUTH_FAILS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 
@@ -27,7 +28,7 @@ export function getAuthMode(env: Bindings): CopilotAuthMode {
 function getSigningSecret(env: Bindings): string {
   return (
     env.COPILOT_COOKIE_SECRET ||
-    `${getPassphrase(env)}::${env.RUNNER_TOKEN || "quant"}::copilot-v1`
+    `${getPassphrase(env)}::${env.RUNNER_TOKEN || "quant"}::copilot-v2`
   );
 }
 
@@ -58,10 +59,43 @@ export async function sha256Hex(input: string): Promise<string> {
   return toHex(buf);
 }
 
+export async function getSessionVersion(db: D1Database): Promise<number> {
+  try {
+    const row = await db
+      .prepare("SELECT value FROM copilot_meta WHERE key = 'session_version'")
+      .first<{ value: string }>();
+    const parsed = Number(row?.value);
+    return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export async function revokeAllSessions(db: D1Database): Promise<number> {
+  const ts = now();
+  try {
+    const row = await db
+      .prepare(
+        `INSERT INTO copilot_meta (key, value, updated_at)
+         VALUES ('session_version', '2', ?)
+         ON CONFLICT(key) DO UPDATE SET
+           value = CAST(CAST(value AS INTEGER) + 1 AS TEXT),
+           updated_at = excluded.updated_at
+         RETURNING value`,
+      )
+      .bind(ts)
+      .first<{ value: string }>();
+    return Number(row?.value) || 2;
+  } catch {
+    return 2;
+  }
+}
+
 export async function createSessionToken(env: Bindings): Promise<string> {
+  const ver = await getSessionVersion(env.DB);
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
   const nonce = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-  const payload = `v1.${exp}.${nonce}`;
+  const payload = `v2.${ver}.${exp}.${nonce}`;
   const sig = await hmacSign(getSigningSecret(env), payload);
   return `${payload}.${sig}`;
 }
@@ -72,12 +106,56 @@ export async function verifySessionToken(
 ): Promise<boolean> {
   if (!token) return false;
   const parts = token.split(".");
-  if (parts.length !== 4 || parts[0] !== "v1") return false;
-  const exp = Number(parts[1]);
-  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
-  const payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
+  if (parts.length !== 5 || parts[0] !== "v2") return false;
+  const ver = Number(parts[1]);
+  const exp = Number(parts[2]);
+  if (!Number.isFinite(ver) || !Number.isFinite(exp)) return false;
+  if (exp < Math.floor(Date.now() / 1000)) return false;
+  const currentVer = await getSessionVersion(env.DB);
+  if (ver !== currentVer) return false;
+  const payload = `${parts[0]}.${parts[1]}.${parts[2]}.${parts[3]}`;
   const expected = await hmacSign(getSigningSecret(env), payload);
-  return constantTimeEqual(parts[3], expected);
+  return constantTimeEqual(parts[4], expected);
+}
+
+function canonicalJson(val: unknown): string {
+  if (val === null || typeof val !== "object") return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(",")}]`;
+  const obj = val as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+}
+
+export async function signProposalToken(
+  env: Bindings,
+  proposalId: string,
+  kind: "job" | "sweep",
+  payload: Record<string, unknown>,
+): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + PROPOSAL_TTL_SEC;
+  const bodyHash = await sha256Hex(`${proposalId}|${kind}|${canonicalJson(payload)}`);
+  const msg = `prop.v1.${exp}.${bodyHash}`;
+  const sig = await hmacSign(getSigningSecret(env), msg);
+  return `${exp}.${sig}`;
+}
+
+export async function verifyProposalToken(
+  env: Bindings,
+  proposalId: string,
+  kind: "job" | "sweep",
+  payload: Record<string, unknown>,
+  token: string,
+): Promise<boolean> {
+  if (!token || !proposalId) return false;
+  const idx = token.indexOf(".");
+  if (idx <= 0) return false;
+  const exp = Number(token.slice(0, idx));
+  const sig = token.slice(idx + 1);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const bodyHash = await sha256Hex(`${proposalId}|${kind}|${canonicalJson(payload)}`);
+  const msg = `prop.v1.${exp}.${bodyHash}`;
+  const expected = await hmacSign(getSigningSecret(env), msg);
+  return constantTimeEqual(sig, expected);
 }
 
 export function readCookie(cookieHeader: string | undefined, name: string): string {
@@ -176,7 +254,6 @@ export async function verifyMutatingOrigin(c: Context<Env>): Promise<boolean> {
   const origin = (c.req.header("Origin") ?? "").trim();
   if (origin) {
     if (origin === reqOrigin) return true;
-    // Allow Local Hub proxy carrying valid runner token
     const hubProxy = c.req.header("X-Local-Hub-Proxy");
     const hubToken = c.req.header("X-Runner-Token") ?? "";
     if (
@@ -188,7 +265,6 @@ export async function verifyMutatingOrigin(c: Context<Env>): Promise<boolean> {
     }
     return false;
   }
-  // If Origin is omitted (e.g. non-browser proxy or curl), require Local Hub runner token OR anonymous test mode
   if (c.env.COPILOT_ALLOW_ANONYMOUS === "1") return true;
   const hubProxy = c.req.header("X-Local-Hub-Proxy");
   const hubToken = c.req.header("X-Runner-Token") ?? "";
@@ -199,7 +275,6 @@ export async function verifyMutatingOrigin(c: Context<Env>): Promise<boolean> {
   ) {
     return true;
   }
-  // Allow same-origin Sec-Fetch-Site when browser omits Origin on DELETE
   if ((c.req.header("Sec-Fetch-Site") ?? "").toLowerCase() === "same-origin") {
     return true;
   }
@@ -228,36 +303,37 @@ export async function checkAuthRateLimit(
   return { allowed: true };
 }
 
+/** Single atomic SQL increment & lock check (eliminates concurrent brute-force race R1-1). */
 export async function recordAuthFailure(
   db: D1Database,
   clientIp: string,
 ): Promise<{ failCount: number; lockedUntil: string | null }> {
   const ipHash = await sha256Hex(`copilot-ip:${clientIp || "unknown"}`);
+  const nowStr = now();
+  const lockStr = new Date(Date.now() + LOCKOUT_MS).toISOString();
   const row = await db
     .prepare(
-      "SELECT fail_count, locked_until FROM copilot_auth_attempts WHERE ip_hash = ?",
-    )
-    .bind(ipHash)
-    .first<{ fail_count: number; locked_until: string | null }>();
-  const expired =
-    row?.locked_until && Date.parse(row.locked_until) <= Date.now();
-  const nextCount = expired ? 1 : (row?.fail_count ?? 0) + 1;
-  const lockedUntil =
-    nextCount >= MAX_AUTH_FAILS
-      ? new Date(Date.now() + LOCKOUT_MS).toISOString()
-      : null;
-  await db
-    .prepare(
       `INSERT INTO copilot_auth_attempts (ip_hash, fail_count, locked_until, updated_at)
-       VALUES (?, ?, ?, ?)
+       VALUES (?, 1, NULL, ?)
        ON CONFLICT(ip_hash) DO UPDATE SET
-         fail_count = excluded.fail_count,
-         locked_until = excluded.locked_until,
-         updated_at = excluded.updated_at`,
+         fail_count = CASE
+           WHEN locked_until IS NOT NULL AND locked_until <= ? THEN 1
+           ELSE fail_count + 1
+         END,
+         locked_until = CASE
+           WHEN locked_until IS NOT NULL AND locked_until > ? THEN locked_until
+           WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until <= ? THEN 1 ELSE fail_count + 1 END) >= ? THEN ?
+           ELSE NULL
+         END,
+         updated_at = ?
+       RETURNING fail_count, locked_until`,
     )
-    .bind(ipHash, nextCount, lockedUntil, now())
-    .run();
-  return { failCount: nextCount, lockedUntil };
+    .bind(ipHash, nowStr, nowStr, nowStr, nowStr, MAX_AUTH_FAILS, lockStr, nowStr)
+    .first<{ fail_count: number; locked_until: string | null }>();
+  return {
+    failCount: Number(row?.fail_count ?? 1),
+    lockedUntil: row?.locked_until ?? null,
+  };
 }
 
 export async function clearAuthFailures(
@@ -285,11 +361,27 @@ export interface DailyUsageSnapshot {
   asr_seconds: number;
   tts_chars: number;
   est_usd: number;
+  max_usd: number;
   est_cny: number;
 }
 
 export function getTodayBeijingDay(): string {
   return getBeijingTimeParts(new Date()).date;
+}
+
+export function getQuotaLimits(env: Bindings): {
+  maxRequests: number;
+  maxTokens: number;
+  maxUsd: number;
+} {
+  return {
+    maxRequests: Math.max(1, Number(env.COPILOT_DAILY_MAX_REQUESTS || 80) || 80),
+    maxTokens: Math.max(
+      10_000,
+      Number(env.COPILOT_DAILY_MAX_TOKENS || 1_200_000) || 1_200_000,
+    ),
+    maxUsd: Math.max(0.05, Number(env.COPILOT_DAILY_MAX_USD || 2.0) || 2.0),
+  };
 }
 
 export function estimateDeepSeekCostUsd(params: {
@@ -304,8 +396,6 @@ export function estimateDeepSeekCostUsd(params: {
 }): number {
   const isPro = params.model.includes("pro");
   // Conservative Peak rates from https://api-docs.deepseek.com/quick_start/pricing/ (Nov 2026)
-  // deepseek-v4-pro: hit $0.044/1M, miss $1.32/1M, out $3.96/1M
-  // deepseek-flash:  hit $0.006/1M, miss $0.30/1M, out $1.20/1M
   const hitRate = isPro ? 0.044 : 0.006;
   const missRate = isPro ? 1.32 : 0.30;
   const outRate = isPro ? 3.96 : 1.20;
@@ -324,14 +414,7 @@ export function estimateDeepSeekCostUsd(params: {
 
 export async function getDailyUsage(env: Bindings): Promise<DailyUsageSnapshot> {
   const day = getTodayBeijingDay();
-  const maxRequests = Math.max(
-    1,
-    Number(env.COPILOT_DAILY_MAX_REQUESTS || 80) || 80,
-  );
-  const maxTokens = Math.max(
-    10_000,
-    Number(env.COPILOT_DAILY_MAX_TOKENS || 1_200_000) || 1_200_000,
-  );
+  const { maxRequests, maxTokens, maxUsd } = getQuotaLimits(env);
   const row = await env.DB.prepare(
     "SELECT * FROM copilot_usage_daily WHERE day = ?",
   )
@@ -354,8 +437,57 @@ export async function getDailyUsage(env: Bindings): Promise<DailyUsageSnapshot> 
     asr_seconds: Number(row?.asr_seconds ?? 0),
     tts_chars: Number(row?.tts_chars ?? 0),
     est_usd: Number(estUsd.toFixed(4)),
+    max_usd: maxUsd,
     est_cny: Number((estUsd * 7.25).toFixed(4)),
   };
+}
+
+/**
+ * Atomically reserve 1 daily request slot across /chat, /asr, and /tts (fixes R2-1 & R2-2 concurrency/abort bypass).
+ */
+export async function reserveDailyRequest(env: Bindings): Promise<{
+  ok: boolean;
+  message?: string;
+  usage: DailyUsageSnapshot;
+}> {
+  const day = getTodayBeijingDay();
+  const { maxRequests, maxTokens, maxUsd } = getQuotaLimits(env);
+  const ts = now();
+
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO copilot_usage_daily (
+      day, req_count, prompt_tokens, cache_hit_tokens, completion_tokens,
+      web_search_count, web_fetch_count, asr_seconds, tts_chars, est_usd, updated_at
+    ) VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)`,
+  )
+    .bind(day, ts)
+    .run();
+
+  const res = await env.DB.prepare(
+    `UPDATE copilot_usage_daily
+     SET req_count = req_count + 1, updated_at = ?
+     WHERE day = ?
+       AND req_count < ?
+       AND (prompt_tokens + completion_tokens) < ?
+       AND est_usd < ?`,
+  )
+    .bind(ts, day, maxRequests, maxTokens, maxUsd)
+    .run();
+
+  const usage = await getDailyUsage(env);
+  if ((res.meta?.changes ?? 0) === 1) {
+    return { ok: true, usage };
+  }
+
+  let message = "今日 DeepSeek 副驾配额已达上限，明日北京时间 00:00 自动重置。";
+  if (usage.req_count >= maxRequests) {
+    message = `今日 DeepSeek 副驾请求已达上限（${usage.req_count}/${maxRequests} 次），明日北京时间 00:00 自动重置。`;
+  } else if (usage.total_tokens >= maxTokens) {
+    message = `今日 DeepSeek 副驾 Token 预算已达上限（${usage.total_tokens.toLocaleString()}/${maxTokens.toLocaleString()}），明日北京时间 00:00 自动重置。`;
+  } else if (usage.est_usd >= maxUsd) {
+    message = `今日 DeepSeek 副驾费用熔断已触发（$${usage.est_usd.toFixed(2)}/$${maxUsd.toFixed(2)}），明日北京时间 00:00 自动重置。`;
+  }
+  return { ok: false, message, usage };
 }
 
 export async function recordDailyUsage(

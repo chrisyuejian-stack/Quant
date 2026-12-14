@@ -129,6 +129,7 @@ jobs:
           GITHUB_WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           COPILOT_PASSPHRASE: ${{ secrets.COPILOT_PASSPHRASE }}
+          COPILOT_COOKIE_SECRET: ${{ secrets.COPILOT_COOKIE_SECRET }}
         run: |
           cd worker
           if [ -n "$RUNNER_TOKEN" ]; then
@@ -145,4 +146,7 @@ jobs:
           fi
           if [ -n "$COPILOT_PASSPHRASE" ]; then
             printf '%s' "$COPILOT_PASSPHRASE" | npx wrangler secret put COPILOT_PASSPHRASE
+          fi
+          if [ -n "$COPILOT_COOKIE_SECRET" ]; then
+            printf '%s' "$COPILOT_COOKIE_SECRET" | npx wrangler secret put COPILOT_COOKIE_SECRET
           fi

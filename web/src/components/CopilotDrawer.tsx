@@ -25,10 +25,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { createJob } from '../api/client';
 import {
-  dispatchProposedSweep,
+  dispatchSignedProposal,
   getCopilotStatus,
+  listLocalRealSnapshots,
   loadLocalRealSnapshot,
   loginCopilot,
   logoutCopilot,
@@ -44,9 +44,12 @@ import {
   type CopilotVerifyResult,
   type DeepSeekModelId,
 } from '../api/copilot';
-import type { JobSpec } from '../types';
 import { startWavRecording, type AudioRecorderSession } from '../utils/audioWav';
 import type { PageView } from './TopBar';
+
+// Tiny 44-byte silent WAV data URI to synchronously unlock Audio playback inside iOS Safari click gesture (R7-2)
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 interface ChatMessage {
   id: string;
@@ -80,6 +83,10 @@ const VIEW_LABELS: Record<PageView, string> = {
   compare: 'A/B 对比',
   jobs: '任务队列',
 };
+
+function shortPidLabel(pid: string): string {
+  return pid.replace(/^paper_/, '').replace(/_250k$/, '');
+}
 
 function getQuickPrompts(view: PageView): string[] {
   switch (view) {
@@ -167,6 +174,8 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
+const TABLE_SEP_RE = /^\s*\|?[\s:-]+\|[\s|:-]*$/;
+
 /** Pure-TS XSS-safe Markdown block renderer (headings, lists, tables with horizontal scroll, fenced code). */
 function SafeMarkdown({ text }: { text: string }) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -195,11 +204,7 @@ function SafeMarkdown({ text }: { text: string }) {
     }
 
     // Markdown pipe table
-    if (
-      line.includes('|') &&
-      i + 1 < lines.length &&
-      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
-    ) {
+    if (line.includes('|') && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1])) {
       const parseRow = (r: string) =>
         r
           .trim()
@@ -292,7 +297,7 @@ function SafeMarkdown({ text }: { text: string }) {
       continue;
     }
 
-    // Paragraph
+    // Paragraph (stop before tables too — fixes R5-4)
     const para: string[] = [];
     while (
       i < lines.length &&
@@ -300,7 +305,8 @@ function SafeMarkdown({ text }: { text: string }) {
       !lines[i].trim().startsWith('```') &&
       !/^#{1,4}\s+/.test(lines[i]) &&
       !/^\s*[-*•]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i])
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !(lines[i].includes('|') && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1]))
     ) {
       para.push(lines[i]);
       i += 1;
@@ -337,6 +343,7 @@ export function CopilotDrawer({
   const [webSearch, setWebSearch] = useState<boolean>(true);
   const [ttsVoice, setTtsVoice] = useState<'stella' | 'tide'>('stella');
   const [attachReal, setAttachReal] = useState<boolean>(false);
+  const [snapshotPidOverride, setSnapshotPidOverride] = useState<string>('');
   const [wide, setWide] = useState<boolean>(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -344,7 +351,7 @@ export function CopilotDrawer({
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Voice ASR state
+  // Voice ASR state (ref-driven to eliminate 115s stale closure bug R7-1)
   const [recording, setRecording] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
   const [asrBusy, setAsrBusy] = useState(false);
@@ -352,9 +359,10 @@ export function CopilotDrawer({
   const recorderRef = useRef<AudioRecorderSession | null>(null);
   const recordTimerRef = useRef<number | null>(null);
 
-  // Voice TTS state
+  // Voice TTS state + iOS Safari manual play fallback (R7-2)
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
+  const [ttsReadyFallback, setTtsReadyFallback] = useState<{ msgId: string; url: string } | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
@@ -369,9 +377,12 @@ export function CopilotDrawer({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Strict per-portfolio snapshot resolution with explicit picker (fixes R5-1)
+  const allSavedSnapshots = useMemo(() => (open ? listLocalRealSnapshots() : []), [open]);
+  const targetSnapshotPid = pageContext.portfolio_id || snapshotPidOverride || (allSavedSnapshots.length === 1 ? allSavedSnapshots[0].portfolio_id : '');
   const localRealSnapshot = useMemo(
-    () => (open ? loadLocalRealSnapshot(pageContext.portfolio_id) : null),
-    [open, pageContext.portfolio_id],
+    () => (open && targetSnapshotPid ? loadLocalRealSnapshot(targetSnapshotPid) : null),
+    [open, targetSnapshotPid],
   );
 
   const refreshStatus = useCallback(async () => {
@@ -414,6 +425,7 @@ export function CopilotDrawer({
     }
     setSpeakingMsgId(null);
     setTtsLoadingId(null);
+    setTtsReadyFallback(null);
   }, []);
 
   useEffect(() => {
@@ -424,6 +436,40 @@ export function CopilotDrawer({
       stopTts();
     };
   }, [stopTts]);
+
+  const stopRecordingAndTranscribe = useCallback(async () => {
+    const session = recorderRef.current;
+    if (!session) return;
+    recorderRef.current = null;
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    setRecording(false);
+    setAsrBusy(true);
+    setVoiceError(null);
+    try {
+      const { blob } = await session.stopAndEncodeWav();
+      const res = await transcribeCopilotAudio(blob);
+      if (res.text.trim()) {
+        setInputText((prev) => (prev ? `${prev} ${res.text.trim()}` : res.text.trim()));
+      } else {
+        setVoiceError('未识别到有效语音内容，请靠近麦克风重试');
+      }
+    } catch (err) {
+      setVoiceError((err as Error).message || 'DeepSeek 语音识别失败');
+    } finally {
+      setAsrBusy(false);
+      setRecordSec(0);
+    }
+  }, []);
+
+  // Safe auto-stop before DeepSeek 120s ASR limit without stale closure or updater side-effects (R7-1)
+  useEffect(() => {
+    if (recording && recordSec >= 115) {
+      void stopRecordingAndTranscribe();
+    }
+  }, [recording, recordSec, stopRecordingAndTranscribe]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -477,13 +523,16 @@ export function CopilotDrawer({
       model,
     };
 
+    // Truncate long history items upfront to prevent 400 validation errors (R3-1)
     const historyPayload: CopilotHistoryItem[] = messages
       .filter((m) => !m.streaming && !m.error && m.content.trim())
       .slice(-10)
       .map((m) => ({
         role: m.role,
-        content: m.content,
-        ...(m.role === 'assistant' && m.reasoning ? { reasoning_content: m.reasoning } : {}),
+        content: m.content.slice(0, 12000),
+        ...(m.role === 'assistant' && m.reasoning
+          ? { reasoning_content: m.reasoning.slice(0, 16000) }
+          : {}),
       }));
 
     setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
@@ -504,8 +553,11 @@ export function CopilotDrawer({
           model,
           thinking,
           web_search: webSearch,
-          page_context: pageContext,
-          real_snapshot: attachReal ? localRealSnapshot : null,
+          page_context: {
+            ...pageContext,
+            portfolio_id: targetSnapshotPid || pageContext.portfolio_id || null,
+          },
+          real_snapshot: attachReal && localRealSnapshot ? localRealSnapshot : null,
         },
         {
           onStatus: (s) => {
@@ -589,44 +641,17 @@ export function CopilotDrawer({
   // DeepSeek Official ASR voice input
   const handleToggleVoiceRecord = async () => {
     setVoiceError(null);
-    if (recording && recorderRef.current) {
-      if (recordTimerRef.current) {
-        window.clearInterval(recordTimerRef.current);
-        recordTimerRef.current = null;
-      }
-      setRecording(false);
-      setAsrBusy(true);
-      try {
-        const { blob } = await recorderRef.current.stopAndEncodeWav();
-        recorderRef.current = null;
-        const res = await transcribeCopilotAudio(blob);
-        if (res.text.trim()) {
-          setInputText((prev) => (prev ? `${prev} ${res.text.trim()}` : res.text.trim()));
-        } else {
-          setVoiceError('未识别到有效语音内容，请靠近麦克风重试');
-        }
-      } catch (err) {
-        setVoiceError((err as Error).message || 'DeepSeek 语音识别失败');
-      } finally {
-        setAsrBusy(false);
-        setRecordSec(0);
-      }
+    if (recorderRef.current) {
+      await stopRecordingAndTranscribe();
       return;
     }
-
     try {
       const session = await startWavRecording();
       recorderRef.current = session;
       setRecording(true);
       setRecordSec(0);
       recordTimerRef.current = window.setInterval(() => {
-        setRecordSec((s) => {
-          if (s >= 115) {
-            // Auto stop before DeepSeek 120s ASR limit
-            void handleToggleVoiceRecord();
-          }
-          return s + 1;
-        });
+        setRecordSec((s) => s + 1);
       }, 1000);
     } catch (err) {
       setVoiceError((err as Error).message || '无法启动麦克风');
@@ -644,7 +669,7 @@ export function CopilotDrawer({
     setRecordSec(0);
   };
 
-  // DeepSeek Official TTS read-aloud
+  // DeepSeek Official TTS read-aloud with synchronous iOS Safari audio gesture unlock + manual play fallback (R7-2)
   const handleToggleSpeak = async (msg: ChatMessage) => {
     if (speakingMsgId === msg.id || ttsLoadingId === msg.id) {
       stopTts();
@@ -653,6 +678,20 @@ export function CopilotDrawer({
     stopTts();
     setTtsLoadingId(msg.id);
     setVoiceError(null);
+
+    // Synchronously create & prime Audio element inside the user tap gesture for iOS Safari
+    const audio = new Audio();
+    audio.setAttribute('playsinline', 'true');
+    audio.src = SILENT_WAV_DATA_URI;
+    audio.muted = true;
+    audioElRef.current = audio;
+    void audio.play().then(() => {
+      audio.pause();
+      audio.muted = false;
+    }).catch(() => {
+      audio.muted = false;
+    });
+
     const ctrl = new AbortController();
     ttsAbortRef.current = ctrl;
     try {
@@ -660,16 +699,21 @@ export function CopilotDrawer({
       if (ctrl.signal.aborted) return;
       const url = URL.createObjectURL(wavBlob);
       audioUrlRef.current = url;
-      const audio = new Audio(url);
-      audioElRef.current = audio;
+      audio.src = url;
+      audio.muted = false;
       audio.onended = () => stopTts();
       audio.onerror = () => {
         setVoiceError('浏览器无法播放该语音音频');
         stopTts();
       };
       setTtsLoadingId(null);
-      setSpeakingMsgId(msg.id);
-      await audio.play();
+      try {
+        await audio.play();
+        setSpeakingMsgId(msg.id);
+      } catch {
+        // Strict browser blocked async play: surface an explicit tap-to-play button with the ready audio
+        setTtsReadyFallback({ msgId: msg.id, url });
+      }
     } catch (err) {
       if (!ctrl.signal.aborted) {
         setVoiceError((err as Error).message || 'DeepSeek 语音合成失败');
@@ -678,12 +722,24 @@ export function CopilotDrawer({
     }
   };
 
-  // Human-in-the-loop Mac mini task dispatch
+  const handlePlayReadyFallback = async () => {
+    if (!ttsReadyFallback || !audioElRef.current) return;
+    try {
+      audioElRef.current.src = ttsReadyFallback.url;
+      await audioElRef.current.play();
+      setSpeakingMsgId(ttsReadyFallback.msgId);
+      setTtsReadyFallback(null);
+    } catch {
+      setVoiceError('浏览器阻止了音频播放，请检查静音/权限设置');
+    }
+  };
+
+  // Human-in-the-loop Mac mini task dispatch via server-signed POST /api/copilot/dispatch (fixes R4-1)
   const handleDispatchProposal = async (prop: CopilotActionProposal) => {
     setDispatchState((prev) => ({ ...prev, [prop.proposal_id]: { state: 'busy' } }));
     try {
-      if (prop.kind === 'sweep') {
-        const res = await dispatchProposedSweep(prop.payload);
+      const res = await dispatchSignedProposal(prop);
+      if (res.kind === 'sweep') {
         setDispatchState((prev) => ({
           ...prev,
           [prop.proposal_id]: {
@@ -693,13 +749,12 @@ export function CopilotDrawer({
           },
         }));
       } else {
-        const res = await createJob(prop.payload as Omit<JobSpec, 'job_id'>);
         setDispatchState((prev) => ({
           ...prev,
           [prop.proposal_id]: {
             state: 'done',
-            detail: `已派发回测 ${res.job.job_id}，Mac mini 约 30 秒内自动开跑`,
-            jobId: res.job.job_id,
+            detail: `已派发回测 ${res.job?.job_id}，Mac mini 约 30 秒内自动开跑`,
+            jobId: res.job?.job_id,
           },
         }));
       }
@@ -774,7 +829,7 @@ export function CopilotDrawer({
                   type="button"
                   className="btn btn-sm copilot-icon-btn"
                   onClick={handleLogout}
-                  title="锁定副驾会话"
+                  title="锁定副驾会话并吊销已签发 Cookie"
                 >
                   <LogOut size={13} />
                 </button>
@@ -853,10 +908,13 @@ export function CopilotDrawer({
             )}
           </div>
 
-          {/* Page Context & Opt-in Local Real Snapshot Bar */}
+          {/* Page Context & Strict Per-Portfolio Real Snapshot Opt-in Bar (R5-1) */}
           <div className="copilot-context-bar">
             <span className="copilot-ctx-chip">
               当前视角：{VIEW_LABELS[pageContext.view]}
+              {pageContext.portfolio_id && (pageContext.view === 'today' || pageContext.view === 'paper')
+                ? ` · ${shortPidLabel(pageContext.portfolio_id)}`
+                : ''}
               {pageContext.job_id && pageContext.view === 'detail'
                 ? ` · ${pageContext.job_id.slice(0, 14)}`
                 : ''}
@@ -864,25 +922,47 @@ export function CopilotDrawer({
                 ? ` · ${pageContext.compare_ids.length}项`
                 : ''}
             </span>
-            <label
-              className={`copilot-real-toggle ${!localRealSnapshot ? 'disabled' : ''}`}
-              title={
-                localRealSnapshot
-                  ? `已检测到本机实盘快照（${localRealSnapshot.holdings?.length ?? 0}只持仓，现金 ¥${Math.round(localRealSnapshot.cash ?? 0).toLocaleString()}），勾选后仅随本次请求发送，绝不落库`
-                  : '当前浏览器未录入实盘持仓（可在模拟盘页「实盘持仓对账器」录入）'
-              }
-            >
-              <input
-                type="checkbox"
-                checked={attachReal && Boolean(localRealSnapshot)}
-                disabled={!localRealSnapshot}
-                onChange={(e) => setAttachReal(e.target.checked)}
-              />
-              <span>
-                附带实盘快照
-                {localRealSnapshot ? ` (${localRealSnapshot.holdings?.length ?? 0}只)` : ' (本机无数据)'}
-              </span>
-            </label>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              {!pageContext.portfolio_id && allSavedSnapshots.length > 1 && (
+                <select
+                  className="input"
+                  style={{ fontSize: 11, padding: '2px 5px', height: 22 }}
+                  value={snapshotPidOverride}
+                  onChange={(e) => setSnapshotPidOverride(e.target.value)}
+                  aria-label="选择实盘快照对应组合"
+                >
+                  <option value="">选组合快照...</option>
+                  {allSavedSnapshots.map((s) => (
+                    <option key={s.portfolio_id} value={s.portfolio_id}>
+                      {shortPidLabel(s.portfolio_id)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <label
+                className={`copilot-real-toggle ${!localRealSnapshot ? 'disabled' : ''}`}
+                title={
+                  localRealSnapshot
+                    ? `组合 ${localRealSnapshot.portfolio_id} 本机快照（${localRealSnapshot.holdings.length}只持仓，现金 ¥${Math.round(localRealSnapshot.cash).toLocaleString()}），勾选后仅随本次请求发送，绝不落库`
+                    : targetSnapshotPid
+                      ? `组合 ${shortPidLabel(targetSnapshotPid)} 暂无本机实盘快照（可在模拟盘「实盘持仓对账器」录入）`
+                      : '请先选择组合或在模拟盘「实盘持仓对账器」录入本机实盘持仓'
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={attachReal && Boolean(localRealSnapshot)}
+                  disabled={!localRealSnapshot}
+                  onChange={(e) => setAttachReal(e.target.checked)}
+                />
+                <span>
+                  附带实盘
+                  {localRealSnapshot
+                    ? ` [${shortPidLabel(localRealSnapshot.portfolio_id)} ${localRealSnapshot.holdings.length}只/¥${Math.round(localRealSnapshot.cash / 1000)}k]`
+                    : ' (无快照)'}
+                </span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -950,7 +1030,7 @@ export function CopilotDrawer({
                         DeepSeek V4-Pro · 你的量化数据实时分析助手
                       </div>
                       <div className="copilot-welcome-sub">
-                        只读锚定今日分时 / 模拟盘 / 历史回测（硬隔离 2026 封存箱） · 支持 DeepSeek 官方联网、语音转文字与朗读、以及人工确认派发 Mac mini 任务
+                        只读锚定今日分时 / 模拟盘 / 历史回测（服务端硬隔离 2026 封存箱） · 支持 DeepSeek 官方联网、语音转文字与朗读、以及服务端签名确认派发 Mac mini 任务
                       </div>
                     </div>
                   </div>
@@ -1089,7 +1169,7 @@ export function CopilotDrawer({
                       {/* Main Markdown Content */}
                       {msg.content && <SafeMarkdown text={msg.content} />}
 
-                      {/* Human-in-the-Loop Mac mini Task Proposals */}
+                      {/* Human-in-the-Loop Server-Signed Mac mini Task Proposals */}
                       {msg.proposals && msg.proposals.length > 0 && (
                         <div className="copilot-proposals">
                           {msg.proposals.map((prop) => {
@@ -1122,6 +1202,7 @@ export function CopilotDrawer({
                                     Object.keys(p.params_override).length > 0 && (
                                       <div>参数覆盖：{JSON.stringify(p.params_override)}</div>
                                     )}
+                                  {p.notes && <div>备注：{String(p.notes)}</div>}
                                 </div>
                                 <div className="copilot-proposal-actions">
                                   {ds.state === 'done' ? (
@@ -1148,7 +1229,7 @@ export function CopilotDrawer({
                                       >
                                         <Play size={12} />
                                         {ds.state === 'busy'
-                                          ? '正在派发...'
+                                          ? '正在校验签名并派发...'
                                           : `确认派发到 Mac mini (${prop.point_count}项)`}
                                       </button>
                                       {ds.state === 'error' && (
@@ -1175,27 +1256,37 @@ export function CopilotDrawer({
                       {!msg.streaming && msg.content && (
                         <div className="copilot-msg-footer">
                           <div className="copilot-msg-tools">
-                            <button
-                              type="button"
-                              className={`copilot-mini-btn ${speakingMsgId === msg.id ? 'active' : ''}`}
-                              onClick={() => void handleToggleSpeak(msg)}
-                              disabled={ttsLoadingId === msg.id}
-                              title="使用 DeepSeek 官方语音合成朗读"
-                            >
-                              {speakingMsgId === msg.id ? (
-                                <>
-                                  <VolumeX size={12} /> 停止朗读
-                                </>
-                              ) : ttsLoadingId === msg.id ? (
-                                <>
-                                  <Volume2 size={12} /> 合成中...
-                                </>
-                              ) : (
-                                <>
-                                  <Volume2 size={12} /> 朗读
-                                </>
-                              )}
-                            </button>
+                            {ttsReadyFallback?.msgId === msg.id ? (
+                              <button
+                                type="button"
+                                className="copilot-mini-btn active"
+                                onClick={() => void handlePlayReadyFallback()}
+                              >
+                                <Volume2 size={12} /> 点此播放语音
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`copilot-mini-btn ${speakingMsgId === msg.id ? 'active' : ''}`}
+                                onClick={() => void handleToggleSpeak(msg)}
+                                disabled={ttsLoadingId === msg.id}
+                                title="使用 DeepSeek 官方语音合成朗读"
+                              >
+                                {speakingMsgId === msg.id ? (
+                                  <>
+                                    <VolumeX size={12} /> 停止朗读
+                                  </>
+                                ) : ttsLoadingId === msg.id ? (
+                                  <>
+                                    <Volume2 size={12} /> 合成中...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Volume2 size={12} /> 朗读
+                                  </>
+                                )}
+                              </button>
+                            )}
 
                             <button
                               type="button"
@@ -1206,23 +1297,30 @@ export function CopilotDrawer({
                               {copiedId === msg.id ? '已复制' : '复制'}
                             </button>
 
-                            {msg.verify && msg.verify.checked_count > 0 && (
+                            {msg.verify && msg.verify.has_internal_evidence === false ? (
+                              <span
+                                className="copilot-verify-warn"
+                                title="本条回答未调用内部量化工具，数字未经内部事实包核对"
+                              >
+                                <AlertTriangle size={12} /> 未引用内部数据证据
+                              </span>
+                            ) : msg.verify && msg.verify.checked_count > 0 ? (
                               msg.verify.unverified_numbers.length === 0 ? (
                                 <span
                                   className="copilot-verify-ok"
-                                  title={`已自动核对 ${msg.verify.checked_count} 个关键百分比数字与事实包一致`}
+                                  title={`已自动抽查 ${msg.verify.checked_count} 个百分比数字与内部事实包一致`}
                                 >
-                                  <ShieldCheck size={12} /> 数字已核对
+                                  <ShieldCheck size={12} /> 百分比抽查通过
                                 </span>
                               ) : (
                                 <span
                                   className="copilot-verify-warn"
-                                  title={`以下百分比未在工具事实包中直接找到：${msg.verify.unverified_numbers.join(', ')}`}
+                                  title={`以下百分比未在内部工具事实包中直接找到：${msg.verify.unverified_numbers.join(', ')}`}
                                 >
                                   <AlertTriangle size={12} /> 未匹配: {msg.verify.unverified_numbers.slice(0, 3).join(', ')}
                                 </span>
                               )
-                            )}
+                            ) : null}
                           </div>
 
                           {msg.usage && (

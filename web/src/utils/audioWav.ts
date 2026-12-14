@@ -73,9 +73,10 @@ export async function startWavRecording(): Promise<AudioRecorderSession> {
   if (
     typeof navigator === 'undefined' ||
     !navigator.mediaDevices ||
-    typeof navigator.mediaDevices.getUserMedia !== 'function'
+    typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+    typeof MediaRecorder === 'undefined'
   ) {
-    throw new Error('当前浏览器不支持麦克风录音（需 HTTPS 或 localhost 环境）');
+    throw new Error('当前浏览器不支持麦克风录音（需 HTTPS/localhost 及现代 Safari/Chrome）');
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -90,9 +91,9 @@ export async function startWavRecording(): Promise<AudioRecorderSession> {
   const startedAt = Date.now();
   const chunks: Blob[] = [];
   const preferredMime =
-    typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
       ? 'audio/webm;codecs=opus'
-      : typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/mp4')
+      : MediaRecorder.isTypeSupported('audio/mp4')
         ? 'audio/mp4'
         : '';
 
@@ -122,19 +123,38 @@ export async function startWavRecording(): Promise<AudioRecorderSession> {
     async stopAndEncodeWav() {
       const durationMs = Math.max(200, Date.now() - startedAt);
       const rawBlob = await new Promise<Blob>((resolve, reject) => {
-        recorder.onerror = () => reject(new Error('录音过程中发生错误'));
+        let settled = false;
+        const finish = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          fn();
+        };
+        const timer = window.setTimeout(() => {
+          finish(() => {
+            if (chunks.length > 0) {
+              resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+            } else {
+              reject(new Error('录音停止超时，请重试'));
+            }
+          });
+        }, 3000);
+        recorder.onerror = () => finish(() => reject(new Error('录音过程中发生错误')));
         recorder.onstop = () => {
-          resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+          finish(() => resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })));
         };
         if (recorder.state !== 'inactive') {
           recorder.stop();
         } else {
-          resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+          finish(() => resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })));
         }
       });
       cleanup();
 
       const arrBuf = await rawBlob.arrayBuffer();
+      if (arrBuf.byteLength === 0) {
+        throw new Error('录音数据为空，请重试');
+      }
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

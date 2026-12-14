@@ -1,0 +1,142 @@
+{
+  "total_return_pct": 208.4,
+  "benchmark_return_pct": 14.86,
+  "excess_return_pct": 168.5,
+  "annualized_return_pct": 15.2,
+  "max_drawdown_pct": -21.73,
+  "max_drawdown_date": "2019-01-03",
+  "calmar_ratio": 0.699,
+  "max_underwater_days": 278,
+  "sharpe_rf0": 1.019,
+  "sharpe_rf04": 0.752,
+  "final_value": 771003.25,
+  "trading_days": 1942,
+  "annual": {
+    "2018": {
+      "strategy_pct": -17.6,
+      "benchmark_pct": -25.31,
+      "excess_pct": 7.71,
+      "max_dd_pct": -20.68
+    },
+    "2019": {
+      "strategy_pct": 55.71,
+      "benchmark_pct": 36.07,
+      "excess_pct": 19.64,
+      "max_dd_pct": -7.4
+    },
+    "2020": {
+      "strategy_pct": 26.48,
+      "benchmark_pct": 27.21,
+      "excess_pct": -0.73,
+      "max_dd_pct": -9.87
+    },
+    "2021": {
+      "strategy_pct": 30.8,
+      "benchmark_pct": -5.2,
+      "excess_pct": 36.0,
+      "max_dd_pct": -11.16
+    },
+    "2022": {
+      "strategy_pct": 3.17,
+      "benchmark_pct": -21.63,
+      "excess_pct": 24.8,
+      "max_dd_pct": -10.12
+    },
+    "2023": {
+      "strategy_pct": 15.82,
+      "benchmark_pct": -11.38,
+      "excess_pct": 27.2,
+      "max_dd_pct": -6.73
+    },
+    "2024": {
+      "strategy_pct": -0.29,
+      "benchmark_pct": 14.68,
+      "excess_pct": -14.98,
+      "max_dd_pct": -19.82
+    },
+    "2025": {
+      "strategy_pct": 21.95,
+      "benchmark_pct": 17.66,
+      "excess_pct": 4.29,
+      "max_dd_pct": -8.58
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": -4.42,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -19.82
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 47.35,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -9.69
+    }
+  },
+  "trades": {
+    "count": 2864,
+    "total_fee": 7521.31,
+    "realized_pnl": 528018.87,
+    "buy_count": 1661,
+    "sell_count": 1203,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/010_conbond_double_low/conbond_double_low_v1.2.py",
+  "start_date": "2018-01-02",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "hold_num": 15,
+    "rebalance_weeks": 1,
+    "buffer_mult": 1.8,
+    "min_price": 98.0,
+    "max_price": 130.0,
+    "max_premium": 60.0,
+    "max_issue_size_yi": 10.0,
+    "min_stock_price": 2.5,
+    "min_stock_ret20": -0.25,
+    "min_cb_ret20": -0.08,
+    "min_daily_money_wan": 300.0,
+    "score_mode": "classic"
+  },
+  "elapsed_seconds": 20.91,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "双低可转债": [],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "可转债个券双低轮动 v1.2 (课题010 因果排雷盾)",
+    "category": "conbond_double_low"
+  },
+  "job_id": "2026-12-13_t010_v12_04_shield_small10yi",
+  "code_sha": "4ab19e3",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

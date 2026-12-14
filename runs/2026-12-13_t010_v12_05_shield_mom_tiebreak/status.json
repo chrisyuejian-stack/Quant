@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t010_v12_05_shield_mom_tiebreak",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 35449,
+  "code_sha": "4ab19e3",
+  "updated_at": "2026-12-14T05:42:33Z",
+  "finished_at": "2026-12-14T05:42:33Z",
+  "elapsed_seconds": 23.91,
+  "total_return_pct": 128.48,
+  "max_drawdown_pct": -18.93
+}

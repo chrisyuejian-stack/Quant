@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t010_v12_02_shield_lowpx_def",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 35449,
+  "code_sha": "4ab19e3",
+  "updated_at": "2026-12-14T05:41:02Z",
+  "finished_at": "2026-12-14T05:41:02Z",
+  "elapsed_seconds": 25.27,
+  "total_return_pct": 190.38,
+  "max_drawdown_pct": -20.94
+}

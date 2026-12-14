@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t010_v12_04_shield_small10yi",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 35449,
+  "code_sha": "4ab19e3",
+  "updated_at": "2026-12-14T05:42:02Z",
+  "finished_at": "2026-12-14T05:42:02Z",
+  "elapsed_seconds": 20.91,
+  "total_return_pct": 208.4,
+  "max_drawdown_pct": -21.73
+}

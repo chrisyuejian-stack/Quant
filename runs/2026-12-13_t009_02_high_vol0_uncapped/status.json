@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t009_02_high_vol0_uncapped",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "37d51df",
+  "updated_at": "2026-12-14T03:39:02Z",
+  "finished_at": "2026-12-14T03:39:02Z",
+  "elapsed_seconds": 11.83,
+  "total_return_pct": 238.42,
+  "max_drawdown_pct": -40.55
+}

@@ -1,0 +1,163 @@
+{
+  "total_return_pct": 153.93,
+  "benchmark_return_pct": 39.87,
+  "excess_return_pct": 81.54,
+  "annualized_return_pct": 10.96,
+  "max_drawdown_pct": -28.95,
+  "max_drawdown_date": "2022-12-20",
+  "calmar_ratio": 0.379,
+  "max_underwater_days": 1124,
+  "sharpe_rf0": 0.712,
+  "sharpe_rf04": 0.47,
+  "final_value": 634814.0,
+  "trading_days": 2186,
+  "annual": {
+    "2017": {
+      "strategy_pct": 20.06,
+      "benchmark_pct": 21.78,
+      "excess_pct": -1.72,
+      "max_dd_pct": -6.03
+    },
+    "2018": {
+      "strategy_pct": -8.29,
+      "benchmark_pct": -25.31,
+      "excess_pct": 17.02,
+      "max_dd_pct": -14.83
+    },
+    "2019": {
+      "strategy_pct": 13.62,
+      "benchmark_pct": 36.07,
+      "excess_pct": -22.45,
+      "max_dd_pct": -12.01
+    },
+    "2020": {
+      "strategy_pct": 66.01,
+      "benchmark_pct": 27.21,
+      "excess_pct": 38.8,
+      "max_dd_pct": -14.32
+    },
+    "2021": {
+      "strategy_pct": -1.96,
+      "benchmark_pct": -5.2,
+      "excess_pct": 3.24,
+      "max_dd_pct": -16.71
+    },
+    "2022": {
+      "strategy_pct": -19.11,
+      "benchmark_pct": -21.63,
+      "excess_pct": 2.52,
+      "max_dd_pct": -21.1
+    },
+    "2023": {
+      "strategy_pct": 4.88,
+      "benchmark_pct": -11.38,
+      "excess_pct": 16.26,
+      "max_dd_pct": -14.24
+    },
+    "2024": {
+      "strategy_pct": 9.55,
+      "benchmark_pct": 14.68,
+      "excess_pct": -5.13,
+      "max_dd_pct": -6.85
+    },
+    "2025": {
+      "strategy_pct": 34.2,
+      "benchmark_pct": 17.66,
+      "excess_pct": 16.53,
+      "max_dd_pct": -12.94
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2023-01-03",
+      "end": "2024-09-12",
+      "strategy_pct": 6.72,
+      "benchmark_pct": -18.06,
+      "max_dd_pct": -14.96
+    },
+    "bull_2024_2026": {
+      "start": "2024-09-13",
+      "end": "2025-12-31",
+      "strategy_pct": 44.47,
+      "benchmark_pct": 45.94,
+      "max_dd_pct": -16.34
+    }
+  },
+  "trades": {
+    "count": 1080,
+    "total_fee": 5370.04,
+    "realized_pnl": 342974.55,
+    "buy_count": 545,
+    "sell_count": 535,
+    "error_count": 0,
+    "warn_count": 1
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/009_theme_growth_etf_sleeve/theme_growth_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000.0,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "include_broad_growth": false,
+    "top_k": 3,
+    "port_vol_cap": 0.22,
+    "mkt_bear_cap": 0.5
+  },
+  "elapsed_seconds": 13.11,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "主题成长轮动": [
+      "515220.XSHG",
+      "159611.XSHE",
+      "159915.XSHE",
+      "510880.XSHG",
+      "159928.XSHE",
+      "562500.XSHG",
+      "159992.XSHE",
+      "512690.XSHG",
+      "515880.XSHG",
+      "512800.XSHG",
+      "512660.XSHG",
+      "510500.XSHG",
+      "515790.XSHG",
+      "515030.XSHG",
+      "512980.XSHG",
+      "512010.XSHG",
+      "588000.XSHG",
+      "512400.XSHG",
+      "512480.XSHG",
+      "512880.XSHG",
+      "159995.XSHE",
+      "512170.XSHG"
+    ],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "高弹性主题/成长 ETF 进攻桶 v1 (课题009 方案二)",
+    "category": "theme_growth_sleeve"
+  },
+  "job_id": "2026-12-13_t009_05_pure19_no_broad",
+  "code_sha": "37d51df",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

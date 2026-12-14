@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t009_01_base_vol22_stagger",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "37d51df",
+  "updated_at": "2026-12-14T03:38:42Z",
+  "finished_at": "2026-12-14T03:38:42Z",
+  "elapsed_seconds": 14.05,
+  "total_return_pct": 152.41,
+  "max_drawdown_pct": -27.86
+}

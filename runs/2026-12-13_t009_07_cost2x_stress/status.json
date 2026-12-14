@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t009_07_cost2x_stress",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "37d51df",
+  "updated_at": "2026-12-14T03:40:38Z",
+  "finished_at": "2026-12-14T03:40:38Z",
+  "elapsed_seconds": 12.2,
+  "total_return_pct": 131.25,
+  "max_drawdown_pct": -29.05
+}

@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t009_03_med_vol18_bear50",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "37d51df",
+  "updated_at": "2026-12-14T03:39:21Z",
+  "finished_at": "2026-12-14T03:39:21Z",
+  "elapsed_seconds": 12.15,
+  "total_return_pct": 143.8,
+  "max_drawdown_pct": -25.12
+}

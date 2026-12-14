@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t009_05_pure19_no_broad",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "37d51df",
+  "updated_at": "2026-12-14T03:40:00Z",
+  "finished_at": "2026-12-14T03:39:59Z",
+  "elapsed_seconds": 13.11,
+  "total_return_pct": 153.93,
+  "max_drawdown_pct": -28.95
+}

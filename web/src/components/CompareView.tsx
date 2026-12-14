@@ -74,7 +74,7 @@ function fmtPct(v?: number | null): string {
 
 function toneClass(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
-  return v >= 0 ? 'text-pos' : 'text-neg';
+  return v >= 0 ? 'text-up' : 'text-down';
 }
 
 function fmtDelta(v?: number | null, base?: number | null, suffix = ' pp'): string {
@@ -779,7 +779,7 @@ export function CompareView({
                         <span className={toneClass(rec?.run?.total_return_pct)}>
                           收益 {fmtPct(rec?.run?.total_return_pct)}
                         </span>
-                        <span className="text-neg">
+                        <span className="text-down">
                           回撤 {rec?.run?.max_drawdown_pct != null ? `${rec.run.max_drawdown_pct.toFixed(2)}%` : '—'}
                         </span>
                         <span className="text-muted">
@@ -1009,7 +1009,7 @@ export function CompareView({
                               {fmtPct(run?.total_return_pct)}
                             </div>
                             <div className="compare-cand-sub-metrics">
-                              <span className="text-neg">
+                              <span className="text-down">
                                 {run?.max_drawdown_pct != null ? `${run.max_drawdown_pct.toFixed(1)}%` : '—'}
                               </span>
                               <span className="text-muted">
@@ -1105,7 +1105,7 @@ export function CompareView({
                           return (
                             <td
                               key={it.job.job_id}
-                              className={`num mono ${fe.isWarning ? 'text-warn' : fe.show ? 'text-pos' : 'text-muted'}`}
+                              className={`num mono ${fe.isWarning ? 'text-warn' : fe.show ? 'text-ok' : 'text-muted'}`}
                             >
                               {it.run?.factor_overlay || '—'} · {ps}
                             </td>
@@ -1183,7 +1183,7 @@ export function CompareView({
                     <tr>
                       <td className="sticky-col">最大回撤</td>
                       {items.map((it, idx) => (
-                        <td key={it.job.job_id} className={`num mono ${it.run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
+                        <td key={it.job.job_id} className={`num mono ${it.run?.max_drawdown_pct != null ? 'text-down' : 'text-muted'}`}>
                           {it.run?.max_drawdown_pct !== undefined && it.run?.max_drawdown_pct !== null
                             ? `${it.run.max_drawdown_pct.toFixed(2)}%`
                             : '—'}

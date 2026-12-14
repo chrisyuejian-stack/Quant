@@ -225,7 +225,7 @@ export function MarketRegimeRadar({
                       <span
                         style={{
                           marginLeft: 4,
-                          color: (b.deltaWeightPct || 0) > 0 ? '#34d399' : '#f87171',
+                          color: (b.deltaWeightPct || 0) > 0 ? '#38bdf8' : '#94a3b8',
                         }}
                       >
                         ({(b.deltaWeightPct || 0) > 0 ? '+' : ''}

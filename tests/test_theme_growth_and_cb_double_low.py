@@ -151,3 +151,56 @@ def test_topic010_double_low_decimal_premium_normalization():
     assert ranked.iloc[0]['code'] == '113001.XSHG'
     assert ranked.iloc[0]['dl_score'] == pytest.approx(122.0, abs=1e-6)
     assert med == pytest.approx(127.5, abs=1e-6)
+
+
+def test_engine_bare_int_cb_code_with_exchange_code_v11(tmp_path):
+    """Exact JoinQuant CONBOND_DAILY_PRICE schema: bare integer code=123035 + exchange_code='XSHE'."""
+    wh = tmp_path / 'cb_bare_wh'
+    wh.mkdir(parents=True, exist_ok=True)
+    dates = [d.strftime('%Y-%m-%d') for d in pd.bdate_range('2023-01-03', '2023-03-31')]
+    pd.DataFrame({'date': dates}).to_csv(wh / 'trade_days.csv', index=False)
+    etf_rows = [
+        {'time': d, 'code': '000832.XSHG', 'open': 400.0, 'close': 400.0, 'high': 401.0, 'low': 399.0, 'volume': 1e7, 'money': 1e9, 'paused': 0, 'factor': 1.0}
+        for d in dates
+    ] + [
+        {'time': d, 'code': '511880.XSHG', 'open': 100.0, 'close': 100.0, 'high': 100.1, 'low': 99.9, 'volume': 1e6, 'money': 1e8, 'paused': 0, 'factor': 1.0}
+        for d in dates
+    ]
+    pd.DataFrame(etf_rows).to_csv(wh / 'px_index_etf.csv', index=False)
+    pd.DataFrame([
+        {'code': '000832.XSHG', 'display_name': '中证转债', 'name': 'ZZZ', 'start_date': '2010-01-01', 'end_date': '2099-01-01', 'type': 'index'},
+        {'code': '511880.XSHG', 'display_name': '银华日利', 'name': 'YHRL', 'start_date': '2013-01-01', 'end_date': '2099-01-01', 'type': 'etf'},
+    ]).to_csv(wh / 'securities.csv', index=False)
+
+    basic_rows, px_rows, cv_rows = [], [], []
+    for i in range(12):
+        code_int = (113500 + i) if i < 6 else (123030 + i)
+        exch = 'XSHG' if i < 6 else 'XSHE'
+        basic_rows.append({'code': code_int, 'exchange_code': exch, 'short_name': f'实测转{i:02d}', 'list_date': '2021-01-04', 'maturity_date': '2028-06-30'})
+        for d_i, d in enumerate(dates):
+            px_val = 105.0 + i * 1.5 + d_i * 0.05
+            px_rows.append({'date': d, 'code': code_int, 'name': f'实测转{i:02d}', 'exchange_code': exch, 'open': px_val, 'high': px_val + 0.5, 'low': px_val - 0.5, 'close': px_val, 'volume': 10000, 'money': 1e6})
+            cv_rows.append({'date': d, 'code': code_int, 'name': f'实测转{i:02d}', 'exchange_code': exch, 'convert_premium_rate': 10.0 + i * 2.0})
+
+    pd.DataFrame(basic_rows).to_csv(wh / 'conbond_basic_info.csv', index=False)
+    pd.DataFrame(px_rows).to_csv(wh / 'conbond_daily_price.csv', index=False)
+    pd.DataFrame(cv_rows).to_csv(wh / 'conbond_daily_convert.csv', index=False)
+
+    cb_v11 = ROOT / 'track2_research' / 'ideas' / '010_conbond_double_low' / 'conbond_double_low_v1.1.py'
+    res = run_backtest(
+        strategy_path=str(cb_v11),
+        start_date='2023-01-03',
+        end_date='2023-03-31',
+        initial_cash=250000.0,
+        data_dir=str(wh),
+        out_dir=str(tmp_path / 'out_v11'),
+        params_override={'hold_num': 8, 'rebalance_weeks': 2},
+    )
+    assert res['trades']['error_count'] == 0
+    assert res['trades']['count'] >= 8
+    tx_path = tmp_path / 'out_v11' / ('transactions.csv' if (tmp_path / 'out_v11' / 'transactions.csv').exists() else 'transaction.csv')
+    tx_df = pd.read_csv(tx_path)
+    cb_tx = tx_df[tx_df['品种'] == '债券']
+    assert len(cb_tx) >= 8
+    assert all(str(c).endswith(('.XSHG', '.XSHE')) for c in cb_tx['code'])
+

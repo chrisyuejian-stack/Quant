@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-13_t010_v11_05_dl_weekly_buf",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/010_conbond_double_low/conbond_double_low_v1.1.py",
+  "start_date": "2018-01-02",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "hold_num": 15,
+    "max_price": 130.0,
+    "max_premium": 60.0,
+    "rebalance_weeks": 1,
+    "buffer_mult": 1.8
+  },
+  "reconcile_against": null,
+  "notes": "[课题010 真双低转债 周频滞回 v1.1] 周频 + 1.8x排名缓冲 对比双周 (2026封存)"
+}

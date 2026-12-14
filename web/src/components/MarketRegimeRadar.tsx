@@ -180,13 +180,7 @@ export function MarketRegimeRadar({
           )}
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 6,
-          }}
-        >
+        <div className="radar-buckets-grid">
           {digest.buckets.map((b) => {
             const hasDelta = b.deltaWeightPct !== null && Math.abs(b.deltaWeightPct) >= 1.0;
             const topHoldings = b.holdings.slice(0, 3);

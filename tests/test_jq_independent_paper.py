@@ -399,3 +399,77 @@ def test_dual_sync_1645_to_2130_empty_nav_degrades_and_soft_factor_warning(tmp_p
     assert h3['status'] == 'degraded_partial_quarantine'
     assert h3['nav_quarantined'].get('518880.XSHG') == 'empty_nav_fetch'
     assert h3['nav_quarantined'].get('513100.XSHG') == 'empty_nav_fetch'
+
+
+def test_sync_daily_intraday_cutoff_and_self_heal_poisoned_auto_daily(tmp_path):
+    """Regression: 15:10 CST cutoff blocks unclosed intraday bars; immutable JQ base anchor self-heals poisoned auto_daily."""
+    from tools.data_sync.sync_daily import _resolve_default_sync_end_date
+
+    # 2026-12-14 04:49 UTC = 12:49 CST (mid-day trading session) -> MUST exclude 2026-12-14
+    assert _resolve_default_sync_end_date(dt.datetime(2026, 12, 14, 4, 49, tzinfo=dt.timezone.utc)) == '2026-12-13'
+    # 2026-12-14 07:15 UTC = 15:15 CST (post-close) -> includes 2026-12-14
+    assert _resolve_default_sync_end_date(dt.datetime(2026, 12, 14, 7, 15, tzinfo=dt.timezone.utc)) == '2026-12-14'
+
+    data_dir = tmp_path / 'wh_self_heal'
+    data_dir.mkdir(parents=True, exist_ok=True)
+    jq_days = ['2026-12-04', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']
+    pd.DataFrame({'date': jq_days}).to_csv(data_dir / 'trade_days.csv', index=False)
+    pd.DataFrame([
+        {'code': '159981.XSHE', 'display_name': '能源化工ETF', 'name': 'NYHG', 'start_date': '2019-01-01', 'end_date': '2099-01-01', 'type': 'etf'},
+        {'code': '000922.XSHG', 'display_name': '中证红利', 'name': 'ZZHL', 'start_date': '2010-01-01', 'end_date': '2099-01-01', 'type': 'index'},
+    ]).to_csv(data_dir / 'securities.csv', index=False)
+
+    # Immutable JoinQuant base ends on 2026-12-10 for 159981.XSHE, and 2020-04-22 for legacy proxy 000922.XSHG
+    base_rows = [
+        {'time': d, 'code': '159981.XSHE', 'open': 1.80, 'high': 1.82, 'low': 1.79, 'close': 1.81, 'volume': 1e6, 'money': 1.81e6, 'paused': 0, 'factor': 1.0}
+        for d in jq_days
+    ] + [
+        {'time': '2020-04-22', 'code': '000922.XSHG', 'open': 4000.0, 'high': 4010.0, 'low': 3990.0, 'close': 4005.0, 'volume': 1e7, 'money': 1e9, 'paused': 0, 'factor': 1.0}
+    ]
+    pd.DataFrame(base_rows).to_csv(data_dir / 'px_index_etf.csv', index=False)
+
+    # Poison px_auto_daily with stale intraday 2026-12-11 (1.844 instead of real close 1.828) AND leaked 2026-12-14 bar!
+    poisoned_auto = pd.DataFrame([
+        {'time': '2026-12-11', 'code': '159981.XSHE', 'open': 1.83, 'high': 1.85, 'low': 1.82, 'close': 1.844, 'volume': 5e5, 'money': 9e5, 'high_limit': 1.99, 'low_limit': 1.63, 'paused': 0.0, 'factor': 1.0, 'factor_verified': 1},
+        {'time': '2026-12-14', 'code': '159981.XSHE', 'open': 1.83, 'high': 1.84, 'low': 1.82, 'close': 1.835, 'volume': 2e5, 'money': 3.6e5, 'high_limit': 2.01, 'low_limit': 1.65, 'paused': 0.0, 'factor': 1.0, 'factor_verified': 1},
+    ])
+    poisoned_auto.to_csv(data_dir / 'px_auto_daily.csv.gz', index=False, compression='gzip')
+
+    class _CleanProvider:
+        def fetch_daily_bars(self, code, is_index, start_date, end_date):
+            rows = [
+                {'time': d, 'open': 1.80, 'high': 1.82, 'low': 1.79, 'close': 1.81, 'volume': 1e6, 'money': 1.81e6, 'ext_factor': 1.0}
+                for d in jq_days
+            ]
+            # Real final Friday 2026-12-11 close (1.828) + unclosed Monday 2026-12-14 intraday (should be stripped by end_date!)
+            rows.append({'time': '2026-12-11', 'open': 1.83, 'high': 1.85, 'low': 1.82, 'close': 1.828, 'volume': 1.2e6, 'money': 2.2e6, 'ext_factor': 1.0})
+            rows.append({'time': '2026-12-14', 'open': 1.83, 'high': 1.84, 'low': 1.82, 'close': 1.839, 'volume': 3e5, 'money': 5.5e5, 'ext_factor': 1.0})
+            return pd.DataFrame(rows)
+
+        def fetch_macro_rates(self, start_date, end_date):
+            return pd.DataFrame()
+
+        def fetch_cn_macro_pit(self, start_date, end_date):
+            return pd.DataFrame()
+
+    # Run sync with end_date='2026-12-13' (simulating Monday 12:49 CST cutoff) and codes=None (tests legacy proxy skip too!)
+    health = run_daily_sync(
+        data_dir=str(data_dir),
+        provider=_CleanProvider(),
+        codes=None,
+        end_date='2026-12-13',
+        min_overlap_days=5,
+    )
+    assert health['status'] == 'healthy', f"Expected self-healed healthy status, got {health}"
+    assert health['quarantined_symbol_count'] == 0
+    assert '000922.XSHG' in health.get('skipped_legacy_symbols', {})
+    assert health['latest_verified_date'] == '2026-12-11'
+
+    from engine.data_store import DataStore
+    rebuilt = DataStore(data_dir=str(data_dir))
+    try:
+        assert '2026-12-14' not in rebuilt.px_day_idx
+        assert abs(rebuilt.get_px_scalar('159981.XSHE', '2026-12-11', 'close') - 1.828) < 1e-4
+    finally:
+        rebuilt.close()
+

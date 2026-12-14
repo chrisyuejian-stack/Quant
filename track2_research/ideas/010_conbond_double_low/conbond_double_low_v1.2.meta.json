@@ -1,0 +1,15 @@
+{
+  "name": "可转债个券双低轮动 v1.2 (课题010 因果排雷盾)",
+  "category": "conbond_double_low",
+  "description": "A股可转债个券双低轮动 + 正股ST/面值退市防线 + 20日飞刀/成交额因果排雷（10张/手 T+0）",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    {"key": "hold_num", "label": "持仓转债只数", "type": "number", "default": 15, "min": 8, "max": 25, "step": 1},
+    {"key": "min_price", "label": "面值下限(防信用雷)", "type": "number", "default": 98.0, "min": 88.0, "max": 108.0, "step": 2.0},
+    {"key": "max_price", "label": "价格上限(防强赎)", "type": "number", "default": 130.0, "min": 115.0, "max": 160.0, "step": 5.0},
+    {"key": "min_stock_price", "label": "正股不复权下限(元)", "type": "number", "default": 2.5, "min": 0.0, "max": 5.0, "step": 0.5},
+    {"key": "rebalance_weeks", "label": "调仓周期(周)", "type": "number", "default": 1, "min": 1, "max": 4, "step": 1},
+    {"key": "score_mode", "label": "双低打分口径", "type": "select", "default": "classic", "options": ["classic", "dl_low_px", "dl_mom"]}
+  ]
+}

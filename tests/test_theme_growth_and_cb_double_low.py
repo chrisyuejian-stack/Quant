@@ -204,3 +204,114 @@ def test_engine_bare_int_cb_code_with_exchange_code_v11(tmp_path):
     assert len(cb_tx) >= 8
     assert all(str(c).endswith(('.XSHG', '.XSHE')) for c in cb_tx['code'])
 
+
+def test_topic010_v12_credit_shield_ast_and_trap_blocking(tmp_path):
+    """Verify v1.2 passes AST + prefix-truncation future-data gates and blocks ST/penny/knife/illiquid credit traps."""
+    cb_v12 = ROOT / 'track2_research' / 'ideas' / '010_conbond_double_low' / 'conbond_double_low_v1.2.py'
+    ast_errs = static_audit_file(cb_v12)
+    assert not ast_errs, f'AST gate failed on v1.2: {ast_errs}'
+
+    wh = tmp_path / 'cb_v12_wh'
+    wh.mkdir(parents=True, exist_ok=True)
+    dates = [d.strftime('%Y-%m-%d') for d in pd.bdate_range('2023-01-03', '2023-04-28')]
+    pd.DataFrame({'date': dates}).to_csv(wh / 'trade_days.csv', index=False)
+
+    etf_rows = [
+        {'time': d, 'code': '000300.XSHG', 'open': 4000.0, 'close': 4000.0, 'high': 4010.0, 'low': 3990.0, 'volume': 1e7, 'money': 1e9, 'paused': 0, 'factor': 1.0}
+        for d in dates
+    ] + [
+        {'time': d, 'code': '511360.XSHG', 'open': 100.0, 'close': 100.0, 'high': 100.1, 'low': 99.9, 'volume': 1e6, 'money': 1e8, 'paused': 0, 'factor': 1.0}
+        for d in dates
+    ]
+    pd.DataFrame(etf_rows).to_csv(wh / 'px_index_etf.csv', index=False)
+
+    # Underlying stocks in px_stock_2023.csv + is_st.csv
+    stock_defs = [
+        ('002503.XSHE', 5.0, True),   # ST trap (搜特)
+        ('002717.XSHE', 1.80, False), # Penny-stock face-value delisting trap (岭南)
+        ('300630.XSHE', 12.0, False), # Falling-knife bond underlying
+        ('603001.XSHG', 10.0, False), # Illiquid bond underlying
+    ] + [(f'6005{i:02d}.XSHG', 15.0, False) for i in range(8)]
+
+    stk_rows, st_rows, sec_rows = [], [], [
+        {'code': '000300.XSHG', 'display_name': '沪深300', 'name': 'HS300', 'start_date': '2010-01-01', 'end_date': '2099-01-01', 'type': 'index'},
+        {'code': '511360.XSHG', 'display_name': '短融ETF', 'name': 'DR', 'start_date': '2020-01-01', 'end_date': '2099-01-01', 'type': 'etf'},
+    ]
+    for sc, base_px, is_st_flag in stock_defs:
+        sec_rows.append({'code': sc, 'display_name': sc, 'name': sc, 'start_date': '2015-01-01', 'end_date': '2099-01-01', 'type': 'stock'})
+        for d in dates:
+            stk_rows.append({'time': d, 'code': sc, 'open': base_px, 'high': base_px * 1.01, 'low': base_px * 0.99, 'close': base_px, 'volume': 1e6, 'money': 1e7, 'paused': 0, 'factor': 1.0})
+            if is_st_flag:
+                st_rows.append({'day': d, 'code': sc, 'is_st': 1})
+    pd.DataFrame(sec_rows).to_csv(wh / 'securities.csv', index=False)
+    pd.DataFrame(stk_rows).to_csv(wh / 'px_stock_2023.csv', index=False)
+    pd.DataFrame(st_rows).to_csv(wh / 'is_st.csv', index=False)
+
+    # 4 tempting traps (lowest price+premium!) + 8 healthy CBs
+    traps = [
+        (128100, 'XSHE', '2503', 'TRAP_ST', 99.5, 5.0, 1e7, 0.0),          # bare int stock 2503 -> 002503.XSHE (ST!)
+        (128044, 'XSHE', '002717', 'TRAP_PENNY', 99.5, 5.0, 1e7, 0.0),     # penny stock 1.80 < 2.50!
+        (123099, 'XSHE', '300630', 'TRAP_KNIFE', 115.0, 4.0, 1e7, -0.008), # crashes > -12% in 20d!
+        (113501, 'XSHG', '603001', 'TRAP_ILLIQ', 99.5, 5.0, 8e5, 0.0),     # money 80万 < 300万!
+    ]
+    basic_rows, px_rows, cv_rows = [], [], []
+    for code_int, exch, stk_raw, nm, start_px, prem, mny, drift in traps:
+        basic_rows.append({'code': code_int, 'exchange_code': exch, 'company_code': stk_raw, 'short_name': nm, 'list_date': '2021-01-04', 'maturity_date': '2028-06-30'})
+        for d_i, d in enumerate(dates):
+            px_val = max(99.0, start_px * ((1.0 + drift) ** d_i)) if drift < 0 else start_px
+            px_rows.append({'date': d, 'code': code_int, 'name': nm, 'exchange_code': exch, 'open': px_val, 'high': px_val + 0.3, 'low': px_val - 0.3, 'close': px_val, 'volume': 5000, 'money': mny})
+            cv_rows.append({'date': d, 'code': code_int, 'name': nm, 'exchange_code': exch, 'convert_premium_rate': prem})
+
+    for i in range(8):
+        code_int = 113510 + i
+        basic_rows.append({'code': code_int, 'exchange_code': 'XSHG', 'company_code': f'6005{i:02d}.XSHG', 'short_name': f'健康转{i}', 'list_date': '2021-01-04', 'maturity_date': '2028-06-30'})
+        for d_i, d in enumerate(dates):
+            px_val = 108.0 + i * 1.2 + d_i * 0.03
+            px_rows.append({'date': d, 'code': code_int, 'name': f'健康转{i}', 'exchange_code': 'XSHG', 'open': px_val, 'high': px_val + 0.3, 'low': px_val - 0.3, 'close': px_val, 'volume': 50000, 'money': 1.2e7})
+            cv_rows.append({'date': d, 'code': code_int, 'name': f'健康转{i}', 'exchange_code': 'XSHG', 'convert_premium_rate': 15.0 + i * 1.5})
+
+    pd.DataFrame(basic_rows).to_csv(wh / 'conbond_basic_info.csv', index=False)
+    pd.DataFrame(px_rows).to_csv(wh / 'conbond_daily_price.csv', index=False)
+    pd.DataFrame(cv_rows).to_csv(wh / 'conbond_daily_convert.csv', index=False)
+
+    res = run_backtest(
+        strategy_path=str(cb_v12),
+        start_date='2023-02-06',
+        end_date='2023-04-28',
+        initial_cash=250000.0,
+        data_dir=str(wh),
+        out_dir=str(tmp_path / 'out_v12'),
+        params_override={'hold_num': 6, 'rebalance_weeks': 1, 'min_price': 98.0, 'min_stock_price': 2.5, 'min_cb_ret20': -0.08, 'min_daily_money_wan': 300.0},
+    )
+    assert res['trades']['error_count'] == 0
+    tx_path = tmp_path / 'out_v12' / ('transactions.csv' if (tmp_path / 'out_v12' / 'transactions.csv').exists() else 'transaction.csv')
+    tx_df = pd.read_csv(tx_path)
+    traded_bonds = set(tx_df[tx_df['品种'] == '债券']['code'].astype(str))
+    assert len(traded_bonds) >= 6
+    # NONE of the 4 credit traps may ever be bought!
+    assert '128100.XSHE' not in traded_bonds, 'ST underlying trap was NOT blocked!'
+    assert '128044.XSHE' not in traded_bonds, 'Penny-stock face-value delisting trap was NOT blocked!'
+    assert '123099.XSHE' not in traded_bonds, 'Falling-knife CB trap was NOT blocked!'
+    assert '113501.XSHG' not in traded_bonds, 'Illiquid CB trap was NOT blocked!'
+
+    # Strict bit-for-bit prefix-truncation invariance on synthetic CB + stock + ST warehouse
+    out_short = tmp_path / 'out_v12_short'
+    res_short = run_backtest(
+        strategy_path=str(cb_v12),
+        start_date='2023-02-06',
+        end_date='2023-03-31',
+        initial_cash=250000.0,
+        data_dir=str(wh),
+        out_dir=str(out_short),
+        params_override={'hold_num': 6, 'rebalance_weeks': 1, 'min_price': 98.0, 'min_stock_price': 2.5, 'min_cb_ret20': -0.08, 'min_daily_money_wan': 300.0},
+    )
+    assert res_short['trades']['error_count'] == 0
+    nav_s = pd.read_csv(out_short / 'result.csv')
+    nav_l = pd.read_csv(tmp_path / 'out_v12' / 'result.csv')
+    d_col = 'date' if 'date' in nav_s.columns else '时间'
+    v_col = 'total_value' if 'total_value' in nav_s.columns else ('策略收益' if '策略收益' in nav_s.columns else '总资产')
+    nav_l_cut = nav_l[nav_l[d_col].astype(str).str.slice(0, 10) <= '2023-03-31'].reset_index(drop=True)
+    assert len(nav_s) == len(nav_l_cut) and len(nav_s) >= 35
+    assert np.allclose(nav_s[v_col].astype(float), nav_l_cut[v_col].astype(float), atol=1e-4)
+
+

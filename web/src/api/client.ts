@@ -19,6 +19,7 @@ import type {
   StrategiesResponse,
   SweepCreateRequest,
   SweepCreateResponse,
+  TodayMarketResponse,
   TransactionsArtifact,
 } from '../types';
 import v219Raw from '../mock/v219Data.json';
@@ -946,5 +947,145 @@ export async function getLivePaperQuotes(codes: string[]): Promise<PaperQuotesRe
     };
   });
   return { quotes, fetched_at: new Date().toISOString() };
+}
+
+export async function getTodayMarket(opts?: {
+  portfolios?: string[];
+  extraCodes?: string[];
+  date?: string;
+}): Promise<TodayMarketResponse> {
+  if (!EXPLICIT_DEMO_MODE) {
+    const qs = new URLSearchParams();
+    if (opts?.portfolios?.length) qs.set('portfolios', opts.portfolios.join(','));
+    if (opts?.extraCodes?.length) qs.set('extra_codes', opts.extraCodes.join(','));
+    if (opts?.date) qs.set('date', opts.date);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return await fetchJson<TodayMarketResponse>(`/api/market/today${suffix}`);
+  }
+
+  // Realistic offline demo fixture (?demo=1)
+  const minutes: string[] = [];
+  for (let m = 570; m <= 690; m++) {
+    minutes.push(`${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`);
+  }
+  for (let m = 780; m <= 900; m++) {
+    minutes.push(`${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`);
+  }
+  const wave = (amp: number, drift: number) =>
+    minutes.map((_, i) =>
+      Number((drift * (i / 241) + Math.sin(i / 18) * amp + Math.cos(i / 7) * (amp * 0.25)).toFixed(3)),
+    );
+  const csi300Pct = wave(0.35, -0.78);
+  const csi1000Pct = wave(0.55, -1.24);
+  const goldPct = wave(0.22, 1.18);
+  const bondPct = wave(0.05, 0.22);
+  const aggPct = wave(0.18, 0.34);
+  const safePct = wave(0.11, 0.19);
+  const spark = (arr: number[]) => arr.filter((_, i) => i % 8 === 0);
+
+  return {
+    server_time: new Date().toISOString(),
+    bjt_time: '2026-12-14 15:00:00',
+    session_date: '2026-12-14',
+    phase: 'closed',
+    source: { primary: 'tencent', degraded: false, errors: [] },
+    minutes,
+    indices: [
+      { key: 'CSI300', code: '000300.XSHG', name: '沪深300', group: 'equity', default_visible: true, prev_close: 3989.75, last: 3958.63, chg_pct: -0.78, amount_yi: 2840.5, last_minute: '1500', pct: csi300Pct, spark: spark(csi300Pct) },
+      { key: 'CSI1000', code: '000852.XSHG', name: '中证1000', group: 'equity', default_visible: true, prev_close: 6120.4, last: 6044.5, chg_pct: -1.24, amount_yi: 3120.2, last_minute: '1500', pct: csi1000Pct, spark: spark(csi1000Pct) },
+      { key: 'GOLD', code: '518880.XSHG', name: '黄金ETF', group: 'commodity', default_visible: false, prev_close: 6.047, last: 6.118, chg_pct: 1.18, amount_yi: 18.6, last_minute: '1500', pct: goldPct, spark: spark(goldPct) },
+      { key: 'BOND10Y', code: '511260.XSHG', name: '十年国债', group: 'bond', default_visible: false, prev_close: 134.5, last: 134.8, chg_pct: 0.22, amount_yi: 9.4, last_minute: '1500', pct: bondPct, spark: spark(bondPct) },
+    ],
+    sectors: [
+      { code: '512400.XSHG', name: '有色', price: 1.18, prev_close: 1.16, chg_pct: 1.72, amount_yi: 6.2, held_by: ['V1.2.1 Agg'] },
+      { code: '510880.XSHG', name: '红利', price: 3.12, prev_close: 3.10, chg_pct: 0.65, amount_yi: 5.4, held_by: [] },
+      { code: '512480.XSHG', name: '半导体', price: 0.98, prev_close: 0.995, chg_pct: -1.51, amount_yi: 18.9, held_by: [] },
+    ],
+    portfolios: [
+      {
+        portfolio_id: 'paper_v121_agg_250k',
+        name: 'TriLeg V1.2.1 Agg (激进)',
+        strategy: 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py',
+        strategy_version: 'v1.2.1_agg',
+        benchmark: '000300.XSHG',
+        basis: {
+          holdings_as_of: '2026-12-11',
+          mode: 'prev_close_holdings',
+          rebalance_today: false,
+          cash_prev: 1850,
+          cash_now: 1850,
+          prev_value: 106037.77,
+          settled_daily_return_pct: null,
+          eod_reconcile_diff_pp: null,
+          weighted_premium_pct: 0.42,
+          next_preview_order_count: 0,
+          next_preview_date: '2026-12-15',
+          next_preview_stage: 'final_t_nav',
+        },
+        pct: aggPct,
+        last_pct: 0.34,
+        last_value: 106398.3,
+        intraday_pnl: 360.53,
+        high_pct: 0.49,
+        high_minute: '1422',
+        low_pct: -0.08,
+        low_minute: '0944',
+        coverage_pct: 100,
+        holdings: [
+          { code: '518880.XSHG', name: '黄金ETF', bucket: '黄金/商品', is_qdii: false, shares_sod: 3200, prev_close: 6.047, last: 6.118, chg_pct: 1.18, weight_pct: 18.4, contrib_pp: 0.214, contrib_yuan: 227.2, pnl_pct: 14.2, status: 'normal', last_minute: '1500', spark: spark(goldPct) },
+          { code: '511260.XSHG', name: '十年国债', bucket: '债券/现金', is_qdii: false, shares_sod: 220, prev_close: 134.5, last: 134.8, chg_pct: 0.22, weight_pct: 27.9, contrib_pp: 0.062, contrib_yuan: 66.0, pnl_pct: 3.1, status: 'normal', last_minute: '1500', spark: spark(bondPct) },
+        ],
+        bucket_contribs: [
+          { bucket: '黄金/商品', weight_pct: 18.4, contrib_pp: 0.214, contrib_yuan: 227.2 },
+          { bucket: '债券/现金', weight_pct: 52.1, contrib_pp: 0.082, contrib_yuan: 87.0 },
+        ],
+        rebalance_orders_today: [],
+        warnings: [],
+      },
+      {
+        portfolio_id: 'paper_v121_safe_250k',
+        name: 'TriLeg V1.2.1 Safe (稳健)',
+        strategy: 'track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py',
+        strategy_version: 'v1.2.1_safe',
+        benchmark: '000300.XSHG',
+        basis: {
+          holdings_as_of: '2026-12-11',
+          mode: 'prev_close_holdings',
+          rebalance_today: false,
+          cash_prev: 2100,
+          cash_now: 2100,
+          prev_value: 104251.68,
+          settled_daily_return_pct: null,
+          eod_reconcile_diff_pp: null,
+          weighted_premium_pct: 0.28,
+          next_preview_order_count: 0,
+          next_preview_date: '2026-12-15',
+          next_preview_stage: 'final_t_nav',
+        },
+        pct: safePct,
+        last_pct: 0.19,
+        last_value: 104449.76,
+        intraday_pnl: 198.08,
+        high_pct: 0.27,
+        high_minute: '1418',
+        low_pct: -0.03,
+        low_minute: '0941',
+        coverage_pct: 100,
+        holdings: [
+          { code: '518880.XSHG', name: '黄金ETF', bucket: '黄金/商品', is_qdii: false, shares_sod: 2100, prev_close: 6.047, last: 6.118, chg_pct: 1.18, weight_pct: 12.3, contrib_pp: 0.143, contrib_yuan: 149.1, pnl_pct: 14.2, status: 'normal', last_minute: '1500', spark: spark(goldPct) },
+          { code: '511260.XSHG', name: '十年国债', bucket: '债券/现金', is_qdii: false, shares_sod: 260, prev_close: 134.5, last: 134.8, chg_pct: 0.22, weight_pct: 33.5, contrib_pp: 0.075, contrib_yuan: 78.0, pnl_pct: 3.1, status: 'normal', last_minute: '1500', spark: spark(bondPct) },
+        ],
+        bucket_contribs: [
+          { bucket: '黄金/商品', weight_pct: 12.3, contrib_pp: 0.143, contrib_yuan: 149.1 },
+          { bucket: '债券/现金', weight_pct: 64.0, contrib_pp: 0.075, contrib_yuan: 78.0 },
+        ],
+        rebalance_orders_today: [],
+        warnings: [],
+      },
+    ],
+    extra_series: {},
+    stale: false,
+    notes: ['演示模式样例数据'],
+  };
 }
 

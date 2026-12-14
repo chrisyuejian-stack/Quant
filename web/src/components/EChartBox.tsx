@@ -38,9 +38,10 @@ interface EChartBoxProps {
   option: EChartsOption;
   height?: number;
   className?: string;
+  merge?: boolean;
 }
 
-export function EChartBox({ option, height = 340, className }: EChartBoxProps) {
+export function EChartBox({ option, height = 340, className, merge = false }: EChartBoxProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
 
@@ -63,8 +64,16 @@ export function EChartBox({ option, height = 340, className }: EChartBoxProps) {
   }, []);
 
   useEffect(() => {
-    chartRef.current?.setOption(option, { notMerge: true });
-  }, [option]);
+    if (merge) {
+      chartRef.current?.setOption(option, {
+        notMerge: false,
+        replaceMerge: ['series', 'xAxis', 'yAxis', 'grid'],
+        lazyUpdate: true,
+      });
+    } else {
+      chartRef.current?.setOption(option, { notMerge: true });
+    }
+  }, [option, merge]);
 
   return (
     <div

@@ -41,6 +41,7 @@ import type {
 } from '../types';
 import { EChartBox } from './EChartBox';
 import { RealAccountReconciler } from './RealAccountReconciler';
+import { MarketRegimeRadar } from './MarketRegimeRadar';
 
 interface PaperViewProps {
   runner: RunnerStatus | null;
@@ -943,6 +944,16 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     </span>
                     <span className="text-muted mono">体检基准日 {health.as_of || detail.last_trade_date || '—'}</span>
                   </div>
+                  <MarketRegimeRadar
+                    holdings={computed.rows.map((r) => ({
+                      code: r.code,
+                      name: r.name,
+                      weight_pct: r.display_weight_pct,
+                    }))}
+                    cashPct={computed.cashPct}
+                    health={health}
+                    nextPreview={nextPreview}
+                  />
                   <div className="paper-health-grid">
                     <div className={`paper-health-summary is-${hMeta.cls}`}>
                       <div style={{ fontWeight: 700 }}>运维与风控</div>

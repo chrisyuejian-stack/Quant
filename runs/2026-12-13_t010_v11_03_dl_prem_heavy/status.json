@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t010_v11_03_dl_prem_heavy",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 35449,
+  "code_sha": "3badff5",
+  "updated_at": "2026-12-14T05:06:38Z",
+  "finished_at": "2026-12-14T05:06:37Z",
+  "elapsed_seconds": 6.49,
+  "total_return_pct": 102.67,
+  "max_drawdown_pct": -23.65
+}

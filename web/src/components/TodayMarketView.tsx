@@ -35,6 +35,7 @@ import { EChartBox } from './EChartBox';
 
 interface TodayMarketViewProps {
   onGoToPaper: () => void;
+  onActivePortfolioChange?: (pid: string | null) => void;
 }
 
 type SortKey = 'contrib' | 'chg' | 'weight';
@@ -105,7 +106,7 @@ function SparkSvg({ values, width = 72, height = 22 }: { values: number[]; width
   );
 }
 
-export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
+export function TodayMarketView({ onGoToPaper, onActivePortfolioChange }: TodayMarketViewProps) {
   const isMobile = useIsMobile(767);
   const [data, setData] = useState<TodayMarketResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,6 +115,9 @@ export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
   const [paused, setPaused] = useState(false);
 
   const [focusedPid, setFocusedPid] = useState<string>('');
+  useEffect(() => {
+    if (focusedPid) onActivePortfolioChange?.(focusedPid);
+  }, [focusedPid, onActivePortfolioChange]);
   const [selectedIndexKeys, setSelectedIndexKeys] = useState<string[]>(['CSI300', 'CSI1000']);
   const [overlayHoldingCode, setOverlayHoldingCode] = useState<string | null>(null);
   const [showExcessSub, setShowExcessSub] = useState<boolean>(true);

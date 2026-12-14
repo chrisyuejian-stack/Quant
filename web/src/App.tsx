@@ -66,10 +66,16 @@ export function App() {
     return new URLSearchParams(window.location.search).get('action') === 'new';
   });
   const [copilotOpen, setCopilotOpen] = useState<boolean>(false);
+  const [copilotMounted, setCopilotMounted] = useState<boolean>(false);
+  const [activePortfolioId, setActivePortfolioId] = useState<string | null>(null);
   const [cloneSource, setCloneSource] = useState<JobRecord | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [demo] = useState(() => isDemoMode());
   const [apiError, setApiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (copilotOpen) setCopilotMounted(true);
+  }, [copilotOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -389,6 +395,7 @@ export function App() {
             <PaperView
               runner={overview?.runner || null}
               strategiesData={strategiesData}
+              onActivePortfolioChange={setActivePortfolioId}
             />
           </Suspense>
         )}
@@ -403,7 +410,10 @@ export function App() {
               </div>
             }
           >
-            <TodayMarketView onGoToPaper={() => handleChangeView('paper')} />
+            <TodayMarketView
+              onGoToPaper={() => handleChangeView('paper')}
+              onActivePortfolioChange={setActivePortfolioId}
+            />
           </Suspense>
         )}
       </main>
@@ -496,13 +506,14 @@ export function App() {
         </Suspense>
       )}
 
-      {copilotOpen && (
+      {copilotMounted && (
         <Suspense fallback={null}>
           <CopilotDrawer
             open={copilotOpen}
             onClose={() => setCopilotOpen(false)}
             pageContext={{
               view,
+              portfolio_id: activePortfolioId,
               job_id: activeJobId,
               compare_ids: compareIds,
             }}

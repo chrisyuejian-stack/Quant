@@ -75,13 +75,96 @@ export function resolveModel(
   return fallback;
 }
 
+/** Combine caller AbortSignal with a hard wall-clock timeout (fixes R2-3 hanging upstream fetch). */
+function withTimeoutSignal(
+  callerSignal: AbortSignal | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal; cleanup: () => void; didTimeout: () => boolean } {
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort(new Error("UPSTREAM_TIMEOUT"));
+  }, timeoutMs);
+
+  const onCallerAbort = () => ctrl.abort(callerSignal?.reason);
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      clearTimeout(timer);
+      ctrl.abort(callerSignal.reason);
+    } else {
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: ctrl.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    },
+  };
+}
+
+/** Strict public URL check blocking localhost, IP literals, private domains, userinfo, and non-80/443 ports (R5-2). */
+export function validatePublicFetchUrl(raw: string): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || trimmed.length > 8192) {
+    return { ok: false, error: "链接为空或超过长度上限" };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "非法 URL 格式" };
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { ok: false, error: "仅允许 http/https 公网链接" };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "禁止包含认证信息的链接" };
+  }
+  if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
+    return { ok: false, error: "仅允许 80/443 标准端口" };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    !host.includes(".")
+  ) {
+    return { ok: false, error: "禁止抓取本机或内网域名" };
+  }
+  // Reject IPv4 and IPv6 literals outright
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":") || /^\[.*\]$/.test(host)) {
+    return { ok: false, error: "禁止抓取 IP 字面量地址" };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+function safeUpstreamErrorMessage(status: number, opLabel: string): string {
+  if (status === 401) return `${opLabel}失败：DeepSeek API Key 无效或已失效`;
+  if (status === 402) return `${opLabel}失败：DeepSeek 账户余额不足`;
+  if (status === 429) return `${opLabel}失败：DeepSeek 请求过于频繁，请稍后重试`;
+  if (status === 400) return `${opLabel}失败：请求参数不被上游接受`;
+  if (status === 503 || status === 504) return `${opLabel}失败：DeepSeek 服务繁忙或超时，请稍后重试`;
+  return `${opLabel}失败（上游状态 ${status}），请稍后重试`;
+}
+
 export async function streamDeepSeekTurn(params: {
   env: Bindings;
   model: DeepSeekModelId;
   messages: DeepSeekMessage[];
-  tools: DeepSeekToolSpec[];
+  tools?: DeepSeekToolSpec[];
   thinking: boolean;
   maxTokens?: number;
+  timeoutMs?: number;
   signal?: AbortSignal;
   onReasoningDelta?: (text: string) => void;
   onContentDelta?: (text: string) => void;
@@ -95,41 +178,53 @@ export async function streamDeepSeekTurn(params: {
   const payload: Record<string, unknown> = {
     model: params.model,
     messages: params.messages,
-    tools: params.tools,
     stream: true,
     stream_options: { include_usage: true },
     max_tokens: params.maxTokens ?? 4096,
     thinking: { type: params.thinking ? "enabled" : "disabled" },
   };
+  if (params.tools && params.tools.length > 0) {
+    payload.tools = params.tools;
+  }
   if (params.thinking) {
     payload.reasoning_effort = "high";
   } else {
     payload.temperature = 0.2;
   }
 
-  const resp = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-    signal: params.signal,
-  });
+  const guard = withTimeoutSignal(params.signal, params.timeoutMs ?? 90_000);
+  let resp: Response;
+  try {
+    resp = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: guard.signal,
+    });
+  } catch (err) {
+    guard.cleanup();
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 响应超时，请稍后重试或切换 Flash 模型");
+    }
+    throw err;
+  }
 
   if (!resp.ok) {
     const errText = await resp.text().catch(() => "");
-    let msg = `DeepSeek API HTTP ${resp.status}`;
-    try {
-      const parsed = JSON.parse(errText);
-      if (parsed?.error?.message) msg = String(parsed.error.message);
-    } catch {
-      if (errText.trim()) msg = `${msg}: ${errText.slice(0, 240)}`;
-    }
-    throw new DeepSeekApiError(resp.status, mapDeepSeekErrorCode(resp.status), msg);
+    guard.cleanup();
+    console.error("DeepSeek chat error", resp.status, errText.slice(0, 300));
+    throw new DeepSeekApiError(
+      resp.status,
+      mapDeepSeekErrorCode(resp.status),
+      safeUpstreamErrorMessage(resp.status, "DeepSeek 对话"),
+    );
   }
 
   if (!resp.body) {
+    guard.cleanup();
     throw new DeepSeekApiError(502, "EMPTY_STREAM", "DeepSeek 返回空响应流");
   }
 
@@ -240,7 +335,13 @@ export async function streamDeepSeekTurn(params: {
     if (buffer.trim()) {
       for (const line of buffer.split(/\r?\n/)) processLine(line);
     }
+  } catch (err) {
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 流式响应超时，已中止");
+    }
+    throw err;
   } finally {
+    guard.cleanup();
     try {
       reader.releaseLock();
     } catch {
@@ -295,7 +396,7 @@ export async function deepseekWebSearch(params: {
   const baseUrl = getDeepSeekBaseUrl(params.env);
   const query = params.query.trim().slice(0, 128);
   if (!query) return [];
-  const count = Math.max(1, Math.min(12, Math.round(params.count ?? 6)));
+  const count = Math.max(1, Math.min(10, Math.round(params.count ?? 6)));
   const body: Record<string, unknown> = {
     query,
     count,
@@ -304,25 +405,36 @@ export async function deepseekWebSearch(params: {
   if (params.oriQuestion?.trim()) {
     body.ori_question = params.oriQuestion.trim().slice(0, 128);
   }
-  const resp = await fetch(`${baseUrl}/v1/tools/search`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: params.signal,
-  });
-  if (!resp.ok) {
-    const t = await resp.text().catch(() => "");
-    throw new DeepSeekApiError(
-      resp.status,
-      "DEEPSEEK_SEARCH_FAILED",
-      `DeepSeek 联网搜索失败 (${resp.status}): ${t.slice(0, 180)}`,
-    );
+  const guard = withTimeoutSignal(params.signal, 20_000);
+  try {
+    const resp = await fetch(`${baseUrl}/v1/tools/search`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: guard.signal,
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => "");
+      console.error("DeepSeek search error", resp.status, t.slice(0, 200));
+      throw new DeepSeekApiError(
+        resp.status,
+        "DEEPSEEK_SEARCH_FAILED",
+        safeUpstreamErrorMessage(resp.status, "DeepSeek 联网搜索"),
+      );
+    }
+    const json = (await resp.json()) as { results?: DeepSeekSearchResultItem[] };
+    return Array.isArray(json.results) ? json.results : [];
+  } catch (err) {
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 联网搜索超时");
+    }
+    throw err;
+  } finally {
+    guard.cleanup();
   }
-  const json = (await resp.json()) as { results?: DeepSeekSearchResultItem[] };
-  return Array.isArray(json.results) ? json.results : [];
 }
 
 export async function deepseekFetchUrl(params: {
@@ -334,33 +446,44 @@ export async function deepseekFetchUrl(params: {
   if (!apiKey) {
     throw new DeepSeekApiError(503, "DEEPSEEK_KEY_MISSING", "未配置 DEEPSEEK_API_KEY");
   }
+  const checked = validatePublicFetchUrl(params.url);
+  if (!checked.ok) {
+    throw new DeepSeekApiError(400, "INVALID_URL", checked.error);
+  }
   const baseUrl = getDeepSeekBaseUrl(params.env);
-  const cleaned = params.url.trim();
-  if (!/^https?:\/\/[^/\s@]+/i.test(cleaned)) {
-    throw new DeepSeekApiError(400, "INVALID_URL", "仅支持 http/https 公网链接");
+  const guard = withTimeoutSignal(params.signal, 20_000);
+  try {
+    const resp = await fetch(`${baseUrl}/v1/tools/fetch`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url: checked.url }),
+      signal: guard.signal,
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => "");
+      console.error("DeepSeek fetch error", resp.status, t.slice(0, 200));
+      throw new DeepSeekApiError(
+        resp.status,
+        "DEEPSEEK_FETCH_FAILED",
+        safeUpstreamErrorMessage(resp.status, "DeepSeek 网页读取"),
+      );
+    }
+    const json = (await resp.json()) as { title?: string; content?: string };
+    return {
+      title: String(json.title || ""),
+      content: String(json.content || ""),
+    };
+  } catch (err) {
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 网页读取超时");
+    }
+    throw err;
+  } finally {
+    guard.cleanup();
   }
-  const resp = await fetch(`${baseUrl}/v1/tools/fetch`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ url: cleaned.slice(0, 8192) }),
-    signal: params.signal,
-  });
-  if (!resp.ok) {
-    const t = await resp.text().catch(() => "");
-    throw new DeepSeekApiError(
-      resp.status,
-      "DEEPSEEK_FETCH_FAILED",
-      `DeepSeek 网页读取失败 (${resp.status}): ${t.slice(0, 180)}`,
-    );
-  }
-  const json = (await resp.json()) as { title?: string; content?: string };
-  return {
-    title: String(json.title || ""),
-    content: String(json.content || ""),
-  };
 }
 
 export async function deepseekAsrTranscribe(params: {
@@ -376,32 +499,43 @@ export async function deepseekAsrTranscribe(params: {
   const baseUrl = getDeepSeekBaseUrl(params.env);
   const form = new FormData();
   form.append("file", params.file, params.filename || "voice.wav");
-  const resp = await fetch(`${baseUrl}/v1/tools/asr`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: form,
-    signal: params.signal,
-  });
-  if (!resp.ok) {
-    const t = await resp.text().catch(() => "");
-    throw new DeepSeekApiError(
-      resp.status,
-      mapDeepSeekErrorCode(resp.status),
-      `DeepSeek 语音识别失败 (${resp.status}): ${t.slice(0, 200)}`,
-    );
+  const guard = withTimeoutSignal(params.signal, 45_000);
+  try {
+    const resp = await fetch(`${baseUrl}/v1/tools/asr`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: form,
+      signal: guard.signal,
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => "");
+      console.error("DeepSeek ASR error", resp.status, t.slice(0, 200));
+      throw new DeepSeekApiError(
+        resp.status,
+        mapDeepSeekErrorCode(resp.status),
+        safeUpstreamErrorMessage(resp.status, "DeepSeek 语音识别"),
+      );
+    }
+    const json = (await resp.json()) as {
+      request_id?: string;
+      text?: string;
+      duration_ms?: number;
+    };
+    return {
+      request_id: String(json.request_id || ""),
+      text: String(json.text || ""),
+      duration_ms: Math.max(0, Math.round(Number(json.duration_ms || 0))),
+    };
+  } catch (err) {
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 语音识别超时");
+    }
+    throw err;
+  } finally {
+    guard.cleanup();
   }
-  const json = (await resp.json()) as {
-    request_id?: string;
-    text?: string;
-    duration_ms?: number;
-  };
-  return {
-    request_id: String(json.request_id || ""),
-    text: String(json.text || ""),
-    duration_ms: Math.max(0, Math.round(Number(json.duration_ms || 0))),
-  };
 }
 
 export async function deepseekTtsSynthesize(params: {
@@ -415,29 +549,40 @@ export async function deepseekTtsSynthesize(params: {
     throw new DeepSeekApiError(503, "DEEPSEEK_KEY_MISSING", "未配置 DEEPSEEK_API_KEY");
   }
   const baseUrl = getDeepSeekBaseUrl(params.env);
-  const resp = await fetch(`${baseUrl}/v1/tools/tts`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      text: params.text,
-      voice_id: params.voiceId === "tide" ? "tide" : "stella",
-      format: "wav",
-      filter_markdown: true,
-    }),
-    signal: params.signal,
-  });
-  if (!resp.ok) {
-    const t = await resp.text().catch(() => "");
-    throw new DeepSeekApiError(
-      resp.status,
-      mapDeepSeekErrorCode(resp.status),
-      `DeepSeek 语音合成失败 (${resp.status}): ${t.slice(0, 200)}`,
-    );
+  const guard = withTimeoutSignal(params.signal, 45_000);
+  try {
+    const resp = await fetch(`${baseUrl}/v1/tools/tts`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text: params.text,
+        voice_id: params.voiceId === "tide" ? "tide" : "stella",
+        format: "wav",
+        filter_markdown: true,
+      }),
+      signal: guard.signal,
+    });
+    if (!resp.ok) {
+      const t = await resp.text().catch(() => "");
+      console.error("DeepSeek TTS error", resp.status, t.slice(0, 200));
+      throw new DeepSeekApiError(
+        resp.status,
+        mapDeepSeekErrorCode(resp.status),
+        safeUpstreamErrorMessage(resp.status, "DeepSeek 语音合成"),
+      );
+    }
+    return resp;
+  } catch (err) {
+    if (guard.didTimeout()) {
+      throw new DeepSeekApiError(504, "UPSTREAM_TIMEOUT", "DeepSeek 语音合成超时");
+    }
+    throw err;
+  } finally {
+    guard.cleanup();
   }
-  return resp;
 }
 
 export class DeepSeekApiError extends Error {

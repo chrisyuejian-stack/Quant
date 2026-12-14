@@ -46,6 +46,7 @@ import { MarketRegimeRadar } from './MarketRegimeRadar';
 interface PaperViewProps {
   runner: RunnerStatus | null;
   strategiesData: StrategiesResponse;
+  onActivePortfolioChange?: (pid: string | null) => void;
 }
 
 const PARAM_LABELS: Record<string, string> = {
@@ -143,12 +144,16 @@ function healthStatusMeta(status?: string): { cls: string; dot: string; label: s
   return { cls: 'unknown', dot: '⚪', label: '待体检' };
 }
 
-export function PaperView({ runner, strategiesData }: PaperViewProps) {
+export function PaperView({ runner, strategiesData, onActivePortfolioChange }: PaperViewProps) {
   const [list, setList] = useState<PaperPortfolio[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PaperPortfolio | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    onActivePortfolioChange?.(selectedId);
+  }, [selectedId, onActivePortfolioChange]);
 
   const [liveMode, setLiveMode] = useState(true);
   const [quotes, setQuotes] = useState<Record<string, LiveQuote>>({});

@@ -17,9 +17,11 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
@@ -401,11 +403,20 @@ def validate_cn_macro_pit(pit_df: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]
 
 
 class LiveMarketProvider:
-    """Default open-data provider on Mac mini: Tencent fqkline primary (zero IP rate-limit) + AkShare fallback + FRED public CSV."""
+    """Default open-data provider on Mac mini: Tencent dual-edge (qq_proxy + gtimg) -> Sina Finance -> AkShare/EastMoney."""
 
-    def __init__(self, em_delay_sec: float = 0.45):
+    QQ_KLINE_BASES: Tuple[Tuple[str, str], ...] = (
+        ('qq_proxy', 'https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get'),
+        ('gtimg', 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'),
+    )
+
+    def __init__(self, em_delay_sec: float = 0.45, qq_delay_sec: float = 0.10, sina_delay_sec: float = 0.12):
         self.em_delay_sec = float(em_delay_sec)
+        self.qq_delay_sec = float(qq_delay_sec)
+        self.sina_delay_sec = float(sina_delay_sec)
         self._em_throttled = False
+        self._qq_throttled_hosts: set = set()
+        self._sina_throttled = False
 
     @staticmethod
     def _strip_jq_suffix(code: str) -> Tuple[str, str]:
@@ -414,13 +425,23 @@ class LiveMarketProvider:
         return sym, prefix
 
     @staticmethod
-    def _fetch_tencent_kline(qq_code: str, start_date: str, end_date: str, adjust: str = '') -> pd.DataFrame:
+    def _fetch_tencent_kline(
+        qq_code: str,
+        start_date: str,
+        end_date: str,
+        adjust: str = '',
+        base_url: str = 'https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get',
+    ) -> pd.DataFrame:
         """Fetch daily bars from Tencent fqkline (unadjusted '' or pre-adjusted 'qfq')."""
-        url = (
-            f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
-            f'?param={qq_code},day,{start_date},{end_date},320,{adjust}'
+        url = f'{base_url}?param={qq_code},day,{start_date},{end_date},320,{adjust}'
+        req = urllib.request.Request(
+            url,
+            headers={
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+                'Referer': 'https://gu.qq.com/',
+                'Accept': '*/*',
+            },
         )
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 QuantWarehouse/2.0'})
         with urllib.request.urlopen(req, timeout=12) as resp:
             payload = json.loads(resp.read().decode('utf-8', errors='replace'))
         node = (payload.get('data') or {}).get(qq_code)
@@ -450,31 +471,158 @@ class LiveMarketProvider:
         df['money'] = df['close'] * df['volume']
         return df
 
+    @staticmethod
+    def _build_sina_multiplicative_factors(df: pd.DataFrame, qfq_js_text: str) -> np.ndarray:
+        """Reconstruct exact cumulative multiplicative adjustment factor series from Sina qfq.js dividend/split table."""
+        fac = np.ones(len(df), dtype=float)
+        if df.empty or not qfq_js_text:
+            return fac
+        m = re.search(r'=(\{.*?\})\s*(?:;|/\*|$)', qfq_js_text, re.S)
+        if not m:
+            raise ValueError('sina_qfq_js_parse_failed')
+        raw_events = json.loads(m.group(1)).get('data') or []
+        events = sorted(
+            [
+                {
+                    'd': str(x['d'])[:10],
+                    's': float(x.get('s', 1.0) or 1.0),
+                    'u': float(x.get('u', 0.0) or 0.0),
+                }
+                for x in raw_events
+                if x.get('d')
+            ],
+            key=lambda x: x['d'],
+        )
+        if len(events) < 2:
+            return fac
+        ex_jumps = []
+        for idx_e in range(len(events) - 1):
+            cur_e = events[idx_e]
+            nxt_e = events[idx_e + 1]
+            split_mult = (cur_e['s'] / nxt_e['s']) if nxt_e['s'] > 0 else 1.0
+            div_cash = cur_e['u'] - nxt_e['u'] * split_mult
+            ex_jumps.append((nxt_e['d'], split_mult, div_cash))
+
+        times = df['time'].astype(str).tolist()
+        closes = df['close'].to_numpy(dtype=float)
+        cur_mult = 1.0
+        jump_idx = 0
+        while jump_idx < len(ex_jumps) and ex_jumps[jump_idx][0] <= times[0]:
+            jump_idx += 1
+        for i, t in enumerate(times):
+            while jump_idx < len(ex_jumps) and ex_jumps[jump_idx][0] <= t:
+                _, sm, dc = ex_jumps[jump_idx]
+                prev_cl = closes[i - 1] if i > 0 else closes[i]
+                denom = prev_cl - dc
+                if prev_cl > 0 and denom > 0:
+                    cur_mult *= sm * (prev_cl / denom)
+                jump_idx += 1
+            fac[i] = cur_mult
+        return fac
+
+    @classmethod
+    def _fetch_sina_kline(cls, qq_code: str, is_index: bool, start_date: str, end_date: str) -> pd.DataFrame:
+        """Fetch unadjusted daily bars from Sina Finance K-line API + multiplicative qfq.js factors for ETFs."""
+        url = (
+            f'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/'
+            f'CN_MarketData.getKLineData?symbol={qq_code}&scale=240&ma=no&datalen=240'
+        )
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+            'Referer': 'https://finance.sina.com.cn/',
+        }
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            raw_txt = resp.read().decode('utf-8', errors='replace').strip()
+        if not raw_txt or raw_txt == 'null':
+            return pd.DataFrame()
+        rows = json.loads(raw_txt)
+        if not isinstance(rows, list) or not rows:
+            return pd.DataFrame()
+        parsed = []
+        for r in rows:
+            try:
+                parsed.append({
+                    'time': str(r['day'])[:10],
+                    'open': float(r['open']),
+                    'high': float(r['high']),
+                    'low': float(r['low']),
+                    'close': float(r['close']),
+                    'volume': float(r['volume']),
+                })
+            except Exception:
+                continue
+        if not parsed:
+            return pd.DataFrame()
+        df = pd.DataFrame(parsed)
+        df['money'] = df['close'] * df['volume']
+        df = df[(df['time'] >= start_date) & (df['time'] <= end_date)].drop_duplicates('time', keep='last').sort_values('time').reset_index(drop=True)
+        if df.empty:
+            return df
+        if is_index:
+            df['ext_factor'] = 1.0
+            return df
+        fq_url = f'https://finance.sina.com.cn/realstock/company/{qq_code}/qfq.js'
+        req_fq = urllib.request.Request(fq_url, headers=headers)
+        with urllib.request.urlopen(req_fq, timeout=12) as resp_fq:
+            fq_txt = resp_fq.read().decode('utf-8', errors='replace')
+        df['ext_factor'] = cls._build_sina_multiplicative_factors(df, fq_txt)
+        return df
+
     def fetch_daily_bars(self, code: str, is_index: bool, start_date: str, end_date: str) -> pd.DataFrame:
         sym, prefix = self._strip_jq_suffix(code)
         qq_code = f'{prefix}{sym}'
+        tier_errors: List[str] = []
 
-        # 1) Primary source: Tencent fqkline (fast, no EastMoney push2 IP throttle, supports indices & ETFs + qfq)
-        for attempt in range(2):
+        # 1) Tier 1A/1B: Tencent dual-edge (proxy.finance.qq.com & web.ifzq.gtimg.cn) with per-host 501/403/429 circuit breaker
+        for host_tag, base_url in self.QQ_KLINE_BASES:
+            if host_tag in self._qq_throttled_hosts:
+                tier_errors.append(f'{host_tag}:throttled')
+                continue
             try:
-                u = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='')
+                if self.qq_delay_sec > 0:
+                    time.sleep(self.qq_delay_sec)
+                u = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='', base_url=base_url)
                 if not u.empty:
                     if is_index:
                         u['ext_factor'] = 1.0
                         return u
-                    q = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='qfq')
+                    if self.qq_delay_sec > 0:
+                        time.sleep(self.qq_delay_sec)
+                    q = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='qfq', base_url=base_url)
                     if not q.empty:
                         m = u.merge(q[['time', 'close']].rename(columns={'close': 'qfq_close'}), on='time', how='inner')
                         m['ext_factor'] = np.where(m['close'] > 0, m['qfq_close'] / m['close'], np.nan)
                         return m.drop(columns=['qfq_close'])
-            except Exception:
-                pass
-            if attempt == 0:
-                time.sleep(0.35)
+                tier_errors.append(f'{host_tag}:empty')
+            except urllib.error.HTTPError as he:
+                if he.code in (403, 429, 501, 503):
+                    self._qq_throttled_hosts.add(host_tag)
+                tier_errors.append(f'{host_tag}:HTTP{he.code}')
+            except Exception as exc:
+                tier_errors.append(f'{host_tag}:{type(exc).__name__}:{str(exc)[:60]}')
 
-        # 2) Fallback source: AkShare (handles 1.20.44+ rename index_zh_daily_em and gentle EastMoney pacing)
+        # 2) Tier 2: Sina Finance K-line + qfq.js multiplicative factor (independent of Tencent & EastMoney)
+        if not self._sina_throttled:
+            try:
+                if self.sina_delay_sec > 0:
+                    time.sleep(self.sina_delay_sec)
+                sdf = self._fetch_sina_kline(qq_code, is_index, start_date, end_date)
+                if not sdf.empty:
+                    return sdf
+                tier_errors.append('sina:empty')
+            except urllib.error.HTTPError as he:
+                if he.code in (403, 429, 501, 503):
+                    self._sina_throttled = True
+                tier_errors.append(f'sina:HTTP{he.code}')
+            except Exception as exc:
+                tier_errors.append(f'sina:{type(exc).__name__}:{str(exc)[:60]}')
+        else:
+            tier_errors.append('sina:throttled')
+
+        # 3) Tier 3: AkShare / EastMoney fallback
         if self._em_throttled:
-            raise RuntimeError('eastmoney_temporarily_throttled_skipping_remaining_fallback')
+            raise RuntimeError(f'all_sources_failed({"|".join(tier_errors)}|em:throttled)')
         import akshare as ak
 
         s_ymd = start_date.replace('-', '')

@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-13_t009_04_weekly_hyst",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/009_theme_growth_etf_sleeve/theme_growth_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "top_k": 3,
+    "port_vol_cap": 0.22,
+    "mkt_bear_cap": 0.5,
+    "rebal_schedule": "weekly_hysteresis"
+  },
+  "reconcile_against": null,
+  "notes": "[课题009 方案二 周频滞回] 对比 weekly_hysteresis vs stagger_50_50 (2026封存)"
+}

@@ -449,12 +449,62 @@ class DataStore:
 
         p = self._find_file('conbond_basic_info')
         self.conbond_basic_df = _read_table(p) if p else pd.DataFrame()
+        if not self.conbond_basic_df.empty and 'code' in self.conbond_basic_df.columns:
+            self.conbond_basic_df['code'] = self.conbond_basic_df['code'].astype(str)
+            name_col = next((c for c in ('short_name', 'display_name', 'bond_name', 'name') if c in self.conbond_basic_df.columns), None)
+            for _, r in self.conbond_basic_df.iterrows():
+                c_code = str(r['code'])
+                if c_code and c_code not in self.sec_info:
+                    dn = str(r[name_col]) if (name_col and pd.notna(r.get(name_col))) else c_code
+                    self.sec_info[c_code] = {
+                        'code': c_code,
+                        'display_name': dn,
+                        'name': dn,
+                        'start_date': str(r.get('list_date', ''))[:10] if pd.notna(r.get('list_date')) else '',
+                        'end_date': str(r.get('delist_date', r.get('maturity_date', '')))[:10] if pd.notna(r.get('delist_date', r.get('maturity_date'))) else '',
+                        'type': 'bond',
+                    }
 
         p = self._find_file('conbond_daily_convert')
         self.conbond_convert_df = _read_table(p) if p else pd.DataFrame()
+        self.conbond_convert_by_date: Dict[str, pd.DataFrame] = {}
+        if not self.conbond_convert_df.empty:
+            if 'day' in self.conbond_convert_df.columns and 'date' not in self.conbond_convert_df.columns:
+                self.conbond_convert_df = self.conbond_convert_df.rename(columns={'day': 'date'})
+            if 'date' in self.conbond_convert_df.columns:
+                self.conbond_convert_df['date'] = self.conbond_convert_df['date'].astype(str).str.slice(0, 10)
+                if 'code' in self.conbond_convert_df.columns:
+                    self.conbond_convert_df['code'] = self.conbond_convert_df['code'].astype(str)
+                self.conbond_convert_by_date = {
+                    str(d): g.reset_index(drop=True)
+                    for d, g in self.conbond_convert_df.groupby('date', sort=False)
+                }
 
         p = self._find_file('conbond_daily_price')
         self.conbond_price_df = _read_table(p) if p else pd.DataFrame()
+        self.conbond_price_by_date: Dict[str, pd.DataFrame] = {}
+        if not self.conbond_price_df.empty:
+            if 'day' in self.conbond_price_df.columns and 'date' not in self.conbond_price_df.columns:
+                self.conbond_price_df = self.conbond_price_df.rename(columns={'day': 'date'})
+            if 'date' in self.conbond_price_df.columns:
+                self.conbond_price_df['date'] = self.conbond_price_df['date'].astype(str).str.slice(0, 10)
+            if 'code' in self.conbond_price_df.columns:
+                self.conbond_price_df['code'] = self.conbond_price_df['code'].astype(str)
+                for c_code in self.conbond_price_df['code'].unique():
+                    if c_code and c_code not in self.sec_info:
+                        self.sec_info[c_code] = {
+                            'code': c_code,
+                            'display_name': c_code,
+                            'name': c_code,
+                            'start_date': '',
+                            'end_date': '',
+                            'type': 'bond',
+                        }
+            if 'date' in self.conbond_price_df.columns:
+                self.conbond_price_by_date = {
+                    str(d): g.reset_index(drop=True)
+                    for d, g in self.conbond_price_df.groupby('date', sort=False)
+                }
 
         p = self._find_file('macro_erp_valuation')
         if p:
@@ -560,6 +610,7 @@ class DataStore:
         jq_px_files.extend(self._find_year_files('px_stock'))
 
         auto_px_file = self._find_file('px_auto_daily')
+        cb_px_file = self._find_file('conbond_daily_price')
         px_files = list(jq_px_files) + ([auto_px_file] if auto_px_file else [])
 
         factor_files = self._find_year_files('px_factor')
@@ -579,7 +630,7 @@ class DataStore:
         ]
         sec_f = self._find_file('securities')
         sec_p3 = self._find_file('securities_phase3')
-        all_src = px_files + factor_files + manifest_files + [x for x in (sec_f, sec_p3) if x]
+        all_src = px_files + factor_files + manifest_files + [x for x in (sec_f, sec_p3, cb_px_file) if x]
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')
         sig = self._cache_signature(all_src)
 
@@ -605,7 +656,7 @@ class DataStore:
             except Exception:
                 pass
 
-        if not px_files:
+        if not px_files and not cb_px_file:
             self.factor_overlay = 'unity_placeholder'
             self.px_days, self.px_codes = [], []
             self.px_day_idx, self.px_code_idx = {}, {}
@@ -675,6 +726,40 @@ class DataStore:
             full = full.drop_duplicates(subset=['time', 'code'], keep='first')
         else:
             full = jq_full
+
+        if cb_px_file and not self.conbond_price_df.empty and 'code' in self.conbond_price_df.columns:
+            cbdf = self.conbond_price_df.copy()
+            if 'date' in cbdf.columns and 'time' not in cbdf.columns:
+                cbdf['time'] = cbdf['date'].astype(str).str.slice(0, 10)
+            elif 'day' in cbdf.columns and 'time' not in cbdf.columns:
+                cbdf['time'] = cbdf['day'].astype(str).str.slice(0, 10)
+            if 'time' in cbdf.columns and 'close' in cbdf.columns:
+                cbdf['code'] = cbdf['code'].astype(str)
+                cbdf['close'] = pd.to_numeric(cbdf['close'], errors='coerce')
+                cbdf = cbdf[cbdf['close'].notna() & (cbdf['close'] > 0)].copy()
+                if not cbdf.empty:
+                    for col in ('open', 'high', 'low'):
+                        if col not in cbdf.columns:
+                            cbdf[col] = cbdf['close']
+                        else:
+                            cbdf[col] = pd.to_numeric(cbdf[col], errors='coerce').fillna(cbdf['close'])
+                    if 'volume' not in cbdf.columns:
+                        cbdf['volume'] = pd.to_numeric(cbdf['money'], errors='coerce').fillna(0.0) if 'money' in cbdf.columns else 0.0
+                    if 'money' not in cbdf.columns:
+                        cbdf['money'] = 0.0
+                    cbdf['factor'] = 1.0
+                    cbdf['paused'] = 0.0
+                    cbdf['high_limit'] = np.nan
+                    cbdf['low_limit'] = np.nan
+                    for opt_col in PRICE_FIELDS:
+                        if opt_col not in cbdf.columns:
+                            cbdf[opt_col] = np.nan
+                    # Convertible bond prices are not equity-split adjusted (native factor=1.0)
+                    cbdf['__verified_factor'] = True
+                    cbdf = cbdf[['time', 'code'] + PRICE_FIELDS + ['__verified_factor']]
+                    cbdf = cbdf.drop_duplicates(subset=['time', 'code'], keep='last')
+                    full = pd.concat([full, cbdf], ignore_index=True)
+                    full = full.drop_duplicates(subset=['time', 'code'], keep='first')
 
         days = sorted(full['time'].unique().tolist())
         codes = sorted(full['code'].unique().tolist())

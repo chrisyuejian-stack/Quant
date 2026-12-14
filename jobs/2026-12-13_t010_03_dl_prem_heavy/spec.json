@@ -1,0 +1,19 @@
+{
+  "job_id": "2026-12-13_t010_03_dl_prem_heavy",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/010_conbond_double_low/conbond_double_low_v1.py",
+  "start_date": "2018-01-02",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000832.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "hold_num": 15,
+    "max_price": 140.0,
+    "max_premium": 50.0,
+    "score_mode": "prem_heavy",
+    "rebalance_weeks": 2
+  },
+  "reconcile_against": null,
+  "notes": "[课题010 双低转债 低溢价进攻] px+1.5*prem 偏股进攻口径 (2026封存)"
+}

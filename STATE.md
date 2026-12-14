@@ -29,21 +29,22 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与 100% 脱离聚宽的实盘影子模拟盘工作站。
 
 ## 进行中
-- 2026-12-11 [User / Gemini-Mac] **【100% 脱离聚宽的实时影子模拟盘】**：PR #152 合入后，Mac mini 本地 GUI 将自动重建前端并上线「下个交易日 09:30 预估调仓指令单」面板；Mac mini 上跑一次 `setup_mac.sh` 即可激活 `16:45 + 21:30` 双时点自动同步（日线行情 + 官方净值 + 次日调仓指令单）。
-- 2026-12-09 [User / Gemini-Mac] **【三方盲审全闭环最终定稿 `V1.2.1` 三档实盘直贴版】**：
-  - **保守档**：`70% V1.2.1 Safe + 30% 511360 短融`；
-  - **中间档主力**：[`trileg_etf_v1.2.1_safe_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_safe_jq_standalone.py)（`+8.54% / -4.22% / Cal 2.02 / 9/9`，真收盘单券峰值 `24.86%`）；
-  - **激进档定稿**：[`trileg_etf_v1.2.1_agg_jq_standalone.py`](track2_research/ideas/006_trileg_etf_live/trileg_etf_v1.2.1_agg_jq_standalone.py)（`10/60/30`：`+10.35% / -6.07% / Cal 1.71 / 8/9`，真收盘单券峰值 `28.51%`，支持 `V1.1 ↔ Safe ↔ Agg` 双向安全热迁移）。
-- 2026-12-09 [User / Gemini-Mac] **现役冻结对照 `TriLeg ETF V1.1`**、**`V1.2 Safe/Agg`** 与 **`BENCHMARK_V2`** 保持原样只读冻结。
+- 2026-12-13 [Gemini-Laptop] **【双新正交进攻课题并行启动：课题 009（方案二高弹性主题/成长 ETF 进攻桶）+ 课题 010（双低可转债个券轮动）+ 引擎原生可转债撮合补齐】**：
+  - **引擎补齐（零回归）**：`engine/data_store.py` 在存在 `conbond_daily_price` 时自动并入交易行情面板并建 O(1) 按日索引；`engine/jq_compat.py` 新增 A 股可转债个券（`110/111/113/118/123/127/128`）原生 **10 张/手、T+0、零印花税** 撮合与 O(1) 单日查询加速（股票/ETF 100 股规则零改动）；
+  - **课题 009（方案二）**：新建 `track2_research/ideas/009_theme_growth_etf_sleeve/theme_growth_etf_v1.py`（纯 A 股主流行业+成长宽基 ETF、零个股零 REITs、`stagger_50_50` 消相位运气、闲置仅泊短融 `511360`/货币 `511880`），已派发 7 项弹性前沿/5万小桶/2x成本回测（`2017~2025`, 2026 封存）；
+  - **课题 010（双低转债）**：新建 `track2_research/ideas/010_conbond_double_low/conbond_double_low_v1.py`（到期/强赎/违约防雷、排名缓冲控换手、自动检测缺表降级提示），已派发 7 项单变量消融回测（`2018~2025`, 2026 封存；若 Mac mini 尚未上传 `jq_export_cb/` 会清晰输出 `[CB_DATA_MISSING]` 提示）。
+- 2026-12-11 [User / Gemini-Mac] **【100% 脱离聚宽的实时影子模拟盘】**：PR #152–#156 已合并，待 Mac mini 跑一次 `setup_mac.sh && sync_daily.py && paper_runner.py` 生效新两层健康规则与 `16:45 + 21:30` 双时点自动同步。
+- 2026-12-09 [User / Gemini-Mac] **【三方盲审全闭环最终定稿 `V1.2.1` 三档实盘直贴版】**：`V1.2.1 Safe`（10年 `+8.16%/-4.22%/10/10全正`）与 `V1.2.1 Agg`（10年 `+9.95%/-6.07%/9/10`）保持只读冻结。
 - 2026-12-09 [Antigravity] **Quant Research Factory Wave 29 饱和休眠（968 项，`FACTORY_PAUSED`）** 保持休眠（详见 [`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 
 ## 进行中的运行（runs）
-- 无（自动化工厂保持 `FACTORY_PAUSED` 休眠）。
+- **课题 009（方案二高弹性主题/成长 ETF 进攻桶，`2017~2025`，2026 封存，Mac mini 执行中）**：`2026-12-13_t009_01..07`（7 项：均衡22%控波 / Top2不封波 / 18%控波 / 周频滞回 / 纯19行业 / 5万小桶 / 2x成本）。
+- **课题 010（双低可转债个券轮动，`2018~2025`，2026 封存，Mac mini 执行中）**：`2026-12-13_t010_01..07`（7 项：经典Top15 / 集中Top10 / 偏股低溢价 / 偏债低价 / 周频缓冲 / ≤10亿小盘 / 40bp 2x成本）。
 
 ## 接下来的队列（按优先级）
-1. **[Mac mini 激活 16:45 + 21:30 双时点独立同步与首张次日调仓指令单]** PR #152 合入后，在 Mac mini 上执行一次 `setup_mac.sh` 并跑一遍 `sync_daily.py && paper_runner.py`，验证 `etf_nav_auto_daily` 落库、`510050` 解除隔离以及 GUI 实时展示「下个交易日 09:30 预估调仓指令单」。
-2. **[下一代研究方向三方独立提案]** 面向 Grok / GPT / DeepSeek 派发“下一代正交研究方向（新资产/新机制/可转债/股债衍生品/跨市场）”独立提案并综合定标，再决定是否唤醒工厂。
-3. **[按需专项重启（唤醒工厂条件）]** 保持 `FACTORY_PAUSED` 休眠，待 User 敲定新研究方向或正式授权解封 `2026` 盲测箱时再唤醒。
+1. **[验收课题 009 与课题 010 全部 14 项结果]** 实算课题 009 与 `V1.2.1 Safe/Agg` 做 **80/20 拼装**后的牛市弹性提升与熊市回撤边界；验收课题 010 双低可转债结果（若 Mac mini 尚未上传 `jq_export_cb/` 则提示 User 上传后秒重跑）。
+2. **[Mac mini 激活 16:45 + 21:30 双时点独立同步与新健康规则快照]** 在 Mac mini 上执行 `setup_mac.sh` 并跑一遍 `sync_daily.py && paper_runner.py`。
+3. **[按需专项重启（唤醒工厂条件）]** 自动化工厂继续保持 `FACTORY_PAUSED` 休眠，待新课题定向验证后再定夺。
 
 
 

@@ -146,6 +146,41 @@ def _estimate_price_limits(code: str, prev_close: pd.Series, is_index: bool) -> 
     return hi.astype('float32'), lo.astype('float32')
 
 
+def _resolve_default_sync_end_date(now_utc: Optional[dt.datetime] = None) -> str:
+    """Return latest completed CN market date (before 15:10 CST, exclude today's unclosed intraday bar)."""
+    ref_utc = now_utc if now_utc is not None else dt.datetime.now(dt.timezone.utc)
+    now_cst = ref_utc + dt.timedelta(hours=8)
+    if now_cst.hour < 15 or (now_cst.hour == 15 and now_cst.minute < 10):
+        return (now_cst.date() - dt.timedelta(days=1)).strftime('%Y-%m-%d')
+    return now_cst.strftime('%Y-%m-%d')
+
+
+def _load_jq_base_anchor_dates(ds: DataStore) -> Dict[str, str]:
+    """Read immutable JoinQuant base ETF/index files (excluding px_auto_daily) to get each symbol's true JQ anchor date."""
+    anchors: Dict[str, str] = {}
+    for stem in ('px_index_etf', 'px_alloc_etf', 'px_phase3_etf'):
+        fpath = ds._find_file(stem)
+        if not fpath:
+            continue
+        try:
+            df = _read_table(fpath, usecols=['time', 'code'], dtype={'time': str, 'code': str})
+        except Exception:
+            try:
+                df = _read_table(fpath, dtype={'time': str, 'code': str})
+            except Exception:
+                continue
+        if df is None or df.empty or 'time' not in df.columns or 'code' not in df.columns:
+            continue
+        df['time'] = df['time'].astype(str).str.slice(0, 10)
+        df['code'] = df['code'].astype(str)
+        per_code = df.groupby('code', sort=False)['time'].max()
+        for c_k, d_v in per_code.items():
+            d_s = str(d_v)[:10]
+            if c_k not in anchors or d_s > anchors[c_k]:
+                anchors[c_k] = d_s
+    return anchors
+
+
 def reconcile_and_align_symbol(
     code: str,
     is_index: bool,
@@ -154,6 +189,8 @@ def reconcile_and_align_symbol(
     min_overlap_days: int = 5,
     etf_price_tol: float = 0.002,
     factor_rel_tol: float = 1.5e-3,
+    anchor_max_date: Optional[str] = None,
+    end_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Run Gate 1 (unadjusted OHLC overlap check) & Gate 2 (chain-anchored factor check) for one symbol.
@@ -164,11 +201,18 @@ def reconcile_and_align_symbol(
 
     df = ext_df.copy()
     df['time'] = pd.to_datetime(df['time']).dt.strftime('%Y-%m-%d')
+    if end_date:
+        df = df[df['time'] <= str(end_date)[:10]].copy()
     df = df.drop_duplicates('time', keep='last').sort_values('time').reset_index(drop=True)
+    if df.empty:
+        return {'ok': False, 'reason': 'empty_after_end_date_cutoff', 'new_rows': pd.DataFrame(), 'nav_rows': pd.DataFrame(), 'metrics': {}}
 
     ci = ds.px_code_idx[code]
     base_close = ds.px_panels['close'][:, ci]
     valid_base_idx = np.where(np.isfinite(base_close) & (base_close > 0))[0]
+    if anchor_max_date:
+        cap_d = str(anchor_max_date)[:10]
+        valid_base_idx = np.array([idx for idx in valid_base_idx if str(ds.px_days[idx])[:10] <= cap_d], dtype=int)
     if len(valid_base_idx) == 0:
         return {'ok': False, 'reason': 'empty_base_series', 'new_rows': pd.DataFrame(), 'nav_rows': pd.DataFrame(), 'metrics': {}}
 
@@ -374,7 +418,7 @@ class LiveMarketProvider:
         """Fetch daily bars from Tencent fqkline (unadjusted '' or pre-adjusted 'qfq')."""
         url = (
             f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
-            f'?param={qq_code},day,{start_date},{end_date},200,{adjust}'
+            f'?param={qq_code},day,{start_date},{end_date},320,{adjust}'
         )
         req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 QuantWarehouse/2.0'})
         with urllib.request.urlopen(req, timeout=12) as resp:
@@ -411,19 +455,22 @@ class LiveMarketProvider:
         qq_code = f'{prefix}{sym}'
 
         # 1) Primary source: Tencent fqkline (fast, no EastMoney push2 IP throttle, supports indices & ETFs + qfq)
-        try:
-            u = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='')
-            if not u.empty:
-                if is_index:
-                    u['ext_factor'] = 1.0
-                    return u
-                q = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='qfq')
-                if not q.empty:
-                    m = u.merge(q[['time', 'close']].rename(columns={'close': 'qfq_close'}), on='time', how='inner')
-                    m['ext_factor'] = np.where(m['close'] > 0, m['qfq_close'] / m['close'], np.nan)
-                    return m.drop(columns=['qfq_close'])
-        except Exception:
-            pass
+        for attempt in range(2):
+            try:
+                u = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='')
+                if not u.empty:
+                    if is_index:
+                        u['ext_factor'] = 1.0
+                        return u
+                    q = self._fetch_tencent_kline(qq_code, start_date, end_date, adjust='qfq')
+                    if not q.empty:
+                        m = u.merge(q[['time', 'close']].rename(columns={'close': 'qfq_close'}), on='time', how='inner')
+                        m['ext_factor'] = np.where(m['close'] > 0, m['qfq_close'] / m['close'], np.nan)
+                        return m.drop(columns=['qfq_close'])
+            except Exception:
+                pass
+            if attempt == 0:
+                time.sleep(0.35)
 
         # 2) Fallback source: AkShare (handles 1.20.44+ rename index_zh_daily_em and gentle EastMoney pacing)
         if self._em_throttled:
@@ -748,10 +795,11 @@ def run_daily_sync(
 ) -> Dict[str, Any]:
     """Execute 4-gate incremental sync, merge verified rows into auto_daily tables, write data_health.json & rebuild cache."""
     prov = provider or LiveMarketProvider()
-    end_dt = end_date or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime('%Y-%m-%d')
+    end_dt = str(end_date)[:10] if end_date else _resolve_default_sync_end_date()
 
     macro_warnings: List[str] = []
     quarantined: Dict[str, str] = {}
+    skipped_legacy: Dict[str, str] = {}
     nav_quarantined: Dict[str, str] = {}
     nav_unverified: Dict[str, str] = {}
     verified_nav_codes: List[str] = []
@@ -763,7 +811,12 @@ def run_daily_sync(
 
     ds = DataStore(data_dir=data_dir)
     try:
-        latest_jq_date = ds.px_days[-1] if ds.px_days else '2018-01-02'
+        jq_anchor_dates = _load_jq_base_anchor_dates(ds)
+        latest_jq_date = (
+            max(jq_anchor_dates.values())
+            if jq_anchor_dates
+            else (ds.px_days[-1] if ds.px_days else '2018-01-02')
+        )
         start_fetch = (pd.Timestamp(latest_jq_date) - pd.Timedelta(days=overlap_lookback_days)).strftime('%Y-%m-%d')
         index_set = set(CORE_INDEXES) | {c for c, info in ds.sec_info.items() if info.get('type') == 'index'}
         target_codes = list(codes) if codes is not None else [
@@ -773,8 +826,22 @@ def run_daily_sync(
 
         for code in target_codes:
             is_idx = code in index_set
+            anchor_d = jq_anchor_dates.get(code)
+            if is_idx and anchor_d and codes is None:
+                try:
+                    gap_days = (pd.Timestamp(latest_jq_date) - pd.Timestamp(anchor_d)).days
+                except Exception:
+                    gap_days = 0
+                if gap_days > 365:
+                    skipped_legacy[code] = f'legacy_proxy_ended_{anchor_d}'
+                    continue
+            code_start = start_fetch
+            if anchor_d and anchor_d < latest_jq_date:
+                alt_start = (pd.Timestamp(anchor_d) - pd.Timedelta(days=overlap_lookback_days)).strftime('%Y-%m-%d')
+                if alt_start < code_start:
+                    code_start = alt_start
             try:
-                ext_bars = prov.fetch_daily_bars(code, is_idx, start_fetch, end_dt)
+                ext_bars = prov.fetch_daily_bars(code, is_idx, code_start, end_dt)
             except Exception as exc:
                 quarantined[code] = f'fetch_error:{exc}'
                 continue
@@ -784,6 +851,8 @@ def run_daily_sync(
                 ext_df=ext_bars,
                 ds=ds,
                 min_overlap_days=min_overlap_days,
+                anchor_max_date=anchor_d,
+                end_date=end_dt,
             )
             if not res['ok']:
                 quarantined[code] = res['reason']
@@ -831,9 +900,12 @@ def run_daily_sync(
                 if ci is not None:
                     cl_col = ds.px_panels['close'][:, ci]
                     for di in range(max(0, len(ds.px_days) - 120), len(ds.px_days)):
+                        d_s = str(ds.px_days[di])[:10]
+                        if d_s > end_dt:
+                            continue
                         v = float(cl_col[di])
                         if np.isfinite(v) and v > 0:
-                            close_lookup[str(ds.px_days[di])[:10]] = v
+                            close_lookup[d_s] = v
                 for (c_k, d_k), v in new_close_map.items():
                     if c_k == code:
                         close_lookup[d_k] = v
@@ -876,13 +948,35 @@ def run_daily_sync(
     with data_dir_lock(data_dir, exclusive=True):
         new_dates_added: List[str] = []
         if verified_px_parts or not existing_auto_df.empty:
-            parts = ([existing_auto_df] if not existing_auto_df.empty else []) + verified_px_parts
-            merged_auto = pd.concat(parts, ignore_index=True)
-            merged_auto['time'] = merged_auto['time'].astype(str).str.slice(0, 10)
-            merged_auto = merged_auto.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
-            _atomic_write_table(merged_auto, data_dir, 'px_auto_daily')
-            new_dates_added = sorted(merged_auto['time'].unique().tolist())
-            _atomic_write_table(pd.DataFrame({'date': new_dates_added}), data_dir, 'trade_days_auto')
+            cleaned_existing = existing_auto_df.copy()
+            if not cleaned_existing.empty:
+                cleaned_existing['time'] = cleaned_existing['time'].astype(str).str.slice(0, 10)
+                cleaned_existing['code'] = cleaned_existing['code'].astype(str)
+                # Self-heal 1: purge any previously leaked unclosed intraday rows (> end_dt)
+                cleaned_existing = cleaned_existing[cleaned_existing['time'] <= end_dt].copy()
+                # Self-heal 2: for every symbol freshly verified against immutable JQ base,
+                # replace its post-JQ auto rows with the freshly verified bars
+                if verified_metrics and not cleaned_existing.empty:
+                    keep_mask = np.ones(len(cleaned_existing), dtype=bool)
+                    for v_code, v_m in verified_metrics.items():
+                        v_anchor = str(v_m.get('last_jq_day') or jq_anchor_dates.get(v_code) or '')
+                        if v_anchor:
+                            drop_this = (cleaned_existing['code'] == v_code) & (cleaned_existing['time'] > v_anchor)
+                            keep_mask &= ~drop_this.to_numpy()
+                    cleaned_existing = cleaned_existing[keep_mask].copy()
+            parts = ([cleaned_existing] if not cleaned_existing.empty else []) + verified_px_parts
+            if parts:
+                merged_auto = pd.concat(parts, ignore_index=True)
+                merged_auto['time'] = merged_auto['time'].astype(str).str.slice(0, 10)
+                merged_auto = merged_auto[merged_auto['time'] <= end_dt].copy()
+                merged_auto = merged_auto.drop_duplicates(subset=['time', 'code'], keep='last').sort_values(['time', 'code'])
+                _atomic_write_table(merged_auto, data_dir, 'px_auto_daily')
+                new_dates_added = sorted(merged_auto['time'].unique().tolist())
+                _atomic_write_table(pd.DataFrame({'date': new_dates_added}), data_dir, 'trade_days_auto')
+            elif not existing_auto_df.empty:
+                empty_auto = existing_auto_df.iloc[0:0].copy()
+                _atomic_write_table(empty_auto, data_dir, 'px_auto_daily')
+                _atomic_write_table(pd.DataFrame({'date': []}), data_dir, 'trade_days_auto')
 
         latest_nav_date: Optional[str] = None
         if verified_nav_parts or not existing_nav_df.empty:
@@ -963,6 +1057,7 @@ def run_daily_sync(
             'verified_nav_symbol_count': len(set(verified_nav_codes)),
             'quarantined_symbol_count': len(quarantined),
             'quarantined_symbols': quarantined,
+            'skipped_legacy_symbols': skipped_legacy,
             'nav_quarantined': nav_quarantined,
             'nav_unverified': nav_unverified,
             'overlap_max_price_err': round(max_px_err_all, 6),

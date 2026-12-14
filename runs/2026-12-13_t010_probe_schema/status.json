@@ -1,0 +1,12 @@
+{
+  "job_id": "2026-12-13_t010_probe_schema",
+  "status": "done",
+  "host": "chenyuejians-Mac-mini.local",
+  "pid": 72426,
+  "code_sha": "e7d0700",
+  "updated_at": "2026-12-14T03:50:15Z",
+  "finished_at": "2026-12-14T03:50:15Z",
+  "elapsed_seconds": 3.86,
+  "total_return_pct": 0.55,
+  "max_drawdown_pct": -0.05
+}

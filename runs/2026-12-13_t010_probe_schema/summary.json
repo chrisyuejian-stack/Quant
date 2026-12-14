@@ -1,0 +1,83 @@
+{
+  "total_return_pct": 0.55,
+  "benchmark_return_pct": 0.0,
+  "excess_return_pct": 0.55,
+  "annualized_return_pct": 2.34,
+  "max_drawdown_pct": -0.05,
+  "max_drawdown_date": "2024-01-03",
+  "calmar_ratio": 45.22,
+  "max_underwater_days": 6,
+  "sharpe_rf0": 10.49,
+  "sharpe_rf04": -7.63,
+  "final_value": 251379.75,
+  "trading_days": 58,
+  "annual": {
+    "2024": {
+      "strategy_pct": 0.55,
+      "benchmark_pct": 0.0,
+      "excess_pct": 0.55,
+      "max_dd_pct": -0.05
+    }
+  },
+  "segments": {
+    "bear_2023_2024": {
+      "start": "2024-01-02",
+      "end": "2024-03-29",
+      "strategy_pct": 0.55,
+      "benchmark_pct": 0.0,
+      "max_dd_pct": -0.05
+    }
+  },
+  "trades": {
+    "count": 1,
+    "total_fee": 23.92,
+    "realized_pnl": 0.0,
+    "buy_count": 1,
+    "sell_count": 0,
+    "error_count": 0,
+    "warn_count": 0
+  },
+  "strategy": "/Users/chrisyuejianchen/jqsim/Quant/track2_research/ideas/010_conbond_double_low/conbond_double_low_v1.1.py",
+  "start_date": "2024-01-02",
+  "end_date": "2024-03-29",
+  "initial_cash": 250000.0,
+  "benchmark": "000832.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "hold_num": 15,
+    "rebalance_weeks": 2
+  },
+  "elapsed_seconds": 3.86,
+  "data_dir": "/Users/chrisyuejianchen/jqsim/data",
+  "cancelled": false,
+  "factor_overlay": "full",
+  "price_sources": [
+    "open"
+  ],
+  "annualization_days": 244,
+  "risk_free_rate": 0.04,
+  "asset_groups": {
+    "双低可转债": [],
+    "短债现金": [
+      "511360.XSHG",
+      "511880.XSHG"
+    ]
+  },
+  "strategy_meta": {
+    "name": "可转债个券双低轮动 v1.1 (课题010 兼容加固)",
+    "category": "conbond_double_low"
+  },
+  "job_id": "2026-12-13_t010_probe_schema",
+  "code_sha": "e7d0700",
+  "author": "Gemini-Laptop",
+  "artifact_files": [
+    "curve.json",
+    "positions.json",
+    "signals.json",
+    "transactions.json",
+    "log.txt",
+    "result.csv",
+    "transaction.csv",
+    "position.csv"
+  ]
+}

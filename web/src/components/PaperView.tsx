@@ -775,10 +775,15 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
           {/* Control Strip */}
           <div className="panel" style={{ marginBottom: 14 }}>
             <div className="panel-body paper-control-bar">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div className="paper-control-info">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
                   <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{detail.name}</h2>
-                  <span className="badge mono">{detail.strategy_version || detail.strategy}</span>
+                  <span
+                    className="badge mono paper-version-badge"
+                    title={detail.strategy_version || detail.strategy}
+                  >
+                    {detail.strategy_version || detail.strategy}
+                  </span>
                   {health && (
                     <span className={`paper-health-pill is-${hMeta.cls} mono`}>
                       {hMeta.dot} {hMeta.label} {health.score}分
@@ -796,7 +801,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     </span>
                   )}
                 </div>
-                <div className="text-muted mono" style={{ fontSize: 11.5, marginTop: 4 }}>
+                <div className="text-muted mono paper-meta-line" style={{ fontSize: 11.5, marginTop: 4 }}>
                   策略: {detail.strategy} · 基准: {detail.benchmark} · 区间: {detail.start_date} →{' '}
                   {detail.last_trade_date || '待结算'} · 初始本金 {fmtMoney(detail.initial_cash)}
                   {!runner?.online && ' · ⚠️ Mac mini 当前离线（展示最近一次云端结算快照）'}
@@ -852,7 +857,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
           </div>
 
           {/* KPI Grid */}
-          <div className="kpi-grid">
+          <div className="kpi-grid paper-kpi-grid">
             <div className="kpi-card">
               <div className="kpi-label">
                 {computed.hasQuotes ? '总资产 (盘中实时估值)' : '总资产 (最新收盘)'}

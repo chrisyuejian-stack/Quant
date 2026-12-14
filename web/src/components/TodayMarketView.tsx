@@ -83,6 +83,14 @@ function mktTone(v: number | null | undefined): string {
   return v > 0 ? 'text-up' : 'text-down';
 }
 
+function compactVersionBadge(raw: string | null | undefined): string {
+  const s = (raw || '').trim();
+  if (!s) return 'LIVE';
+  const m = s.match(/V\d+(?:\.\d+)*(?:\s*(?:Agg|Safe))?/i);
+  if (m) return m[0];
+  return s.length > 12 ? `${s.slice(0, 12)}…` : s;
+}
+
 function SparkSvg({ values, width = 72, height = 22 }: { values: number[]; width?: number; height?: number }) {
   if (!values || values.length < 2) {
     return <span className="text-muted mono" style={{ fontSize: 10 }}>—</span>;
@@ -98,7 +106,7 @@ function SparkSvg({ values, width = 72, height = 22 }: { values: number[]; width
 }
 
 export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
-  const isMobile = useIsMobile(768);
+  const isMobile = useIsMobile(767);
   const [data, setData] = useState<TodayMarketResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -446,10 +454,10 @@ export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
       legend: { show: false },
       grid: hasSub
         ? [
-            { left: isMobile ? 44 : 52, right: isMobile ? 14 : 60, top: 14, height: '58%' },
-            { left: isMobile ? 44 : 52, right: isMobile ? 14 : 60, top: '76%', height: '16%' },
+            { left: isMobile ? 42 : 52, right: isMobile ? 28 : 66, top: 14, height: '58%' },
+            { left: isMobile ? 42 : 52, right: isMobile ? 28 : 66, top: '76%', height: '16%' },
           ]
-        : [{ left: isMobile ? 44 : 52, right: isMobile ? 14 : 60, top: 14, bottom: 28 }],
+        : [{ left: isMobile ? 42 : 52, right: isMobile ? 28 : 66, top: 14, bottom: 28 }],
       xAxis: hasSub
         ? [
             {
@@ -470,6 +478,8 @@ export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
               axisLabel: {
                 ...DARK_AXIS_LABEL,
                 interval: 0,
+                alignMinLabel: 'left',
+                alignMaxLabel: 'right',
                 formatter: (v: string) => (tickSet.has(v) ? (v === '11:30' ? '11:30/13:00' : v) : ''),
               },
             },
@@ -484,6 +494,8 @@ export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
               axisLabel: {
                 ...DARK_AXIS_LABEL,
                 interval: 0,
+                alignMinLabel: 'left',
+                alignMaxLabel: 'right',
                 formatter: (v: string) => (tickSet.has(v) ? (v === '11:30' ? '11:30/13:00' : v) : ''),
               },
             },
@@ -659,12 +671,16 @@ export function TodayMarketView({ onGoToPaper }: TodayMarketViewProps) {
               }}
             >
               <div className="today-hero-head">
-                <span className="today-hero-title">
+                <span className="today-hero-title" title={p.name}>
                   <span className="today-color-dot" style={{ background: color }} />
                   {p.name.replace(/^TriLeg\s*/i, '')}
                 </span>
-                <span className="badge mono" style={{ fontSize: 10 }}>
-                  {p.basis.rebalance_today ? '调仓日' : p.strategy_version || 'LIVE'}
+                <span
+                  className="badge mono"
+                  style={{ fontSize: 10 }}
+                  title={p.strategy_version || p.strategy}
+                >
+                  {p.basis.rebalance_today ? '调仓日' : compactVersionBadge(p.strategy_version)}
                 </span>
               </div>
               <div className="today-hero-main mono">

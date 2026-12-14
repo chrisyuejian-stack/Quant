@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, Radio, RefreshCw, Terminal, TrendingUp } from 'lucide-react';
+import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, Radio, RefreshCw, Sparkles, Terminal, TrendingUp } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
 export type PageView = 'jobs' | 'detail' | 'compare' | 'paper' | 'today';
@@ -11,6 +11,8 @@ interface TopBarProps {
   syncing: boolean;
   onSync: () => void;
   onNewJob: () => void;
+  onOpenCopilot?: () => void;
+  copilotOpen?: boolean;
   demoMode: boolean;
   apiError?: string | null;
   onRetry?: () => void;
@@ -26,6 +28,8 @@ export function TopBar({
   syncing,
   onSync,
   onNewJob,
+  onOpenCopilot,
+  copilotOpen,
   demoMode,
   apiError,
   onRetry,
@@ -144,6 +148,20 @@ export function TopBar({
             >
               <Download size={14} />
               <span className="hide-mobile">安装 App</span>
+            </button>
+          )}
+
+          {onOpenCopilot && (
+            <button
+              id="btn-open-copilot"
+              type="button"
+              className={`btn btn-sm topbar-copilot-btn ${copilotOpen ? 'active' : ''}`}
+              onClick={onOpenCopilot}
+              title="打开 DeepSeek V4-Pro 量化副驾 (⌘K / Ctrl+K)"
+              aria-label="打开 DeepSeek 副驾"
+            >
+              <Sparkles size={14} />
+              <span className="copilot-btn-label">DeepSeek</span>
             </button>
           )}
 

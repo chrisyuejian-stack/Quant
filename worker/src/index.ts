@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { Env, Bindings } from "./types";
 import { runner } from "./routes/runner";
 import { publicRoutes } from "./routes/public";
+import { copilotRoutes } from "./routes/copilot";
 import { verifyWebhook } from "./middleware/auth";
 import { fail } from "./validation";
 import { syncGitHub } from "./services/sync";
@@ -16,7 +17,12 @@ app.use("/api/*", async (c, next) => {
 app.use("/api/*", async (c, next) => {
   if (c.req.method !== "PUT") {
     const isWebhook = c.req.path === "/api/webhook/github";
-    const maxBytes = isWebhook ? 2 * 1024 * 1024 : 256 * 1024;
+    const isAsr = c.req.path === "/api/copilot/asr";
+    const maxBytes = isAsr
+      ? 9 * 1024 * 1024
+      : isWebhook
+        ? 2 * 1024 * 1024
+        : 256 * 1024;
     return bodyLimit({
       maxSize: maxBytes,
       onError: (c) =>
@@ -24,9 +30,11 @@ app.use("/api/*", async (c, next) => {
           {
             error: {
               code: "BODY_TOO_LARGE",
-              message: isWebhook
-                ? "Webhook body exceeds 2 MiB"
-                : "JSON body exceeds 256 KiB",
+              message: isAsr
+                ? "Audio upload exceeds 9 MiB"
+                : isWebhook
+                  ? "Webhook body exceeds 2 MiB"
+                  : "JSON body exceeds 256 KiB",
             },
           },
           413,
@@ -36,6 +44,7 @@ app.use("/api/*", async (c, next) => {
   return next();
 });
 app.route("/api/runner", runner);
+app.route("/api/copilot", copilotRoutes);
 app.post("/api/webhook/github", async (c) => {
   if (!c.env.GITHUB_WEBHOOK_SECRET)
     fail(

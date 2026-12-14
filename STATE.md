@@ -21,7 +21,11 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与 100% 脱离聚宽的实盘影子模拟盘工作站。
 
 ## 进行中
-- 2026-12-14 [Gemini-Laptop + Grok] **【终端重大升级：全站 A 股红涨绿跌（PR #169）+「今日市场」实时分时页上线（PR #170/#171）+ 手机/iPad 全量响应式巡检修复】**：
+- 2026-12-14 [Gemini-Laptop + Grok] **【DeepSeek V4-Pro 量化副驾 Phase 1 交付（双盲合稿 PR #173 + #174）】**：
+  - 后端（`worker/src/routes/copilot.ts`、`services/deepseek.ts`、`services/copilotTools.ts`、`services/copilotAuth.ts`、`migrations/0004_copilot.sql`）：默认 **`deepseek-v4-pro`**（可切换 `deepseek-flash` + 深度思考开关，多轮工具调用完整回传 `reasoning_content`）、字节稳定前缀吃满 Context Cache、10 个确定性只读/联网/提案工具（含 **DeepSeek 官方联网 `POST /v1/tools/search` & `/v1/tools/fetch`**、**DeepSeek 官方语音识别 `POST /v1/tools/asr` & 语音合成 `POST /v1/tools/tts`**、硬隔离 `_rf_vault_` 与 `2026` 封存箱、人工确认派发 Mac mini 任务卡片）、回答后数字核对、主站 `ACCESS_ENFORCE=0` 下 Fail-Closed 口令 Cookie 鉴权 + IP 防爆破 + D1 每日配额熔断；51/51 Vitest 全绿；
+  - 前端（`CopilotDrawer.tsx`、`api/copilot.ts`、`utils/audioWav.ts`）：桌面右侧抽屉（`⌘K` 呼出）+ 手机 `100dvh` 全屏面板（保持 6 格底栏、纯 TS 16kHz PCM WAV 录音兼容全端 Safari/PWA、TTS 朗读、XSS 安全 Markdown 渲染、可点击 `[E#]` 证据胶囊与确认派发卡片）；
+  - Mac mini Local Hub（`runner/local_hub.py`）：新增 `/api/copilot/*` 流式代理（SSE/WAV/ASR 9MiB + Cookie 透传）。待 User 配置 `DEEPSEEK_API_KEY` 与 `COPILOT_PASSPHRASE` 密钥后即刻解锁体验。
+- 2026-12-14 [Gemini-Laptop + Grok] **【终端重大升级：全站 A 股红涨绿跌（PR #169）+「今日市场」实时分时页上线（PR #170/#171）+ 手机/iPad 全量响应式巡检修复（PR #172）】**：
   - 全站 CSS Token 严格解耦 `--mkt-up/#ff6b7a` / `--mkt-down/#2ebd85`（红涨绿跌）与 `--state-ok/#34d399` / `--state-error/#fb7185`（绿正常/红异常）及 `--trade-buy/#ff6b7a` / `--trade-sell/#38bdf8`，同步修复 `PaperView`/`RealAccountReconciler` 历史未定义类名缺陷；
   - 新增第 5 一级标签页「今日市场」（`?view=today`，手机 6 格底栏 + PWA shortcut），Worker `GET /api/market/today` 实现服务端 242 分钟合成（267→242 截断、QDII 早盘停牌保护、调仓日预估单推演/收盘反推、Cache API + in-flight 并发合并、10 行业单批快照、本机实盘叠加），Mac mini `local_hub.py` 同步补齐代理路由（PR #171）；
   - 完成手机（`390×844`）与 iPad（`768×1024` / `820×1180` / `1024×768`）五页面全量真机渲染巡检，修复 6 项实测溢出/重叠/折行/裁切缺陷（TopBar `901–1360px` 紧凑单行、Hero 卡片长版本徽章压缩与防溢出、`PaperView` 头部防溢出与 5 卡均衡网格、`TodayMarketView` iPad 768/820 断点统一与分时图右侧 `15:00` 防裁切、`MarketRegimeRadar` 5 桶均衡排版）。

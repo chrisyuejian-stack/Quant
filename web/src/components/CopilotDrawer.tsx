@@ -33,7 +33,7 @@ import {
   loginCopilot,
   logoutCopilot,
   streamCopilotChat,
-  synthesizeCopilotSpeech,
+  streamCopilotSpeechPcm,
   transcribeCopilotAudio,
   type CopilotActionProposal,
   type CopilotEvidence,
@@ -45,11 +45,12 @@ import {
   type DeepSeekModelId,
 } from '../api/copilot';
 import { startWavRecording, type AudioRecorderSession } from '../utils/audioWav';
+import {
+  createPcmStreamPlayer,
+  prepareTextForTts,
+  type PcmStreamPlayer,
+} from '../utils/pcmPlayer';
 import type { PageView } from './TopBar';
-
-// Tiny 44-byte silent WAV data URI to synchronously unlock Audio playback inside iOS Safari click gesture (R7-2)
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 interface ChatMessage {
   id: string;
@@ -176,8 +177,91 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
 const TABLE_SEP_RE = /^\s*\|?[\s:-]+\|[\s|:-]*$/;
 
-/** Pure-TS XSS-safe Markdown block renderer (headings, lists, tables with horizontal scroll, fenced code). */
-function SafeMarkdown({ text }: { text: string }) {
+function ResponsiveMarkdownTable({
+  headers,
+  rows,
+  wide,
+  keyPrefix,
+}: {
+  headers: string[];
+  rows: string[][];
+  wide: boolean;
+  keyPrefix: string;
+}) {
+  const defaultCardMode = headers.length >= 4 && !wide;
+  const [cardMode, setCardMode] = useState<boolean>(defaultCardMode);
+
+  return (
+    <div className="copilot-tbl-block">
+      {headers.length >= 3 && (
+        <div className="copilot-tbl-bar">
+          <span className="mono">
+            {rows.length} 行 × {headers.length} 列
+          </span>
+          <button
+            type="button"
+            className="copilot-mini-btn"
+            onClick={() => setCardMode((v) => !v)}
+          >
+            {cardMode ? '切换表格视图' : '切换卡片视图'}
+          </button>
+        </div>
+      )}
+      {cardMode ? (
+        <div className="copilot-kv-cards">
+          {rows.map((row, ri) => (
+            <div key={`${keyPrefix}-c-${ri}`} className="copilot-kv-card">
+              <div className="copilot-kv-head">
+                {renderInline(row[0] ?? '—', `${keyPrefix}-ch-${ri}`)}
+              </div>
+              <div className="copilot-kv-grid">
+                {headers.slice(1).map((h, ci) => {
+                  const val = row[ci + 1] ?? '—';
+                  const isLong = val.length > 18;
+                  return (
+                    <div
+                      key={`${keyPrefix}-ci-${ri}-${ci}`}
+                      className={`copilot-kv-item ${isLong ? 'full' : ''}`}
+                    >
+                      <span className="copilot-kv-label">{h}</span>
+                      <span className="copilot-kv-val">
+                        {renderInline(val, `${keyPrefix}-cv-${ri}-${ci}`)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="copilot-table-wrap">
+          <table className="copilot-table">
+            <thead>
+              <tr>
+                {headers.map((h, hi) => (
+                  <th key={hi}>{renderInline(h, `${keyPrefix}-th-${hi}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => (
+                <tr key={ri}>
+                  {headers.map((_, ci) => (
+                    <td key={ci}>{renderInline(row[ci] ?? '', `${keyPrefix}-td-${ri}-${ci}`)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Pure-TS XSS-safe Markdown block renderer (headings, lists, responsive card/wrapped tables, fenced code). */
+function SafeMarkdown({ text, wide = false }: { text: string; wide?: boolean }) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -203,7 +287,7 @@ function SafeMarkdown({ text }: { text: string }) {
       continue;
     }
 
-    // Markdown pipe table
+    // Markdown pipe table -> zero-scroll wrapped table or stacked KV cards for >=4 cols
     if (line.includes('|') && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1])) {
       const parseRow = (r: string) =>
         r
@@ -220,26 +304,13 @@ function SafeMarkdown({ text }: { text: string }) {
         i += 1;
       }
       blocks.push(
-        <div key={`tbl-${i}`} className="copilot-table-wrap">
-          <table className="copilot-table">
-            <thead>
-              <tr>
-                {headers.map((h, hi) => (
-                  <th key={hi}>{renderInline(h, `th-${i}-${hi}`)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, ri) => (
-                <tr key={ri}>
-                  {headers.map((_, ci) => (
-                    <td key={ci}>{renderInline(row[ci] ?? '', `td-${i}-${ri}-${ci}`)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
+        <ResponsiveMarkdownTable
+          key={`tbl-${i}`}
+          headers={headers}
+          rows={rows}
+          wide={wide}
+          keyPrefix={`tbl-${i}`}
+        />,
       );
       continue;
     }
@@ -359,12 +430,10 @@ export function CopilotDrawer({
   const recorderRef = useRef<AudioRecorderSession | null>(null);
   const recordTimerRef = useRef<number | null>(null);
 
-  // Voice TTS state + iOS Safari manual play fallback (R7-2)
+  // Voice TTS state (real-time 24kHz PCM streaming via AudioContext — ~1s TTFA, iOS/Desktop compatible)
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
-  const [ttsReadyFallback, setTtsReadyFallback] = useState<{ msgId: string; url: string } | null>(null);
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
+  const pcmPlayerRef = useRef<PcmStreamPlayer | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
 
   // Expanded reasoning / evidence / dispatched proposals
@@ -414,18 +483,12 @@ export function CopilotDrawer({
   const stopTts = useCallback(() => {
     ttsAbortRef.current?.abort();
     ttsAbortRef.current = null;
-    if (audioElRef.current) {
-      audioElRef.current.pause();
-      audioElRef.current.src = '';
-      audioElRef.current = null;
-    }
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
+    if (pcmPlayerRef.current) {
+      pcmPlayerRef.current.stop();
+      pcmPlayerRef.current = null;
     }
     setSpeakingMsgId(null);
     setTtsLoadingId(null);
-    setTtsReadyFallback(null);
   }, []);
 
   useEffect(() => {
@@ -669,68 +732,70 @@ export function CopilotDrawer({
     setRecordSec(0);
   };
 
-  // DeepSeek Official TTS read-aloud with synchronous iOS Safari audio gesture unlock + manual play fallback (R7-2)
+  // DeepSeek Official TTS read-aloud via real-time 24kHz PCM streaming (AudioContext unlocked synchronously on click)
   const handleToggleSpeak = async (msg: ChatMessage) => {
     if (speakingMsgId === msg.id || ttsLoadingId === msg.id) {
       stopTts();
       return;
     }
     stopTts();
+    const cleanedText = prepareTextForTts(msg.content);
+    if (!cleanedText) {
+      setVoiceError('本条回复没有可朗读的正文内容');
+      return;
+    }
+
     setTtsLoadingId(msg.id);
     setVoiceError(null);
 
-    // Synchronously create & prime Audio element inside the user tap gesture for iOS Safari
-    const audio = new Audio();
-    audio.setAttribute('playsinline', 'true');
-    audio.src = SILENT_WAV_DATA_URI;
-    audio.muted = true;
-    audioElRef.current = audio;
-    void audio.play().then(() => {
-      audio.pause();
-      audio.muted = false;
-    }).catch(() => {
-      audio.muted = false;
-    });
-
     const ctrl = new AbortController();
     ttsAbortRef.current = ctrl;
+
+    let player: PcmStreamPlayer;
     try {
-      const wavBlob = await synthesizeCopilotSpeech(msg.content, ttsVoice, ctrl.signal);
-      if (ctrl.signal.aborted) return;
-      const url = URL.createObjectURL(wavBlob);
-      audioUrlRef.current = url;
-      audio.src = url;
-      audio.muted = false;
-      audio.onended = () => stopTts();
-      audio.onerror = () => {
-        setVoiceError('浏览器无法播放该语音音频');
-        stopTts();
-      };
+      player = createPcmStreamPlayer({
+        onFirstAudio: () => {
+          if (ctrl.signal.aborted) return;
+          setTtsLoadingId(null);
+          setSpeakingMsgId(msg.id);
+        },
+        onEnded: () => {
+          if (pcmPlayerRef.current === player) {
+            pcmPlayerRef.current = null;
+            setSpeakingMsgId(null);
+            setTtsLoadingId(null);
+          }
+        },
+      });
+      pcmPlayerRef.current = player;
+    } catch {
       setTtsLoadingId(null);
-      try {
-        await audio.play();
-        setSpeakingMsgId(msg.id);
-      } catch {
-        // Strict browser blocked async play: surface an explicit tap-to-play button with the ready audio
-        setTtsReadyFallback({ msgId: msg.id, url });
+      setVoiceError('当前浏览器不支持 Web Audio 语音播放');
+      return;
+    }
+
+    try {
+      const totalBytes = await streamCopilotSpeechPcm(
+        cleanedText,
+        ttsVoice,
+        (chunk) => {
+          if (!ctrl.signal.aborted) player.pushBytes(chunk);
+        },
+        ctrl.signal,
+        25_000,
+      );
+      if (ctrl.signal.aborted) return;
+      if (totalBytes < 2) {
+        setVoiceError('DeepSeek 未返回有效语音音频，请稍后重试');
+        stopTts();
+        return;
       }
+      await player.finish();
     } catch (err) {
       if (!ctrl.signal.aborted) {
         setVoiceError((err as Error).message || 'DeepSeek 语音合成失败');
       }
       stopTts();
-    }
-  };
-
-  const handlePlayReadyFallback = async () => {
-    if (!ttsReadyFallback || !audioElRef.current) return;
-    try {
-      audioElRef.current.src = ttsReadyFallback.url;
-      await audioElRef.current.play();
-      setSpeakingMsgId(ttsReadyFallback.msgId);
-      setTtsReadyFallback(null);
-    } catch {
-      setVoiceError('浏览器阻止了音频播放，请检查静音/权限设置');
     }
   };
 
@@ -1167,7 +1232,7 @@ export function CopilotDrawer({
                       )}
 
                       {/* Main Markdown Content */}
-                      {msg.content && <SafeMarkdown text={msg.content} />}
+                      {msg.content && <SafeMarkdown text={msg.content} wide={wide} />}
 
                       {/* Human-in-the-Loop Server-Signed Mac mini Task Proposals */}
                       {msg.proposals && msg.proposals.length > 0 && (
@@ -1256,37 +1321,30 @@ export function CopilotDrawer({
                       {!msg.streaming && msg.content && (
                         <div className="copilot-msg-footer">
                           <div className="copilot-msg-tools">
-                            {ttsReadyFallback?.msgId === msg.id ? (
-                              <button
-                                type="button"
-                                className="copilot-mini-btn active"
-                                onClick={() => void handlePlayReadyFallback()}
-                              >
-                                <Volume2 size={12} /> 点此播放语音
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className={`copilot-mini-btn ${speakingMsgId === msg.id ? 'active' : ''}`}
-                                onClick={() => void handleToggleSpeak(msg)}
-                                disabled={ttsLoadingId === msg.id}
-                                title="使用 DeepSeek 官方语音合成朗读"
-                              >
-                                {speakingMsgId === msg.id ? (
-                                  <>
-                                    <VolumeX size={12} /> 停止朗读
-                                  </>
-                                ) : ttsLoadingId === msg.id ? (
-                                  <>
-                                    <Volume2 size={12} /> 合成中...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Volume2 size={12} /> 朗读
-                                  </>
-                                )}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              className={`copilot-mini-btn ${speakingMsgId === msg.id || ttsLoadingId === msg.id ? 'active' : ''}`}
+                              onClick={() => void handleToggleSpeak(msg)}
+                              title={
+                                speakingMsgId === msg.id || ttsLoadingId === msg.id
+                                  ? '点击停止朗读'
+                                  : '使用 DeepSeek 官方实时语音流朗读'
+                              }
+                            >
+                              {speakingMsgId === msg.id ? (
+                                <>
+                                  <VolumeX size={12} /> 停止朗读
+                                </>
+                              ) : ttsLoadingId === msg.id ? (
+                                <>
+                                  <VolumeX size={12} /> 连接中(点此取消)
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 size={12} /> 朗读
+                                </>
+                              )}
+                            </button>
 
                             <button
                               type="button"

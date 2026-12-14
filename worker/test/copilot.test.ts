@@ -343,6 +343,22 @@ describe("DeepSeek Copilot Phase 1 API", () => {
     expect(ttsRes.headers.get("Content-Type")).toContain("audio/wav");
     const wavBytes = new Uint8Array(await ttsRes.arrayBuffer());
     expect(wavBytes.length).toBe(8);
+
+    const pcmRes = await app.request(
+      "https://quant.chrisyuejian.app/api/copilot/tts",
+      {
+        method: "POST",
+        headers: {
+          Origin: "https://quant.chrisyuejian.app",
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ text: "流式朗读测试", voice_id: "tide", format: "pcm" }),
+      },
+      testEnv,
+    );
+    expect(pcmRes.status).toBe(200);
+    expect(pcmRes.headers.get("X-Accel-Buffering")).toBe("no");
   });
 
   it("blocks propose_backtest_task when end_date touches 2026 sealed vault", async () => {

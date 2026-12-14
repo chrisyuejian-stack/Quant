@@ -542,6 +542,7 @@ export async function deepseekTtsSynthesize(params: {
   env: Bindings;
   text: string;
   voiceId?: "stella" | "tide";
+  format?: "wav" | "pcm";
   signal?: AbortSignal;
 }): Promise<Response> {
   const apiKey = (params.env.DEEPSEEK_API_KEY || "").trim();
@@ -549,7 +550,8 @@ export async function deepseekTtsSynthesize(params: {
     throw new DeepSeekApiError(503, "DEEPSEEK_KEY_MISSING", "未配置 DEEPSEEK_API_KEY");
   }
   const baseUrl = getDeepSeekBaseUrl(params.env);
-  const guard = withTimeoutSignal(params.signal, 45_000);
+  const audioFormat = params.format === "pcm" ? "pcm" : "wav";
+  const guard = withTimeoutSignal(params.signal, 35_000);
   try {
     const resp = await fetch(`${baseUrl}/v1/tools/tts`, {
       method: "POST",
@@ -560,7 +562,7 @@ export async function deepseekTtsSynthesize(params: {
       body: JSON.stringify({
         text: params.text,
         voice_id: params.voiceId === "tide" ? "tide" : "stella",
-        format: "wav",
+        format: audioFormat,
         filter_markdown: true,
       }),
       signal: guard.signal,

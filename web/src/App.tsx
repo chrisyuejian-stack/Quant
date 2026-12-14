@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, GitCompare, LayoutList, Plus, Radio } from 'lucide-react';
+import { Activity, GitCompare, LayoutList, Plus, Radio, TrendingUp } from 'lucide-react';
 import {
   cancelJob,
   createJob,
@@ -25,6 +25,9 @@ const CompareView = lazy(() =>
 const PaperView = lazy(() =>
   import('./components/PaperView').then((m) => ({ default: m.PaperView })),
 );
+const TodayMarketView = lazy(() =>
+  import('./components/TodayMarketView').then((m) => ({ default: m.TodayMarketView })),
+);
 const NewJobModal = lazy(() =>
   import('./components/NewJobModal').then((m) => ({ default: m.NewJobModal })),
 );
@@ -35,7 +38,7 @@ export function App() {
   const [view, setView] = useState<PageView>(() => {
     if (typeof window === 'undefined') return 'jobs';
     const v = new URLSearchParams(window.location.search).get('view');
-    return v === 'compare' || v === 'detail' || v === 'paper' ? v : 'jobs';
+    return v === 'compare' || v === 'detail' || v === 'paper' || v === 'today' ? v : 'jobs';
   });
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [jobs, setJobs] = useState<JobWithRun[]>([]);
@@ -370,6 +373,20 @@ export function App() {
             />
           </Suspense>
         )}
+
+        {view === 'today' && (
+          <Suspense
+            fallback={
+              <div className="panel">
+                <div className="panel-body text-muted mono" style={{ padding: 36, textAlign: 'center' }}>
+                  LOADING // 正在加载今日市场实时分时看板...
+                </div>
+              </div>
+            }
+          >
+            <TodayMarketView onGoToPaper={() => handleChangeView('paper')} />
+          </Suspense>
+        )}
       </main>
 
       <nav className="mobile-nav" aria-label="移动端底部主导航">
@@ -380,7 +397,7 @@ export function App() {
           onClick={() => handleChangeView('jobs')}
         >
           <span className="mnav-icon-wrap">
-            <LayoutList size={19} />
+            <LayoutList size={18} />
           </span>
           <span>队列</span>
         </button>
@@ -392,7 +409,7 @@ export function App() {
           onClick={() => handleChangeView('detail')}
         >
           <span className="mnav-icon-wrap">
-            <Activity size={19} />
+            <Activity size={18} />
             {hasActiveRun && <span className="mnav-dot-live" />}
           </span>
           <span>详情</span>
@@ -405,7 +422,7 @@ export function App() {
           onClick={() => handleChangeView('compare')}
         >
           <span className="mnav-icon-wrap">
-            <GitCompare size={19} />
+            <GitCompare size={18} />
             {compareIds.length > 0 && <span className="mnav-badge mono">{compareIds.length}</span>}
           </span>
           <span>对比</span>
@@ -418,9 +435,21 @@ export function App() {
           onClick={() => handleChangeView('paper')}
         >
           <span className="mnav-icon-wrap">
-            <Radio size={19} />
+            <Radio size={18} />
           </span>
           <span>模拟盘</span>
+        </button>
+
+        <button
+          id="mnav-today"
+          type="button"
+          className={view === 'today' ? 'active' : ''}
+          onClick={() => handleChangeView('today')}
+        >
+          <span className="mnav-icon-wrap">
+            <TrendingUp size={18} />
+          </span>
+          <span>今日</span>
         </button>
 
         <button
@@ -430,7 +459,7 @@ export function App() {
           onClick={() => openNewModal(null)}
         >
           <span className="mnav-new-pill">
-            <Plus size={18} />
+            <Plus size={17} />
           </span>
           <span>新建</span>
         </button>

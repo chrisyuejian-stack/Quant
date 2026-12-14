@@ -8,6 +8,7 @@ import { GitHub, strategies } from "../services/github";
 import { REFERENCE_CATALOG, getReferenceSeries } from "../services/reference";
 import { syncGitHub } from "../services/sync";
 import { paperRecord, fetchLiveEtfQuotes } from "../services/paper";
+import { buildTodayMarketResponse } from "../services/marketToday";
 import type { CurveArtifact } from "../../../docs/web_gui/protocol_types";
 export const publicRoutes = new Hono<Env>();
 publicRoutes.use("*", humanAuth);
@@ -672,4 +673,27 @@ publicRoutes.get("/paper/quotes", async (c) => {
   const res = await fetchLiveEtfQuotes(codes);
   c.header("Cache-Control", "no-store");
   return c.json(res);
+});
+
+publicRoutes.get("/market/today", async (c) => {
+  const rawPortfolios = (c.req.query("portfolios") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+  const rawExtraCodes = (c.req.query("extra_codes") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  const rawDate = (c.req.query("date") ?? "").trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+
+  const data = await buildTodayMarketResponse(c.env.DB, {
+    portfolioIds: rawPortfolios.length > 0 ? rawPortfolios : undefined,
+    extraCodes: rawExtraCodes.length > 0 ? rawExtraCodes : undefined,
+    date,
+  });
+  c.header("Cache-Control", "no-store");
+  return c.json(data);
 });

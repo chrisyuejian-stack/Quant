@@ -1,7 +1,7 @@
-import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, Radio, RefreshCw, Terminal } from 'lucide-react';
+import { Activity, AlertTriangle, Download, GitCompare, LayoutList, Plus, Radio, RefreshCw, Terminal, TrendingUp } from 'lucide-react';
 import type { RunnerStatus } from '../types';
 
-export type PageView = 'jobs' | 'detail' | 'compare' | 'paper';
+export type PageView = 'jobs' | 'detail' | 'compare' | 'paper' | 'today';
 
 interface TopBarProps {
   view: PageView;
@@ -106,6 +106,15 @@ export function TopBar({
           >
             <Radio size={14} />
             模拟盘
+          </button>
+          <button
+            id="nav-today"
+            type="button"
+            className={`nav-tab ${view === 'today' ? 'active' : ''}`}
+            onClick={() => onChangeView('today')}
+          >
+            <TrendingUp size={14} />
+            今日市场
           </button>
         </nav>
 

@@ -122,7 +122,7 @@ function fmtParamVal(key: string, val: unknown): string {
 
 function toneClass(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v) || Math.abs(v) < 1e-9) return '';
-  return v > 0 ? 'pos' : 'neg';
+  return v > 0 ? 'text-up' : 'text-down';
 }
 
 function healthNumber(value: number | null | undefined, digits = 2): string {
@@ -538,8 +538,8 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
           yAxisIndex: 1,
           data: dd,
           showSymbol: false,
-          lineStyle: { width: 1.2, color: '#f87171' },
-          areaStyle: { color: 'rgba(248, 113, 113, 0.22)' },
+          lineStyle: { width: 1.2, color: '#2ebd85' },
+          areaStyle: { color: 'rgba(46, 189, 133, 0.22)' },
         },
       ],
     };
@@ -746,7 +746,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                             {pHMeta.dot} {pHealth.score}
                           </span>
                         )}
-                        <span className={`badge ${p.status === 'active' ? 'status-done' : 'status-cancelled'}`}>
+                        <span className={`badge ${p.status === 'active' ? 'badge-done' : 'badge-cancelled'}`}>
                           {p.status === 'active' ? '运行中' : '已暂停'}
                         </span>
                       </div>
@@ -785,13 +785,13 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                     </span>
                   )}
                   {isPendingSettlement && (
-                    <span className="badge status-running mono">
+                    <span className="badge badge-running mono">
                       <RefreshCw size={11} className="spin" style={{ marginRight: 4 }} />
                       等待 Mac mini 结算中...
                     </span>
                   )}
                   {computed.hasQuotes && (
-                    <span className="badge status-done mono">
+                    <span className="badge badge-done mono">
                       LIVE 盘中行情 {quoteTime ? quoteTime.slice(11, 19) : ''}
                     </span>
                   )}
@@ -895,7 +895,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
 
             <div className="kpi-card">
               <div className="kpi-label">最大回撤 / Sharpe</div>
-              <div className="kpi-value mono neg">{fmtPct(detail.max_drawdown_pct, false)}</div>
+              <div className="kpi-value mono text-down">{fmtPct(detail.max_drawdown_pct, false)}</div>
               <div className="kpi-sub mono">
                 Shp0 {detail.sharpe_rf0?.toFixed(2) ?? '—'} · Shp4 {detail.sharpe_rf04?.toFixed(2) ?? '—'}
               </div>
@@ -905,7 +905,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
               <div className="kpi-label">单票最大权重 vs 硬顶</div>
               <div
                 className={`kpi-value mono ${
-                  computed.maxSingleWtPct > hardCapPct + 0.05 ? 'neg' : 'pos'
+                  computed.maxSingleWtPct > hardCapPct + 0.05 ? 'text-err' : 'text-ok'
                 }`}
               >
                 {computed.maxSingleWtPct.toFixed(2)}%
@@ -1095,7 +1095,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 </span>
                 {nextPreview?.calendar_verified === true && (
                   <span
-                    className="badge status-done mono"
+                    className="badge badge-done mono"
                     style={{ fontSize: 10.5 }}
                     title={`交易日历来源：${nextPreview.calendar_source || 'official_sse'}`}
                   >
@@ -1103,13 +1103,13 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                   </span>
                 )}
                 {previewGuard.isCalendarUnverified && (
-                  <span className="badge status-failed mono" style={{ fontSize: 10.5 }}>
+                  <span className="badge badge-failed mono" style={{ fontSize: 10.5 }}>
                     未校验节假日
                   </span>
                 )}
                 {previewGuard.draftStage === 'final_t_nav' && (
                   <span
-                    className="badge status-done mono"
+                    className="badge badge-done mono"
                     style={{ fontSize: 10.5 }}
                     title={`境内ETF净值截至 ${dataIndep?.oldest_domestic_nav_date || dataIndep?.latest_domestic_nav_date || '—'}（最旧）；QDII净值截至 ${dataIndep?.oldest_qdii_nav_date || dataIndep?.latest_qdii_nav_date || '—'}（T-1/T-2属正常跨时区滞后）`}
                   >
@@ -1133,7 +1133,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                 )}
                 {previewGuard.isDataDegraded && (
                   <span
-                    className="badge status-failed mono"
+                    className="badge badge-failed mono"
                     style={{ fontSize: 10.5 }}
                     title={`data_health.status = ${dataIndep?.status}`}
                   >
@@ -1276,7 +1276,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                       </div>
                     </div>
                   </div>
-                  <span className="badge status-failed mono">BLOCKED // 需人工复核</span>
+                  <span className="badge badge-failed mono">BLOCKED // 需人工复核</span>
                 </div>
               ) : nextPreview.orders.length === 0 ? (
                 <div
@@ -1317,7 +1317,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                       </div>
                     </div>
                   </div>
-                  <span className={`badge ${previewGuard.copyBlocked ? 'status-failed' : 'status-done'} mono`}>
+                  <span className={`badge ${previewGuard.copyBlocked ? 'badge-failed' : 'badge-done'} mono`}>
                     {previewGuard.copyBlocked ? 'STALE // 请先刷新' : 'HOLD // 零交易'}
                   </span>
                 </div>
@@ -1339,8 +1339,8 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                         `信号基准日 ${nextPreview.signal_based_on} 收盘 · 按「先卖后买」排序；若次日开盘跳空，请以「目标金额 ÷ 实际开盘价」重算手数`}
                     </span>
                     <span>
-                      预计卖出 <strong className="neg">{fmtMoney(nextPreview.est_sell_amount)}</strong> · 预计买入{' '}
-                      <strong className="pos">{fmtMoney(nextPreview.est_buy_amount)}</strong>
+                      预计卖出 <strong style={{ color: 'var(--trade-sell)' }}>{fmtMoney(nextPreview.est_sell_amount)}</strong> · 预计买入{' '}
+                      <strong style={{ color: 'var(--trade-buy)' }}>{fmtMoney(nextPreview.est_buy_amount)}</strong>
                     </span>
                   </div>
                   <div className="table-wrap">
@@ -1367,7 +1367,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                               <td className="mono text-muted">#{idx + 1}</td>
                               <td>
                                 <span
-                                  className={`badge ${o.side === 'buy' ? 'status-done' : 'status-failed'}`}
+                                  className={`badge ${o.side === 'buy' ? 'badge-buy' : 'badge-sell'}`}
                                   style={{ fontSize: 11 }}
                                 >
                                   {o.side === 'buy' ? '买入' : '卖出'}
@@ -1582,11 +1582,11 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                                 }}
                                 className="mono"
                               >
-                                <span className={h.display_over_cap ? 'neg' : ''}>
+                                <span className={h.display_over_cap ? 'text-err' : ''}>
                                   {h.display_weight_pct.toFixed(2)}%
                                 </span>
                                 {h.display_over_cap && (
-                                  <span className="neg" style={{ fontSize: 10.5 }}>
+                                  <span className="text-err" style={{ fontSize: 10.5 }}>
                                     超限
                                   </span>
                                 )}
@@ -1727,7 +1727,7 @@ export function PaperView({ runner, strategiesData }: PaperViewProps) {
                             </td>
                             <td>
                               <span
-                                className={`badge ${t.side === 'buy' ? 'status-done' : 'status-failed'}`}
+                                className={`badge ${t.side === 'buy' ? 'badge-buy' : 'badge-sell'}`}
                                 style={{ fontSize: 10.5 }}
                               >
                                 {t.side === 'buy' ? '买入' : '卖出'}

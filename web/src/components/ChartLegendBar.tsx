@@ -76,7 +76,7 @@ export function ReferenceIndexSelect({
       </select>
       {loading && <span className="mono text-muted" style={{ fontSize: 11 }}>加载指数...</span>}
       {error && (
-        <span className="mono text-neg" style={{ fontSize: 11 }} title={error}>
+        <span className="mono text-err" style={{ fontSize: 11 }} title={error}>
           指数拉取失败
         </span>
       )}

@@ -91,7 +91,7 @@ function fmtPct(v?: number | null): string {
 
 function toneClass(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
-  return v >= 0 ? 'text-pos' : 'text-neg';
+  return v >= 0 ? 'text-up' : 'text-down';
 }
 
 function lastFinite(arr?: (number | null)[]): number | null {
@@ -104,12 +104,12 @@ function lastFinite(arr?: (number | null)[]): number | null {
 }
 
 function heatBg(v: number): { bg: string; fg: string } {
-  if (v >= 8) return { bg: 'rgba(16, 185, 129, 0.52)', fg: '#ecfdf5' };
-  if (v >= 3) return { bg: 'rgba(16, 185, 129, 0.28)', fg: '#6ee7b7' };
-  if (v > 0) return { bg: 'rgba(16, 185, 129, 0.13)', fg: '#a7f3d0' };
-  if (v <= -8) return { bg: 'rgba(244, 63, 94, 0.52)', fg: '#fff1f2' };
-  if (v <= -3) return { bg: 'rgba(244, 63, 94, 0.28)', fg: '#fda4af' };
-  if (v < 0) return { bg: 'rgba(244, 63, 94, 0.13)', fg: '#fecdd3' };
+  if (v >= 8) return { bg: 'rgba(255, 90, 110, 0.52)', fg: '#fff1f2' };
+  if (v >= 3) return { bg: 'rgba(255, 90, 110, 0.28)', fg: '#fda4af' };
+  if (v > 0) return { bg: 'rgba(255, 90, 110, 0.14)', fg: '#fecdd3' };
+  if (v <= -8) return { bg: 'rgba(46, 189, 133, 0.52)', fg: '#ecfdf5' };
+  if (v <= -3) return { bg: 'rgba(46, 189, 133, 0.28)', fg: '#6ee7b7' };
+  if (v < 0) return { bg: 'rgba(46, 189, 133, 0.14)', fg: '#a7f3d0' };
   return { bg: 'rgba(148, 163, 184, 0.08)', fg: '#7388a6' };
 }
 
@@ -444,7 +444,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
       showSymbol: false,
       data: curve.drawdown,
       lineStyle: { width: 1.3, color: CHART_COLORS.drawdown },
-      areaStyle: { color: 'rgba(251, 113, 133, 0.18)' },
+      areaStyle: { color: 'rgba(46, 189, 133, 0.18)' },
     });
 
     return {
@@ -835,7 +835,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
           name: '平仓盈亏',
           type: 'bar',
           data: display.map((x) => {
-            const c = x.realized_pnl >= 0 ? CHART_COLORS.excess : CHART_COLORS.drawdown;
+            const c = x.realized_pnl >= 0 ? CHART_COLORS.up : CHART_COLORS.down;
             return {
               value: x.realized_pnl,
               itemStyle: { color: c, borderRadius: x.realized_pnl >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] },
@@ -1288,13 +1288,13 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
             </div>
             <div className="kpi-card">
               <div className="kpi-label">RISK // 最大回撤</div>
-              <div className="kpi-value mono text-neg">{live ? `${live.max_dd_pct.toFixed(2)}%` : '—'}</div>
+              <div className="kpi-value mono text-down">{live ? `${live.max_dd_pct.toFixed(2)}%` : '—'}</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-label">EXEC // 成交·报错</div>
               <div className="kpi-value mono">
                 {live?.trade_count ?? 0} /{' '}
-                <span className={(live?.error_count ?? 0) > 0 ? 'text-neg' : ''}>{live?.error_count ?? 0}</span>
+                <span className={(live?.error_count ?? 0) > 0 ? 'text-err' : ''}>{live?.error_count ?? 0}</span>
               </div>
             </div>
           </div>
@@ -1352,7 +1352,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
               </div>
               <div className="kpi-card">
                 <div className="kpi-label">RISK // 最大回撤</div>
-                <div className={`kpi-value mono ${run.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
+                <div className={`kpi-value mono ${run.max_drawdown_pct != null ? 'text-down' : 'text-muted'}`}>
                   {run.max_drawdown_pct !== undefined && run.max_drawdown_pct !== null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                 </div>
                 <div className="kpi-sub mono">{run.max_drawdown_date || '—'}</div>
@@ -1388,7 +1388,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
           {job.status === 'failed' && run?.error && (
             <div className="panel">
-              <div className="panel-header"><h2 className="panel-title text-neg">失败报错信息</h2></div>
+              <div className="panel-header"><h2 className="panel-title text-err">失败报错信息</h2></div>
               <div className="panel-body">
                 <div className="log-terminal">{run.error}</div>
               </div>
@@ -1463,7 +1463,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                   <td className={`num mono ${toneClass(seg.strategy_pct - seg.benchmark_pct)}`}>
                                     {fmtPct(seg.strategy_pct - seg.benchmark_pct)}
                                   </td>
-                                  <td className="num mono text-neg">{seg.max_dd_pct.toFixed(1)}%</td>
+                                  <td className="num mono text-down">{seg.max_dd_pct.toFixed(1)}%</td>
                                 </tr>
                               ))}
                             {run?.annual &&
@@ -1473,7 +1473,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                   <td className={`num mono ${toneClass(a.strategy_pct)}`}>{fmtPct(a.strategy_pct)}</td>
                                   <td className="num mono">{fmtPct(a.benchmark_pct)}</td>
                                   <td className={`num mono ${toneClass(a.excess_pct)}`}>{fmtPct(a.excess_pct)}</td>
-                                  <td className="num mono text-neg">{a.max_dd_pct.toFixed(1)}%</td>
+                                  <td className="num mono text-down">{a.max_dd_pct.toFixed(1)}%</td>
                                 </tr>
                               ))}
                           </tbody>
@@ -1676,7 +1676,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             </div>
                             <EChartBox option={signalsOption} height={isMobile ? 265 : 300} />
                             {signals.stuck_spells.length > 0 && (
-                              <div style={{ fontSize: 12, color: 'var(--neg)', lineHeight: 1.6 }}>
+                              <div style={{ fontSize: 12, color: 'var(--state-error)', lineHeight: 1.6 }}>
                                 共检测到 <strong>{signals.stuck_spells.length}</strong> 段卡档区间：
                                 {signals.stuck_spells.map((sp, i) => (
                                   <span key={i} className="mono" style={{ marginLeft: 6, display: 'inline-block' }}>
@@ -1730,7 +1730,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                 <td className="num mono">{p.shares.toLocaleString()}</td>
                                 <td className="num mono">{p.close.toFixed(3)}</td>
                                 <td className="num mono">¥{p.market_value.toLocaleString()}</td>
-                                <td className={`num mono ${p.float_pnl >= 0 ? 'text-pos' : 'text-neg'}`}>
+                                <td className={`num mono ${p.float_pnl >= 0 ? 'text-up' : 'text-down'}`}>
                                   {p.float_pnl >= 0 ? '+' : ''}¥{p.float_pnl.toFixed(1)}
                                 </td>
                                 <td className="num mono">{p.weight_pct.toFixed(2)}%</td>
@@ -1765,7 +1765,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               </div>
                               <div style={{ textAlign: 'right' }}>
                                 <span>浮动盈亏</span>
-                                <strong className={p.float_pnl >= 0 ? 'text-pos' : 'text-neg'}>
+                                <strong className={p.float_pnl >= 0 ? 'text-up' : 'text-down'}>
                                   {p.float_pnl >= 0 ? '+' : ''}¥{p.float_pnl.toFixed(1)}
                                 </strong>
                               </div>
@@ -1828,12 +1828,12 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                   <td className="mono">{t.date}</td>
                                   <td><strong>{t.name}</strong> <span className="mono text-muted">{t.code}</span></td>
                                   <td>
-                                    <span className={`badge ${t.side === '买' ? 'badge-running' : 'badge-cancelled'}`}>{t.side}</span>
+                                    <span className={`badge ${t.side === '买' ? 'badge-buy' : 'badge-sell'}`}>{t.side}</span>
                                   </td>
                                   <td className="num mono">{t.shares}</td>
                                   <td className="num mono">{t.price.toFixed(3)}</td>
                                   <td className="num mono">¥{Math.abs(t.amount).toLocaleString()}</td>
-                                  <td className={`num mono ${t.realized_pnl > 0 ? 'text-pos' : t.realized_pnl < 0 ? 'text-neg' : 'text-muted'}`}>
+                                  <td className={`num mono ${t.realized_pnl > 0 ? 'text-up' : t.realized_pnl < 0 ? 'text-down' : 'text-muted'}`}>
                                     {t.realized_pnl !== 0 ? `${t.realized_pnl > 0 ? '+' : ''}${t.realized_pnl.toFixed(1)}` : '—'}
                                   </td>
                                   <td className="num mono text-muted">¥{t.fee.toFixed(2)}</td>
@@ -1849,7 +1849,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                             <div key={`${t.date}-${t.code}-${idx}`} className="mobile-fin-card">
                               <div className="mfc-top">
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                  <span className={`badge ${t.side === '买' ? 'badge-running' : 'badge-cancelled'}`}>
+                                  <span className={`badge ${t.side === '买' ? 'badge-buy' : 'badge-sell'}`}>
                                     {t.side}
                                   </span>
                                   <strong>{t.name}</strong>
@@ -1868,7 +1868,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                 </div>
                                 <div style={{ textAlign: 'right' }}>
                                   <span>平仓盈亏</span>
-                                  <strong className={t.realized_pnl > 0 ? 'text-pos' : t.realized_pnl < 0 ? 'text-neg' : 'text-muted'}>
+                                  <strong className={t.realized_pnl > 0 ? 'text-up' : t.realized_pnl < 0 ? 'text-down' : 'text-muted'}>
                                     {t.realized_pnl !== 0 ? `${t.realized_pnl > 0 ? '+' : ''}¥${t.realized_pnl.toFixed(1)}` : '—'}
                                   </strong>
                                 </div>
@@ -1913,7 +1913,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                       <div className="kpi-grid">
                         <div className="kpi-card">
                           <div className="kpi-label">DIFF // 终点收益差</div>
-                          <div className={`kpi-value mono ${reconcileFailed ? 'text-neg' : toneClass(recDiffPp)}`}>
+                          <div className={`kpi-value mono ${reconcileFailed ? 'text-err' : Math.abs(recDiffPp ?? 0) <= 1 ? 'text-ok' : 'text-warn'}`}>
                             {recDiffPp !== null && recDiffPp !== undefined
                               ? `${recDiffPp >= 0 ? '+' : ''}${recDiffPp.toFixed(2)} pp`
                               : '—'}
@@ -1927,7 +1927,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
 
                         <div className="kpi-card">
                           <div className="kpi-label">CORR // 日收益相关</div>
-                          <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-pos' : 'text-warn'}`}>
+                          <div className={`kpi-value mono ${(run.reconcile.curve?.daily_return_corr ?? 0) >= 0.99 ? 'text-ok' : 'text-warn'}`}>
                             {run.reconcile.curve?.daily_return_corr?.toFixed(4) ?? '—'}
                           </div>
                           <div className="kpi-sub mono">
@@ -1952,8 +1952,8 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               run.reconcile.transactions?.qty_match_rate === undefined
                                 ? 'text-muted'
                                 : run.reconcile.transactions.qty_match_rate === 100
-                                  ? 'text-pos'
-                                  : 'text-neg'
+                                  ? 'text-ok'
+                                  : 'text-err'
                             }`}
                           >
                             {run.reconcile.transactions?.qty_match_rate !== undefined
@@ -1989,7 +1989,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                           <div className="kpi-label">COV // 日历·信号覆盖</div>
                           <div
                             className={`kpi-value mono ${
-                              run.reconcile.curve?.calendar_match === false ? 'text-neg' : 'text-pos'
+                              run.reconcile.curve?.calendar_match === false ? 'text-err' : 'text-ok'
                             }`}
                             style={{ fontSize: isMobile ? 15.5 : 19 }}
                           >
@@ -2026,7 +2026,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                               {signalReconcileRows.channels.map((ch) => (
                                 <div key={ch.key} className="kpi-card" style={{ padding: '10px 12px' }}>
                                   <div className="kpi-label">{ch.label}</div>
-                                  <div className={`kpi-value mono ${ch.perfect ? 'text-pos' : 'text-warn'}`} style={{ fontSize: 16 }}>
+                                  <div className={`kpi-value mono ${ch.perfect ? 'text-ok' : 'text-warn'}`} style={{ fontSize: 16 }}>
                                     {ch.matchText}
                                   </div>
                                 </div>
@@ -2065,7 +2065,7 @@ export function JobDetailView({ item, runner, onBack, onClone, onCancel }: JobDe
                                           <td>{m.channel}</td>
                                           <td className="num mono">{String(m.local ?? '—')}</td>
                                           <td className="num mono">{String(m.ref ?? '—')}</td>
-                                          <td className={`num mono ${delta !== null ? 'text-neg' : 'text-muted'}`}>
+                                          <td className={`num mono ${delta !== null ? 'text-err' : 'text-muted'}`}>
                                             {delta !== null ? `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}` : '—'}
                                           </td>
                                         </tr>

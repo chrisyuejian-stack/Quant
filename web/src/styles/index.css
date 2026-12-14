@@ -20,13 +20,33 @@
   --brand-soft: rgba(14, 165, 233, 0.14);
   --brand-border: rgba(56, 189, 248, 0.36);
 
-  --pos: #34d399;
-  --pos-bg: rgba(16, 185, 129, 0.13);
-  --pos-border: rgba(52, 211, 153, 0.34);
+  /* 金融涨跌（A 股习惯：红涨绿跌） */
+  --mkt-up: #ff6b7a;
+  --mkt-up-bg: rgba(255, 90, 110, 0.14);
+  --mkt-up-border: rgba(255, 107, 122, 0.36);
 
-  --neg: #fb7185;
-  --neg-bg: rgba(244, 63, 94, 0.13);
-  --neg-border: rgba(251, 113, 133, 0.36);
+  --mkt-down: #2ebd85;
+  --mkt-down-bg: rgba(46, 189, 133, 0.14);
+  --mkt-down-border: rgba(46, 189, 133, 0.36);
+  --mkt-flat: var(--text-secondary);
+
+  /* 系统与运维状态（与涨跌严格解耦：绿=正常/通过，红=异常/失败） */
+  --state-ok: #34d399;
+  --state-ok-bg: rgba(16, 185, 129, 0.13);
+  --state-ok-border: rgba(52, 211, 153, 0.34);
+
+  --state-error: #fb7185;
+  --state-error-bg: rgba(244, 63, 94, 0.13);
+  --state-error-border: rgba(251, 113, 133, 0.36);
+
+  /* 交易方向（买入红 / 卖出蓝，与涨跌色解耦） */
+  --trade-buy: #ff6b7a;
+  --trade-buy-bg: rgba(255, 90, 110, 0.14);
+  --trade-buy-border: rgba(255, 107, 122, 0.36);
+
+  --trade-sell: #38bdf8;
+  --trade-sell-bg: rgba(56, 189, 248, 0.14);
+  --trade-sell-border: rgba(56, 189, 248, 0.36);
 
   --warn: #fbbf24;
   --warn-bg: rgba(245, 158, 11, 0.13);
@@ -242,7 +262,7 @@ body {
 }
 
 .dot.online {
-  background: #34d399;
+  background: var(--state-ok);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
 }
 
@@ -253,7 +273,7 @@ body {
 }
 
 .dot.offline {
-  background: #fb7185;
+  background: var(--state-error);
 }
 
 @keyframes pulse {
@@ -400,14 +420,14 @@ body {
 }
 
 .btn-danger {
-  background: var(--neg-bg);
-  border-color: var(--neg-border);
-  color: var(--neg);
+  background: var(--state-error-bg);
+  border-color: var(--state-error-border);
+  color: var(--state-error);
 }
 
 .btn-danger:hover:not(:disabled) {
   background: rgba(244, 63, 94, 0.22);
-  border-color: #fb7185;
+  border-color: var(--state-error);
 }
 
 .btn-sm {
@@ -426,9 +446,9 @@ body {
 }
 
 .error-banner {
-  background: var(--neg-bg);
-  border-bottom: 1px solid var(--neg-border);
-  color: var(--neg);
+  background: var(--state-error-bg);
+  border-bottom: 1px solid var(--state-error-border);
+  color: var(--state-error);
   font-size: 12px;
   font-weight: 500;
   padding: 6px 16px;
@@ -544,9 +564,9 @@ body {
 }
 
 .alert-danger {
-  background: var(--neg-bg);
-  border: 1px solid var(--neg-border);
-  color: var(--neg);
+  background: var(--state-error-bg);
+  border: 1px solid var(--state-error-border);
+  color: var(--state-error);
 }
 
 .alert-warn {
@@ -556,9 +576,9 @@ body {
 }
 
 .alert-success {
-  background: var(--pos-bg);
-  border: 1px solid var(--pos-border);
-  color: var(--pos);
+  background: var(--state-ok-bg);
+  border: 1px solid var(--state-ok-border);
+  color: var(--state-ok);
 }
 
 .alert-info {
@@ -605,8 +625,13 @@ body {
   margin-top: 3px;
 }
 
-.text-pos { color: var(--pos); }
-.text-neg { color: var(--neg); }
+/* 金融涨跌文字（A 股：红涨绿跌） */
+.text-up { color: var(--mkt-up); }
+.text-down { color: var(--mkt-down); }
+.text-flat { color: var(--mkt-flat); }
+/* 系统状态文字（绿=正常，红=异常） */
+.text-ok { color: var(--state-ok); }
+.text-err { color: var(--state-error); }
 .text-warn { color: var(--warn); }
 .text-brand { color: var(--brand-bright); }
 .text-muted { color: var(--text-muted); }
@@ -645,21 +670,47 @@ body {
 }
 
 .badge-done {
-  background: var(--pos-bg);
-  border-color: var(--pos-border);
-  color: var(--pos);
+  background: var(--state-ok-bg);
+  border-color: var(--state-ok-border);
+  color: var(--state-ok);
 }
 
 .badge-failed {
-  background: var(--neg-bg);
-  border-color: var(--neg-border);
-  color: var(--neg);
+  background: var(--state-error-bg);
+  border-color: var(--state-error-border);
+  color: var(--state-error);
 }
 
 .badge-cancelled {
   background: var(--warn-bg);
   border-color: var(--warn-border);
   color: var(--warn);
+}
+
+/* 交易方向徽章（买入红 / 卖出蓝） */
+.badge-buy {
+  background: var(--trade-buy-bg);
+  border-color: var(--trade-buy-border);
+  color: var(--trade-buy);
+}
+
+.badge-sell {
+  background: var(--trade-sell-bg);
+  border-color: var(--trade-sell-border);
+  color: var(--trade-sell);
+}
+
+/* 牛熊市阶段徽章（牛=红 / 熊=绿） */
+.badge-bull {
+  background: var(--mkt-up-bg);
+  border-color: var(--mkt-up-border);
+  color: var(--mkt-up);
+}
+
+.badge-bear {
+  background: var(--mkt-down-bg);
+  border-color: var(--mkt-down-border);
+  color: var(--mkt-down);
 }
 
 /* Live Banner Card */
@@ -2351,9 +2402,9 @@ body,
 }
 
 .compare-slot-mini-btn.is-del:hover {
-  color: var(--neg);
-  border-color: var(--neg-border);
-  background: var(--neg-bg);
+  color: var(--state-error);
+  border-color: var(--state-error-border);
+  background: var(--state-error-bg);
 }
 
 .compare-slot-name {

@@ -1122,6 +1122,7 @@ def run_once(
     local_queue_dir: str = '',
     sync_github: bool = True,
     defer_git_push: bool = False,
+    startup_fp: Optional[Tuple[str, ...]] = None,
 ):
     data_summary = _get_data_summary(data_dir)
     code_sha = _current_code_sha()
@@ -1166,6 +1167,16 @@ def run_once(
             maybe_auto_refresh_local_hub(state_file=state_file, repo_root=REPO_ROOT)
             # Flush any locally committed results from a prior transient GitHub outage or reconcile
             push_results_branch(results_branch)
+            # CRITICAL: if engine/ or runner/ changed on main, return BEFORE executing queued jobs
+            # so main() immediately os.execv()s and loads the fresh engine modules!
+            if startup_fp is not None and os.environ.get('RUNNER_AUTO_SELF_RESTART', '1').strip() != '0':
+                cur_fp = _runner_code_fingerprint()
+                if any(startup_fp) and any(cur_fp) and cur_fp != startup_fp and _runner_sources_compile_ok():
+                    print(
+                        f'[{now_iso()}] 🔄 检测到 engine/runner 源码已更新，优先热重启后再执行新队列...',
+                        flush=True,
+                    )
+                    return 'restart_required'
         except Exception as e:
             print(f'[GIT WARN] 本轮 GitHub 同步跳过（心跳与本地队列不受影响）: {e}', flush=True)
 
@@ -1277,15 +1288,22 @@ def run_once(
         hb_daemon.pulse_once()
 
 
-def _runner_code_fingerprint(repo_root: str = REPO_ROOT) -> Tuple[str, str]:
+def _runner_code_fingerprint(repo_root: str = REPO_ROOT) -> Tuple[str, str, str]:
     return (
         _git_object_sha('HEAD:runner/mac_runner.py', repo_root=repo_root),
         _git_object_sha('HEAD:runner/cf_client.py', repo_root=repo_root),
+        _git_object_sha('HEAD:engine', repo_root=repo_root),
     )
 
 
 def _runner_sources_compile_ok(repo_root: str = REPO_ROOT) -> bool:
-    for rel in ('runner/mac_runner.py', 'runner/cf_client.py'):
+    for rel in (
+        'runner/mac_runner.py',
+        'runner/cf_client.py',
+        'engine/data_store.py',
+        'engine/jq_compat.py',
+        'engine/backtester.py',
+    ):
         full = os.path.join(repo_root, rel)
         if not os.path.isfile(full):
             return False
@@ -1355,7 +1373,7 @@ def main():
                 now_m = time.monotonic()
                 do_git = (now_m - last_git_sync) >= git_every
                 try:
-                    run_once(
+                    res = run_once(
                         args.watch_branch,
                         args.results_branch,
                         args.data_dir,
@@ -1365,19 +1383,22 @@ def main():
                         local_queue_dir=local_queue_dir,
                         sync_github=do_git,
                         defer_git_push=True,
+                        startup_fp=startup_fp,
                     )
                     if do_git:
                         last_git_sync = time.monotonic()
-                        if os.environ.get('RUNNER_AUTO_SELF_RESTART', '1').strip() != '0':
-                            cur_fp = _runner_code_fingerprint()
-                            if any(startup_fp) and any(cur_fp) and cur_fp != startup_fp:
-                                if _runner_sources_compile_ok():
-                                    print(
-                                        f'[{now_iso()}] 🔄 检测到 runner 源码更新 ({startup_fp[0][:8]}->{cur_fp[0][:8]})，空闲热重启加载新版本...',
-                                        flush=True,
-                                    )
-                                    need_self_exec = True
-                                    break
+                    if (do_git or res == 'restart_required') and os.environ.get('RUNNER_AUTO_SELF_RESTART', '1').strip() != '0':
+                        cur_fp = _runner_code_fingerprint()
+                        if any(startup_fp) and any(cur_fp) and cur_fp != startup_fp:
+                            if _runner_sources_compile_ok():
+                                print(
+                                    f'[{now_iso()}] 🔄 检测到 runner/engine 源码更新 '
+                                    f'(runner={startup_fp[0][:8]}->{cur_fp[0][:8]}, '
+                                    f'engine={startup_fp[2][:8]}->{cur_fp[2][:8]})，热重启加载新版本...',
+                                    flush=True,
+                                )
+                                need_self_exec = True
+                                break
                 except Exception as e:
                     print(f'[RUNNER ERROR] {e}\n{traceback.format_exc()}', flush=True)
                 time.sleep(poll_every)

@@ -447,10 +447,36 @@ class DataStore:
         else:
             self.conbond_median_df = pd.DataFrame()
 
+        def _canon_cb_codes(df: pd.DataFrame) -> pd.Series:
+            raw = df['code'].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
+            exch = df['exchange_code'].astype(str).str.strip().str.upper() if 'exchange_code' in df.columns else pd.Series('', index=df.index)
+            out = []
+            for c, ex in zip(raw.tolist(), exch.tolist()):
+                if not c or c.lower() == 'nan':
+                    out.append('')
+                elif '.' in c:
+                    if c.endswith('.SH'):
+                        out.append(c[:-3] + '.XSHG')
+                    elif c.endswith('.SZ'):
+                        out.append(c[:-3] + '.XSHE')
+                    else:
+                        out.append(c)
+                elif ex in ('XSHG', 'XSHE'):
+                    out.append(f'{c}.{ex}')
+                elif ex in ('SH', 'SSE'):
+                    out.append(f'{c}.XSHG')
+                elif ex in ('SZ', 'SZSE'):
+                    out.append(f'{c}.XSHE')
+                elif len(c) == 6 and c.isdigit():
+                    out.append(f'{c}.XSHG' if c.startswith(('11', '13')) else (f'{c}.XSHE' if c.startswith('12') else c))
+                else:
+                    out.append(c)
+            return pd.Series(out, index=df.index, dtype=str)
+
         p = self._find_file('conbond_basic_info')
         self.conbond_basic_df = _read_table(p) if p else pd.DataFrame()
         if not self.conbond_basic_df.empty and 'code' in self.conbond_basic_df.columns:
-            self.conbond_basic_df['code'] = self.conbond_basic_df['code'].astype(str)
+            self.conbond_basic_df['code'] = _canon_cb_codes(self.conbond_basic_df)
             name_col = next((c for c in ('short_name', 'display_name', 'bond_name', 'name') if c in self.conbond_basic_df.columns), None)
             for _, r in self.conbond_basic_df.iterrows():
                 c_code = str(r['code'])
@@ -474,7 +500,7 @@ class DataStore:
             if 'date' in self.conbond_convert_df.columns:
                 self.conbond_convert_df['date'] = self.conbond_convert_df['date'].astype(str).str.slice(0, 10)
                 if 'code' in self.conbond_convert_df.columns:
-                    self.conbond_convert_df['code'] = self.conbond_convert_df['code'].astype(str)
+                    self.conbond_convert_df['code'] = _canon_cb_codes(self.conbond_convert_df)
                 self.conbond_convert_by_date = {
                     str(d): g.reset_index(drop=True)
                     for d, g in self.conbond_convert_df.groupby('date', sort=False)
@@ -489,17 +515,23 @@ class DataStore:
             if 'date' in self.conbond_price_df.columns:
                 self.conbond_price_df['date'] = self.conbond_price_df['date'].astype(str).str.slice(0, 10)
             if 'code' in self.conbond_price_df.columns:
-                self.conbond_price_df['code'] = self.conbond_price_df['code'].astype(str)
-                for c_code in self.conbond_price_df['code'].unique():
-                    if c_code and c_code not in self.sec_info:
-                        self.sec_info[c_code] = {
-                            'code': c_code,
-                            'display_name': c_code,
-                            'name': c_code,
-                            'start_date': '',
-                            'end_date': '',
-                            'type': 'bond',
-                        }
+                self.conbond_price_df['code'] = _canon_cb_codes(self.conbond_price_df)
+                name_col = next((c for c in ('name', 'short_name', 'display_name') if c in self.conbond_price_df.columns), None)
+                if name_col:
+                    for c_code, dn in self.conbond_price_df[['code', name_col]].drop_duplicates('code').itertuples(index=False):
+                        if c_code and c_code not in self.sec_info:
+                            disp = str(dn) if pd.notna(dn) else c_code
+                            self.sec_info[c_code] = {
+                                'code': c_code, 'display_name': disp, 'name': disp,
+                                'start_date': '', 'end_date': '', 'type': 'bond',
+                            }
+                else:
+                    for c_code in self.conbond_price_df['code'].unique():
+                        if c_code and c_code not in self.sec_info:
+                            self.sec_info[c_code] = {
+                                'code': c_code, 'display_name': c_code, 'name': c_code,
+                                'start_date': '', 'end_date': '', 'type': 'bond',
+                            }
             if 'date' in self.conbond_price_df.columns:
                 self.conbond_price_by_date = {
                     str(d): g.reset_index(drop=True)
@@ -633,6 +665,8 @@ class DataStore:
         all_src = px_files + factor_files + manifest_files + [x for x in (sec_f, sec_p3, cb_px_file) if x]
         meta_p = os.path.join(self.cache_dir, 'px_meta.pkl')
         sig = self._cache_signature(all_src)
+        if cb_px_file:
+            sig = f'{sig}|cb_canon_v2'
 
         if os.path.isfile(meta_p):
             try:
@@ -742,13 +776,23 @@ class DataStore:
                         if col not in cbdf.columns:
                             cbdf[col] = cbdf['close']
                         else:
-                            cbdf[col] = pd.to_numeric(cbdf[col], errors='coerce').fillna(cbdf['close'])
-                    if 'volume' not in cbdf.columns:
-                        cbdf['volume'] = pd.to_numeric(cbdf['money'], errors='coerce').fillna(0.0) if 'money' in cbdf.columns else 0.0
-                    if 'money' not in cbdf.columns:
+                            vals = pd.to_numeric(cbdf[col], errors='coerce')
+                            cbdf[col] = vals.where(vals > 0).fillna(cbdf['close'])
+                    has_vol = 'volume' in cbdf.columns
+                    has_mny = 'money' in cbdf.columns
+                    if has_vol:
+                        cbdf['volume'] = pd.to_numeric(cbdf['volume'], errors='coerce').fillna(0.0)
+                    else:
+                        cbdf['volume'] = pd.to_numeric(cbdf['money'], errors='coerce').fillna(0.0) if has_mny else 0.0
+                    if has_mny:
+                        cbdf['money'] = pd.to_numeric(cbdf['money'], errors='coerce').fillna(0.0)
+                    else:
                         cbdf['money'] = 0.0
                     cbdf['factor'] = 1.0
-                    cbdf['paused'] = 0.0
+                    if has_vol or has_mny:
+                        cbdf['paused'] = ((cbdf['volume'] <= 0.0) & (cbdf['money'] <= 0.0)).astype(float)
+                    else:
+                        cbdf['paused'] = 0.0
                     cbdf['high_limit'] = np.nan
                     cbdf['low_limit'] = np.nan
                     for opt_col in PRICE_FIELDS:

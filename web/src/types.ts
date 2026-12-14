@@ -696,6 +696,135 @@ export interface PaperUpdateRequest {
   params?: Record<string, unknown>;
 }
 
+export type MarketPhase =
+  | 'pre_open'
+  | 'auction'
+  | 'trading'
+  | 'lunch'
+  | 'closed'
+  | 'non_trading_day';
+
+export type HoldingIntradayStatus =
+  | 'normal'
+  | 'halted_or_no_trade'
+  | 'stale'
+  | 'missing';
+
+export interface TodayIndexPoint {
+  key: string;
+  code: string;
+  name: string;
+  group: 'equity' | 'bond' | 'commodity' | 'qdii';
+  default_visible: boolean;
+  prev_close: number;
+  last: number;
+  chg_pct: number;
+  amount_yi: number | null;
+  last_minute: string | null;
+  pct: Array<number | null>;
+  spark: number[];
+}
+
+export interface TodayHoldingItem {
+  code: string;
+  name: string;
+  bucket: string;
+  is_qdii: boolean;
+  shares_sod: number;
+  prev_close: number;
+  last: number;
+  chg_pct: number;
+  weight_pct: number;
+  contrib_pp: number;
+  contrib_yuan: number;
+  pnl_pct: number | null;
+  status: HoldingIntradayStatus;
+  last_minute: string | null;
+  spark: number[];
+}
+
+export interface TodayBucketContrib {
+  bucket: string;
+  weight_pct: number;
+  contrib_pp: number;
+  contrib_yuan: number;
+}
+
+export interface TodayPortfolioSeries {
+  portfolio_id: string;
+  name: string;
+  strategy: string;
+  strategy_version: string;
+  benchmark: string;
+  basis: {
+    holdings_as_of: string | null;
+    mode: 'prev_close_holdings' | 'preview_adjusted' | 'reconstructed_from_trades';
+    rebalance_today: boolean;
+    cash_prev: number;
+    cash_now: number;
+    prev_value: number;
+    settled_daily_return_pct: number | null;
+    eod_reconcile_diff_pp: number | null;
+    weighted_premium_pct: number | null;
+    next_preview_order_count: number;
+    next_preview_date: string | null;
+    next_preview_stage: string | null;
+  };
+  pct: Array<number | null>;
+  pct_pre_rebalance?: Array<number | null>;
+  last_pct: number;
+  last_value: number;
+  intraday_pnl: number;
+  high_pct: number | null;
+  high_minute: string | null;
+  low_pct: number | null;
+  low_minute: string | null;
+  coverage_pct: number;
+  holdings: TodayHoldingItem[];
+  bucket_contribs: TodayBucketContrib[];
+  rebalance_orders_today: Array<{ side: 'buy' | 'sell'; code: string; name: string; shares: number }>;
+  warnings: string[];
+}
+
+export interface SectorPulseItem {
+  code: string;
+  name: string;
+  price: number;
+  prev_close: number;
+  chg_pct: number;
+  amount_yi: number;
+  held_by: string[];
+}
+
+export interface TodayMarketResponse {
+  server_time: string;
+  bjt_time: string;
+  session_date: string;
+  phase: MarketPhase;
+  source: {
+    primary: 'tencent' | 'sina' | 'mixed';
+    degraded: boolean;
+    errors: string[];
+  };
+  minutes: string[];
+  indices: TodayIndexPoint[];
+  sectors: SectorPulseItem[];
+  portfolios: TodayPortfolioSeries[];
+  extra_series: Record<
+    string,
+    {
+      code: string;
+      name: string;
+      prev_close: number;
+      last: number;
+      chg_pct: number;
+      pct: Array<number | null>;
+    }
+  >;
+  stale: boolean;
+  notes: string[];
+}
+
 
 
 

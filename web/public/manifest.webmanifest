@@ -51,6 +51,12 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
+      "name": "今日市场实时分时",
+      "short_name": "今日市场",
+      "url": "/?view=today",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "A/B 多任务对比",
       "short_name": "A/B 对比",
       "url": "/?view=compare",

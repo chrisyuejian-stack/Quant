@@ -1,0 +1,13 @@
+{
+  "name": "高弹性主题/成长 ETF 进攻桶 v1 (课题009 方案二)",
+  "category": "theme_growth_sleeve",
+  "description": "面向 80/20 分账的纯 A 股主题成长 ETF 高弹性动量轮动（零个股/零REITs/stagger无相位运气/闲置仅停短融）",
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params": [
+    {"key": "top_k", "label": "主题持股数", "type": "number", "default": 3, "min": 2, "max": 4, "step": 1},
+    {"key": "port_vol_cap", "label": "组合目标波动上限(0=不封顶)", "type": "number", "default": 0.22, "min": 0.0, "max": 0.35, "step": 0.02},
+    {"key": "mkt_bear_cap", "label": "熊市大盘仓位上限", "type": "number", "default": 0.50, "min": 0.30, "max": 1.0, "step": 0.10},
+    {"key": "rebal_schedule", "label": "调仓节奏", "type": "select", "default": "stagger_50_50", "options": ["stagger_50_50", "weekly_hysteresis"]}
+  ]
+}

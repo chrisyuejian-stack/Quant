@@ -1,0 +1,13 @@
+{
+  "name": "可转债个券双低轮动 v1 (课题010)",
+  "category": "conbond_double_low",
+  "description": "A股可转债个券双低轮动（10张/手 T+0 零印花税、到期/强赎/违约防雷、排名缓冲控换手）",
+  "benchmark": "000832.XSHG",
+  "price_mode": "open",
+  "params": [
+    {"key": "hold_num", "label": "持仓转债只数", "type": "number", "default": 15, "min": 8, "max": 25, "step": 1},
+    {"key": "max_price", "label": "价格上限(防强赎)", "type": "number", "default": 130.0, "min": 115.0, "max": 160.0, "step": 5.0},
+    {"key": "max_premium", "label": "溢价率上限(%)", "type": "number", "default": 60.0, "min": 25.0, "max": 100.0, "step": 5.0},
+    {"key": "score_mode", "label": "双低打分口径", "type": "select", "default": "classic", "options": ["classic", "prem_heavy", "dl_low_px"]}
+  ]
+}

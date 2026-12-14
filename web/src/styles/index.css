@@ -157,6 +157,13 @@ body {
   gap: 10px;
   cursor: pointer;
   min-width: 0;
+  overflow: hidden;
+  flex-shrink: 1;
+}
+
+.brand-text-wrap {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .brand-mark {
@@ -190,6 +197,8 @@ body {
   font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav-tabs {
@@ -200,13 +209,14 @@ body {
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  flex-shrink: 0;
 }
 
 .nav-tab {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  padding: 6px 14px;
+  padding: 6px 13px;
   border-radius: 6px;
   font-size: 12.5px;
   font-weight: 500;
@@ -214,7 +224,15 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s ease;
+}
+
+@media (max-width: 1360px) {
+  .brand-sub {
+    display: none;
+  }
 }
 
 .nav-tab:hover {
@@ -3821,6 +3839,122 @@ body,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==================== MOBILE & IPAD POLISH PASS ==================== */
+/* 1. TopBar compact single-line cascade (after line 289 .runner-label-short) */
+@media (max-width: 1220px) and (min-width: 901px) {
+  .topbar-inner {
+    padding: 8px 14px;
+    gap: 10px;
+  }
+  .nav-tab {
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .runner-label-full {
+    display: none;
+  }
+  .runner-label-short {
+    display: inline;
+  }
+}
+
+/* 2. TodayMarketView hero card overflow containment */
+.today-hero-card {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.today-hero-head {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.today-hero-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.today-hero-head .badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.today-hero-main {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.today-hero-sub,
+.today-hero-range {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+/* 3. PaperView header overflow containment + 5-card balanced KPI grid */
+.paper-control-info {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 280px;
+}
+
+.paper-version-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paper-meta-line {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.5;
+}
+
+.paper-kpi-grid .kpi-sub {
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .paper-kpi-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .paper-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .paper-kpi-grid > .kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 4. MarketRegimeRadar 5-bucket grid (5-in-1-row on iPad/Desktop, 2+2+1full on Phone) */
+.radar-buckets-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .radar-buckets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .radar-buckets-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 
 
 

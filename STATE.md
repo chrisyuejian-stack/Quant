@@ -21,9 +21,10 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与 100% 脱离聚宽的实盘影子模拟盘工作站。
 
 ## 进行中
-- 2026-12-14 [Gemini-Laptop + Grok] **【终端重大升级：全站 A 股红涨绿跌（PR #169）+「今日市场」实时分时页上线】**：
+- 2026-12-14 [Gemini-Laptop + Grok] **【终端重大升级：全站 A 股红涨绿跌（PR #169）+「今日市场」实时分时页上线（PR #170/#171）+ 手机/iPad 全量响应式巡检修复】**：
   - 全站 CSS Token 严格解耦 `--mkt-up/#ff6b7a` / `--mkt-down/#2ebd85`（红涨绿跌）与 `--state-ok/#34d399` / `--state-error/#fb7185`（绿正常/红异常）及 `--trade-buy/#ff6b7a` / `--trade-sell/#38bdf8`，同步修复 `PaperView`/`RealAccountReconciler` 历史未定义类名缺陷；
-  - 新增第 5 一级标签页「今日市场」（`?view=today`，手机 6 格底栏 + PWA shortcut），Worker `GET /api/market/today` 实现服务端 242 分钟合成（267→242 截断、QDII 早盘停牌保护、调仓日预估单推演/收盘反推、Cache API + in-flight 并发合并、10 行业单批快照、本机实盘叠加），完全不依赖 Mac mini 开机。
+  - 新增第 5 一级标签页「今日市场」（`?view=today`，手机 6 格底栏 + PWA shortcut），Worker `GET /api/market/today` 实现服务端 242 分钟合成（267→242 截断、QDII 早盘停牌保护、调仓日预估单推演/收盘反推、Cache API + in-flight 并发合并、10 行业单批快照、本机实盘叠加），Mac mini `local_hub.py` 同步补齐代理路由（PR #171）；
+  - 完成手机（`390×844`）与 iPad（`768×1024` / `820×1180` / `1024×768`）五页面全量真机渲染巡检，修复 6 项实测溢出/重叠/折行/裁切缺陷（TopBar `901–1360px` 紧凑单行、Hero 卡片长版本徽章压缩与防溢出、`PaperView` 头部防溢出与 5 卡均衡网格、`TodayMarketView` iPad 768/820 断点统一与分时图右侧 `15:00` 防裁切、`MarketRegimeRadar` 5 桶均衡排版）。
 - 2026-12-14 [Gemini-Laptop] **【课题 010（可转债个券双低）v1.2 因果排雷盾 7/7 终审结案 → 归档不上实盘】**：排雷工程生效，但近 4 年（`2022–2025`）6/7 变体仍落后 `V1.2.1`、唯一偏强项 `v12_04` 拼装仍降 Sharpe/Calmar 且 `2x` 成本拖累 `-1.97%/年`，已归档不上线。
 - 2026-12-14 [Gemini-Laptop] **【线上终端实盘监控升级（PR #164 & #165 已合并部署）】**：实盘持仓对账差额下单器 + 市场状态一屏人话体检与五大资产桶雷达均已上线（按 User 要求跳过每日推送）。
 - 2026-12-13 [Gemini-Laptop] **【模拟盘运维红灯根治闭环（PR #161 & #162 已合并）】**：`15:10` 收盘门控 + 不可变聚宽底座一键自愈 + 腾讯双域名熔断 + 新浪财经精确乘法复权三层容灾，User 已在 Mac mini 同步验证通过。

@@ -98,14 +98,16 @@ export const DYNAMIC_SLEEVE_PALETTE = [
 export const CHART_COLORS = {
   strategy: '#38bdf8',   // Electric Cyan
   benchmark: '#94a3b8',  // Cool Silver-Slate
-  excess: '#34d399',     // Terminal Emerald
-  reference: '#fbbf24',  // Signal Amber/Gold
-  drawdown: '#fb7185',   // Coral Crimson
+  excess: '#fbbf24',     // Signal Amber/Gold (neutral category for excess line)
+  reference: '#a78bfa',  // Quant Violet
+  up: '#ff6b7a',         // A-share Red Up
+  down: '#2ebd85',       // A-share Green Down
+  drawdown: '#2ebd85',   // A-share Green for drawdown (negative return)
   jqRef: '#f59e0b',      // Amber Gold
   rawSignal: '#64748b',  // Muted Slate
   confSignal: '#38bdf8', // Electric Cyan
   compareRef: '#e2e8f0', // Ice White (for external reference on A/B overlay)
-  compare: ['#38bdf8', '#34d399', '#fbbf24', '#fb7185'] as const,
+  compare: ['#38bdf8', '#fbbf24', '#a78bfa', '#f97316'] as const,
   alloc: {
     '1000ETF': '#0ea5e9',
     主动小盘股: '#10b981',

@@ -24,7 +24,7 @@ function fmtPct(v?: number | null, showPlus = true): string {
 
 function toneClass(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
-  return v >= 0 ? 'text-pos' : 'text-neg';
+  return v >= 0 ? 'text-up' : 'text-down';
 }
 
 function corrCellStyle(val: number | null, mode: 'normal' | 'crisis' | 'delta', isDiag: boolean): React.CSSProperties {
@@ -233,7 +233,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
           data: bins.map((b) => ({
             value: b.count,
             itemStyle: {
-              color: b.negative ? 'rgba(244, 63, 94, 0.78)' : 'rgba(16, 185, 129, 0.78)',
+              color: b.negative ? 'rgba(46, 189, 133, 0.78)' : 'rgba(255, 107, 122, 0.78)',
               borderRadius: [4, 4, 0, 0],
             },
           })),
@@ -317,7 +317,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
         <div className="kpi-grid risk-kpi-grid" style={{ marginTop: 12 }}>
           <div className="kpi-card">
             <div className="kpi-label">任意日入场持1年胜率</div>
-            <div className={`kpi-value mono ${(r1y?.win_rate_pct ?? 0) >= 70 ? 'text-pos' : 'text-warn'}`}>
+            <div className={`kpi-value mono ${(r1y?.win_rate_pct ?? 0) >= 70 ? 'text-brand' : 'text-warn'}`}>
               {r1y?.count ? `${r1y.win_rate_pct?.toFixed(1)}%` : '样本<1年'}
             </div>
             <div className="kpi-sub mono">
@@ -347,7 +347,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
 
           <div className="kpi-card">
             <div className="kpi-label">任意日入场持6个月体验</div>
-            <div className={`kpi-value mono ${(r6m?.win_rate_pct ?? 0) >= 65 ? 'text-pos' : 'text-warn'}`}>
+            <div className={`kpi-value mono ${(r6m?.win_rate_pct ?? 0) >= 65 ? 'text-brand' : 'text-warn'}`}>
               {r6m?.count ? `${r6m.win_rate_pct?.toFixed(1)}%` : '样本<半年'}
             </div>
             <div className="kpi-sub mono">
@@ -400,7 +400,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
                           <span className="text-warn">未修复</span>
                         )}
                       </td>
-                      <td className="num mono text-neg">{ep.depth_pct.toFixed(2)}%</td>
+                      <td className="num mono text-down">{ep.depth_pct.toFixed(2)}%</td>
                       <td className="num mono">
                         {ep.peak_to_trough_days}d / <strong>{ep.underwater_days}d</strong>
                       </td>
@@ -430,7 +430,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
                   <tr key={`${rg.start_date}-${idx}`}>
                     <td className="mono" style={{ fontSize: 12 }}>
                       <span
-                        className={`badge ${rg.kind === 'bull' ? 'badge-done' : 'badge-failed'}`}
+                        className={`badge ${rg.kind === 'bull' ? 'badge-bull' : 'badge-bear'}`}
                         style={{ marginRight: 6, fontSize: 10, padding: '1px 5px' }}
                       >
                         {rg.kind === 'bull' ? '牛' : '熊'}
@@ -440,7 +440,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
                     <td className={`num mono ${toneClass(rg.strategy_pct)}`}>{fmtPct(rg.strategy_pct)}</td>
                     <td className={`num mono ${toneClass(rg.benchmark_pct)}`}>{fmtPct(rg.benchmark_pct)}</td>
                     <td className={`num mono ${toneClass(rg.excess_pct)}`}>{fmtPct(rg.excess_pct)}</td>
-                    <td className="num mono text-neg">{rg.strategy_max_dd_pct.toFixed(2)}%</td>
+                    <td className="num mono text-down">{rg.strategy_max_dd_pct.toFixed(2)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -495,7 +495,7 @@ export function RiskEngineeringPanel({ curve, positions }: RiskEngineeringPanelP
                       </td>
                       <td
                         className={`num mono ${
-                          s.risk_contrib_pct >= 45 ? 'text-warn' : s.risk_contrib_pct < 0 ? 'text-pos' : ''
+                          s.risk_contrib_pct >= 45 ? 'text-warn' : s.risk_contrib_pct < 0 ? 'text-brand' : ''
                         }`}
                       >
                         <strong>{s.risk_contrib_pct.toFixed(1)}%</strong>

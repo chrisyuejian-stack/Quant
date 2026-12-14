@@ -372,7 +372,7 @@ export function RealAccountReconciler({
                 实盘总资产 {fmtMoney(result.totalEquity)}
               </span>
               <span
-                className={`badge mono ${result.oneWayDriftPct > 5 ? 'status-failed' : 'status-done'}`}
+                className={`badge mono ${result.oneWayDriftPct > 5 ? 'badge-failed' : 'badge-done'}`}
                 style={{ fontSize: 10.5 }}
               >
                 单边偏离 {result.oneWayDriftPct.toFixed(1)}%
@@ -731,9 +731,9 @@ export function RealAccountReconciler({
                 <div className="metric-card" style={{ padding: '8px 10px' }}>
                   <div className="text-muted" style={{ fontSize: 10.5 }}>预计先卖出 / 后买入</div>
                   <div className="mono" style={{ fontSize: 13, fontWeight: 600 }}>
-                    <span style={{ color: '#f87171' }}>卖 {fmtMoney(result.estSellTotal)}</span>
+                    <span style={{ color: 'var(--trade-sell)' }}>卖 {fmtMoney(result.estSellTotal)}</span>
                   </div>
-                  <div className="mono" style={{ fontSize: 11.5, color: '#34d399' }}>
+                  <div className="mono" style={{ fontSize: 11.5, color: 'var(--trade-buy)' }}>
                     买 {fmtMoney(result.estBuyTotal)}
                   </div>
                 </div>
@@ -877,9 +877,9 @@ export function RealAccountReconciler({
                       {displayedRows.map((r) => {
                         const badgeColor =
                           r.action === 'sell'
-                            ? '#f87171'
+                            ? 'var(--trade-sell)'
                             : r.action === 'buy'
-                              ? '#34d399'
+                              ? 'var(--trade-buy)'
                               : r.action === 'missing_price'
                                 ? '#fbbf24'
                                 : '#94a3b8';
@@ -906,9 +906,9 @@ export function RealAccountReconciler({
                                   color: badgeColor,
                                   background:
                                     r.action === 'sell'
-                                      ? 'rgba(239, 68, 68, 0.14)'
+                                      ? 'var(--trade-sell-bg)'
                                       : r.action === 'buy'
-                                        ? 'rgba(16, 185, 129, 0.14)'
+                                        ? 'var(--trade-buy-bg)'
                                         : 'rgba(148, 163, 184, 0.12)',
                                 }}
                               >

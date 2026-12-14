@@ -52,7 +52,7 @@ function fmtPct(v?: number | null): string {
 
 function toneClass(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
-  return v >= 0 ? 'text-pos' : 'text-neg';
+  return v >= 0 ? 'text-up' : 'text-down';
 }
 
 export function JobsView({
@@ -148,7 +148,7 @@ export function JobsView({
                 <span className="mono" style={{ fontSize: 12.5 }}>
                   收益 <strong className={toneClass(active.live.strategy_ret_pct)}>{fmtPct(active.live.strategy_ret_pct)}</strong>
                   {' · '}
-                  回撤 <strong className="text-neg">{active.live.max_dd_pct.toFixed(2)}%</strong>
+                  回撤 <strong className="text-down">{active.live.max_dd_pct.toFixed(2)}%</strong>
                 </span>
               )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => onSelectJob(active.job.job_id)}>
@@ -198,12 +198,12 @@ export function JobsView({
         </div>
         <div className="kpi-card">
           <div className="kpi-label">DONE // 已完成</div>
-          <div className="kpi-value mono text-pos">{stats.done}</div>
+          <div className="kpi-value mono text-ok">{stats.done}</div>
           <div className="kpi-sub">产物托管于 R2</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">FAIL // 失败数</div>
-          <div className={`kpi-value mono ${stats.failed > 0 ? 'text-neg' : ''}`}>{stats.failed}</div>
+          <div className={`kpi-value mono ${stats.failed > 0 ? 'text-err' : ''}`}>{stats.failed}</div>
           <div className="kpi-sub">点进详情查日志</div>
         </div>
       </div>
@@ -459,7 +459,7 @@ export function JobsView({
                     <td className={`num mono ${toneClass(run?.excess_return_pct)}`} style={{ whiteSpace: 'nowrap' }}>
                       {fmtPct(run?.excess_return_pct)}
                     </td>
-                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`} style={{ whiteSpace: 'nowrap' }}>
+                    <td className={`num mono ${run?.max_drawdown_pct != null ? 'text-down' : 'text-muted'}`} style={{ whiteSpace: 'nowrap' }}>
                       {run?.max_drawdown_pct !== undefined && run?.max_drawdown_pct !== null
                         ? `${run.max_drawdown_pct.toFixed(2)}%`
                         : '—'}
@@ -595,7 +595,7 @@ export function JobsView({
                   </div>
                   <div>
                     <div className="kpi-label">最大回撤</div>
-                    <div className={`mono mobile-metric-val ${run?.max_drawdown_pct != null ? 'text-neg' : 'text-muted'}`}>
+                    <div className={`mono mobile-metric-val ${run?.max_drawdown_pct != null ? 'text-down' : 'text-muted'}`}>
                       {run?.max_drawdown_pct != null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                     </div>
                   </div>

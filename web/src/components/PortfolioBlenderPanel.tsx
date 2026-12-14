@@ -36,7 +36,7 @@ function fmtPct(v?: number | null): string {
 
 function toneClass(v?: number | null): string {
   if (v === null || v === undefined || Number.isNaN(v)) return 'text-muted';
-  return v >= 0 ? 'text-pos' : 'text-neg';
+  return v >= 0 ? 'text-up' : 'text-down';
 }
 
 export function PortfolioBlenderPanel({ items, dates, curves }: PortfolioBlenderPanelProps) {
@@ -354,8 +354,8 @@ export function PortfolioBlenderPanel({ items, dates, curves }: PortfolioBlender
 
         <div className="kpi-card">
           <div className="kpi-label">★ 母组合最大回撤</div>
-          <div className="kpi-value mono text-neg">{m.max_drawdown_pct.toFixed(2)}%</div>
-          <div className={`kpi-sub mono ${m.dd_compression_pp >= 0 ? 'text-pos' : 'text-warn'}`}>
+          <div className="kpi-value mono text-down">{m.max_drawdown_pct.toFixed(2)}%</div>
+          <div className={`kpi-sub mono ${m.dd_compression_pp >= 0 ? 'text-brand' : 'text-warn'}`}>
             回撤压缩 {m.dd_compression_pp >= 0 ? '+' : ''}
             {m.dd_compression_pp.toFixed(2)} pp
           </div>
@@ -364,7 +364,7 @@ export function PortfolioBlenderPanel({ items, dates, curves }: PortfolioBlender
         <div className="kpi-card">
           <div className="kpi-label">★ 母组合夏普 (rf=4%)</div>
           <div className="kpi-value mono">{m.sharpe_rf04.toFixed(3)}</div>
-          <div className={`kpi-sub mono ${m.sharpe_lift >= 0 ? 'text-pos' : 'text-warn'}`}>
+          <div className={`kpi-sub mono ${m.sharpe_lift >= 0 ? 'text-brand' : 'text-warn'}`}>
             分散增益 {m.sharpe_lift >= 0 ? '+' : ''}
             {m.sharpe_lift.toFixed(3)}
           </div>
@@ -412,7 +412,7 @@ export function PortfolioBlenderPanel({ items, dates, curves }: PortfolioBlender
                     <strong>{c.weight_pct.toFixed(1)}%</strong>
                   </td>
                   <td className={`num mono ${toneClass(c.total_return_pct)}`}>{fmtPct(c.total_return_pct)}</td>
-                  <td className="num mono text-neg">{c.max_drawdown_pct.toFixed(2)}%</td>
+                  <td className="num mono text-down">{c.max_drawdown_pct.toFixed(2)}%</td>
                   <td className="num mono">{c.ann_vol_pct.toFixed(1)}%</td>
                   <td className={`num mono ${toneClass(c.return_contrib_pct)}`}>{fmtPct(c.return_contrib_pct)}</td>
                   <td className="num mono">

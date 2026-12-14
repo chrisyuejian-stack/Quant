@@ -113,25 +113,39 @@ function formatMetric(val: number | null, key: SweepMetricKey): string {
   return `${Math.round(val)}`;
 }
 
-function heatCellStyle(val: number | null, minV: number, maxV: number, higherIsBetter: boolean): React.CSSProperties {
+function heatCellStyle(
+  val: number | null,
+  minV: number,
+  maxV: number,
+  higherIsBetter: boolean,
+  isReturnMetric = false,
+): React.CSSProperties {
   if (val === null || !Number.isFinite(val)) {
     return { background: 'rgba(15, 23, 42, 0.45)', color: 'var(--text-muted)' };
   }
   const span = maxV - minV;
   let norm = span > 1e-9 ? (val - minV) / span : 0.5;
   if (!higherIsBetter) norm = 1 - norm;
-  // Blend from deep crimson (0.0) -> slate (0.5) -> emerald/cyan (1.0)
-  if (norm >= 0.5) {
-    const a = 0.14 + (norm - 0.5) * 1.1;
+  if (isReturnMetric) {
+    // A-share convention for return heatmap: high return = red, low return = green
+    if (norm >= 0.5) {
+      const a = 0.14 + (norm - 0.5) * 1.05;
+      return {
+        background: `rgba(255, 90, 110, ${Math.min(0.65, a).toFixed(2)})`,
+        color: norm > 0.78 ? '#fff1f2' : '#e2e8f0',
+      };
+    }
+    const a = 0.14 + (0.5 - norm) * 1.05;
     return {
-      background: `rgba(16, 185, 129, ${Math.min(0.68, a).toFixed(2)})`,
-      color: norm > 0.78 ? '#ecfdf5' : '#e2e8f0',
+      background: `rgba(46, 189, 133, ${Math.min(0.62, a).toFixed(2)})`,
+      color: norm < 0.22 ? '#ecfdf5' : '#e2e8f0',
     };
   }
-  const a = 0.14 + (0.5 - norm) * 1.0;
+  // Non-return metrics (Sharpe / Calmar / Drawdown / Trades): neutral cyan luminance gradient
+  const a = 0.08 + norm * 0.52;
   return {
-    background: `rgba(244, 63, 94, ${Math.min(0.62, a).toFixed(2)})`,
-    color: norm < 0.22 ? '#fff1f2' : '#e2e8f0',
+    background: `rgba(14, 165, 233, ${Math.min(0.62, a).toFixed(2)})`,
+    color: norm > 0.72 ? '#e0f2fe' : '#cbd5e1',
   };
 }
 
@@ -361,7 +375,7 @@ export function ParamSweepPanel({
                 type: 'bar' as const,
                 yAxisIndex: 1,
                 barMaxWidth: 24,
-                itemStyle: { color: 'rgba(244, 63, 94, 0.38)', borderRadius: [0, 0, 3, 3] },
+                itemStyle: { color: 'rgba(46, 189, 133, 0.42)', borderRadius: [0, 0, 3, 3] },
                 data: ddData,
               },
             ]
@@ -590,7 +604,7 @@ export function ParamSweepPanel({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div className={`mono ${gridCount > 25 || gridCount < 2 ? 'text-neg' : 'text-muted'}`} style={{ fontSize: 12 }}>
+              <div className={`mono ${gridCount > 25 || gridCount < 2 ? 'text-err' : 'text-muted'}`} style={{ fontSize: 12 }}>
                 网格点数：{enableY ? `${xParsed.length} × ${yParsed.length} = ` : ''}
                 <strong>{gridCount}</strong> / 25 · 预计 Mac mini 耗时约 <strong>{Math.ceil((gridCount * 15) / 60)} 分钟</strong>
               </div>
@@ -670,7 +684,19 @@ export function ParamSweepPanel({
                   <div className="kpi-grid" style={{ marginBottom: 0 }}>
                     <div className="kpi-card">
                       <div className="kpi-label">★ 全局单点极值</div>
-                      <div className="kpi-value mono text-pos">{formatMetric(analysis.bestCell.val, metricKey)}</div>
+                      <div
+                        className={`kpi-value mono ${
+                          metricKey === 'return'
+                            ? analysis.bestCell.val >= 0
+                              ? 'text-up'
+                              : 'text-down'
+                            : metricKey === 'drawdown'
+                              ? 'text-down'
+                              : 'text-brand'
+                        }`}
+                      >
+                        {formatMetric(analysis.bestCell.val, metricKey)}
+                      </div>
                       <div className="kpi-sub mono">
                         {activeGroup.xKey}={analysis.cols[analysis.bestCell.c]}
                         {analysis.is2D ? ` · ${activeGroup.yKey}=${analysis.rows[analysis.bestCell.r]}` : ''}
@@ -689,7 +715,7 @@ export function ParamSweepPanel({
                       <div
                         className={`kpi-value mono ${
                           analysis.bestCell.r === analysis.plateauCell.r && analysis.bestCell.c === analysis.plateauCell.c
-                            ? 'text-pos'
+                            ? 'text-ok'
                             : 'text-warn'
                         }`}
                         style={{ fontSize: 15 }}
@@ -739,7 +765,7 @@ export function ParamSweepPanel({
                                   key={`${yv}-${xv}`}
                                   className="num mono sweep-heat-cell"
                                   style={{
-                                    ...heatCellStyle(val, analysis.minV, analysis.maxV, analysis.higherIsBetter),
+                                    ...heatCellStyle(val, analysis.minV, analysis.maxV, analysis.higherIsBetter, metricKey === 'return'),
                                     cursor: cellJob ? 'pointer' : 'default',
                                     outline: isPlat ? '2px solid #facc15' : isBest ? '1px solid #38bdf8' : undefined,
                                   }}
@@ -804,10 +830,18 @@ export function ParamSweepPanel({
                                   {xv}
                                 </td>
                                 <td className="mono">{item?.job.status ?? '—'}</td>
-                                <td className="num mono">
+                                <td
+                                  className={`num mono ${
+                                    run?.total_return_pct != null
+                                      ? run.total_return_pct >= 0
+                                        ? 'text-up'
+                                        : 'text-down'
+                                      : 'text-muted'
+                                  }`}
+                                >
                                   {run?.total_return_pct != null ? `${run.total_return_pct >= 0 ? '+' : ''}${run.total_return_pct.toFixed(2)}%` : '—'}
                                 </td>
-                                <td className="num mono text-neg">
+                                <td className="num mono text-down">
                                   {run?.max_drawdown_pct != null ? `${run.max_drawdown_pct.toFixed(2)}%` : '—'}
                                 </td>
                                 <td className="num mono">{run?.sharpe_rf04?.toFixed(3) ?? '—'}</td>

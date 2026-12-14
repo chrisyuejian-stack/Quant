@@ -1,21 +1,12 @@
 # STATE — 当前进度与交接入口
 
 > 任何 AI 接手时先读这里。接管：`git fetch origin '+refs/heads/*:refs/remotes/origin/*' && git pull` → 读本文件 → 把“当前主导”改成自己 → 提交 → 继续。
-> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-11 [Codex]
+> 更新规则见 `AGENTS.md` 第 3 节。最后更新：2026-12-13 [Gemini-Laptop]
 
 ## 当前主导
-- **Codex（影子模拟盘两层健康监测重构）**：已在 `refactor/paper-health-two-layer-monitor` 完成运维风控硬状态与市场晴雨表分离；仅报错/回撤红黄线/数据异常/预演失败/主动目标超顶改变灯色和分数，负短期夏普与被动漂移只提示。版本先验显式配置，新增因果DR/60日波动比/有效期内溢价/自身成交额倍率及先验CUSUM，前端六卡与双状态独立显示，兼容旧字段；冻结策略完全未改。指定四组验收 **73 passed**，Web `tsc --noEmit && vite build` 通过。典型Safe `+4.27% / DD -3.62% / 60D Shp -0.6` 验收为绿色100分；旧持久化快照需重算后呈现新规则。未经外部交叉代码复核；下一步合并后由Mac重算模拟盘快照并核对实盘数据覆盖提示。
-- **Gemini-Mac（100% 脱离聚宽模拟盘全闭环：公网官方 `unit_nav` 同步 + 下个交易日 09:30 调仓指令单 + Mac mini 本地 GUI 自动更新）**：
-  - **PR #150（已合并 `d6b3042`）**：修复 `runner/paper_runner.py` 默认数据目录（`~/jqsim/data/jq` → `~/jqsim/data`）并增加 `resolve_data_dir()` 防呆，Mac mini 10万模拟盘已全量验证通过（`factor_overlay=full`，截至 `2026-12-11`：`V1.2.1 Agg` `¥106,050.16 / +6.05% / DD -5.71% / 健康 100 / 拥挤 32.2%`；`V1.2.1 Safe` `¥104,265.67 / +4.27% / DD -3.62% / 警戒 88 / 拥挤 36.5%`）。
-  - **PR #151（已合并 `cf49083`）**：彻底根治 Mac mini 本地 GUI（`http://127.0.0.1:8787`）不自动更新问题（独立 `LocalHubSelfUpdater` 15 秒轮询 + 跨进程 `web_build.lock` + 补齐 Homebrew/nvm/conda/volta `PATH` + 守护 `mac_runner.py` 重启前等待前端构建完成），并完整补齐本地 `/api/paper/*` 代理与 30ms 腾讯盘中直连行情。
-  - **PR #152（已合并 `75e5074`）**：公网免费 ETF/QDII 官方净值同步 + 下个交易日 09:30 预估调仓指令单 + 每日 16:45/21:30 双时点自动刷新。
-  - **PR #153（Grok 红队独立审计 `b43d5d4`）**：[`review_grok_pr152_jq_independent.md`](docs/strategy_audit/review_grok_pr152_jq_independent.md) 精准抓出 2 项 P0（法定节假日次日日历、T 日涨跌停/停牌/跳空状态沿用）、7 项 P1（周期桶退化、空净值静默、QDII 滞后掩盖、无重叠放行/日期错位、复权软容差无告警、并发 `.npy` 无锁读写、前端过期/拒单防呆）与 7 项 P2。
-  - **PR #154（本轮全闭环修复，全部 P0 + P1 + P2）**：
-    1. **P0-1 & P1-1**：新增 [`engine/cn_calendar.py`](engine/cn_calendar.py) 内置上交所/国务院 **2025–2027 官方法定节假日表** + 完整周/月交易日桶，超期自动标记 `calendar_verified=False` 并拦截周期误触发与复制；
-    2. **P0-2 & P2-2/P2-3/P2-6**：`preview_close` 按 T 日收盘价重算次日理论涨跌停价与 `day_open`（杜绝 T 日涨跌停误杀次日委托），记录被拒委托（`rejected_orders`）与单券 `t_day_paused/limit_up/limit_down/odd_lot` 警示，明确区分成交后权重与策略理论目标权重、精确显示零股手数；
-    3. **P1-2 ~ P1-6 & P2-4/P2-5/P2-7**：`sync_daily.py` 补全东财分页、AkShare 严格列名、`acc_nav=NaN`、零重叠标记 `unverified`、未来日/倒退/1 日错位检测、空净值强制降级隔离、境内/QDII 净值日期分列与 `16:45 初稿 / 21:30 终稿` 区分、`6e-4..1.5e-3` 复权软容差告警，并将 `etf_nav_auto_daily` 加入 `WarehouseDB.SINGLE_TABLES`；`DataStore` 缓存改为 `tmp+os.replace` 原子写，全链路接入跨进程 `fcntl.flock` 消除 21:30 与 `mac_runner` 并发竞态；
-    4. **P1-7 & P2-1**：前端 [`PaperView.tsx`](web/src/components/PaperView.tsx) 对过期/未校验日历/数据源降级自动禁用一键复制，有委托被拒时绝不显示绿色 `HOLD`，且预演异常自动降级健康分。
-  - **前期里程碑**：PR #136（根治 Worker GitHub API 限流）、PR #137/#138（实时影子模拟盘 V2：10万本金 + 严格因果健康度/拥挤度监测 + 完整增删改）、PR #134/#135（三方盲审全闭环定稿 `TriLeg ETF V1.2.1 Safe & Agg`）。
+- **Gemini-Laptop（课题 010 可转债个券双低实测全链路 + 引擎/Runner 热重载闭环）**：已完成 `t010_probe_schema` 根因定位、PR #159 引擎可转债纯数字代码归一化（`123035 + XSHE → 123035.XSHE` + 零量停牌防呆 + `cb_canon_v2` 缓存重建）及 `mac_runner.py` `HEAD:engine` 源码监听热重启；并派发 **课题 010 真 8 年双低转债 7 项测试矩阵（`2026-12-13_t010_v11_01..07`，`2018-01-02 ~ 2025-12-31`，2026 封存）**。此前 User 已在 Mac mini 执行完毕 `setup_mac.sh && sync_daily.py && paper_runner.py` 激活新两层健康规则与双时点同步。
+- **上一棒 Codex（影子模拟盘两层健康监测重构，PR #156 已合并）**：完成运维风控硬状态与市场晴雨表分离（73 passed，冻结策略完全未改）。
+- **上一棒 Gemini-Mac（100% 脱离聚宽模拟盘全闭环，PR #150–#154 已合并）**：公网官方 `unit_nav` 同步 + 次日 09:30 预估调仓指令单 + 法定节假日日历 + Mac mini 本地 GUI 自动更新；并完成 `TriLeg ETF V1.2.1 Safe & Agg` 三方盲审定稿。
 - **上一棒 DeepSeek（S5/S7 独立化证伪 + 转向可转债个券研究）**：完成 V1.2.1 Safe/Agg 坏政体压测与 2026 盲测开箱审阅（PR #139/#140/#142），S5/S7 独立化 30 项压测后证伪（见 [`review_deepseek_s5s7_standalone_falsified.md`](docs/strategy_audit/review_deepseek_s5s7_standalone_falsified.md)），转向可转债个券双低方向（导出脚本 [`export_cb_individual.py`](tools/jq_export/export_cb_individual.py)）。
 - **上一棒 Antigravity**：已完成 Quant Research Factory **Wave 29 全量收割（48/48，累计 968 项，零报错零淘汰）** 并触发 `dry_streak=3/3` 饱和熔断自动休眠（[`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 - **协作者配置**：
@@ -29,20 +20,20 @@
 在 Mac mini 无 AI 自主回测执行器基础上，建设面向**个人资金中低频金融工程与大类资产配置（Allocation-First）**的 Cloudflare 线上量化研究平台 + Mac mini `2018+` 全景离线数据仓与 100% 脱离聚宽的实盘影子模拟盘工作站。
 
 ## 进行中
-- 2026-12-13 [Gemini-Laptop] **【课题 009（方案二：独立高弹性主题 ETF 进攻桶）7/7 验收完结并证伪】**：
-  - 7 项全跑完（`2026-12-13_t009_01..07`, 0 报错）：独立高弹性主题桶虽在 2020/2025 录得 `+65%~+105% / +32%~+38%`，但伴随 `-25.1%~-40.6%` 深回撤、`926~1,126d` 水下，且与 `V1.2.1 Agg` 日频相关高达 **`0.69~0.72`**（因 `V1.2.1` 内部已含 Sector 腿）；
-  - **真日频 80/20 拼装一锤定音**：`80% Safe + 20% 主题桶`（`+9.12%~+10.00% / DD -6.19%~-9.18% / Cal 1.09~1.51 / 7/9`）**全维度被 `100% V1.2.1 Agg`（`+10.29% / DD -6.07% / Cal 1.70 / Shp 1.81 / 8/9`）帕累托碾压**；`80% Agg + 20% 主题桶`（`+11.41% / -11.64% / Cal 0.98`）亦完败于现成 `V1.2 0/50/50` 档（`+11.66% / -8.38% / Cal 1.39`）。**结论：不另建高弹性主题 ETF 桶，需弹性直接用 `V1.2.1 Agg` 或 `0/50/50`。**
-- 2026-12-13 [Gemini-Laptop] **【课题 010（双低可转债个券）v1 静默泊现金定位 + v1.1 探针派发】**：`t010_01..03` 返回 `+17.02% / -0.19%`（全泊短融）且 `warn_count=0`，表明需核查 Mac mini 转债表真实列名/代码格式；已新增兼容加固版 `conbond_double_low_v1.1.py`（自动归一化 6 位码/`.SH`/`.SZ` 及列名别名 + 首日 `[CB_DIAG]` 日志）并派发 3 个月快速探针 `2026-12-13_t010_probe_schema`。
-- 2026-12-11 [User / Gemini-Mac] **【100% 脱离聚宽的实时影子模拟盘】**：PR #152–#156 已合并，待 Mac mini 跑一次 `setup_mac.sh && sync_daily.py && paper_runner.py` 生效新两层健康规则与 `16:45 + 21:30` 双时点自动同步。
+- 2026-12-13 [Gemini-Laptop] **【课题 010（可转债个券双低轮动）根因闭环 + 8 年 7 项矩阵开跑】**：
+  - 探针 `t010_probe_schema` 确认 Mac mini 已具备全量可转债三表（`conbond_basic_info` 1,119 只、`conbond_daily_price` 545 只/日、`conbond_daily_convert` 468 只/日），定位 `tradable_n=0` 为两项根因：① 聚宽 `code` 为裸整数（`123035` + `exchange_code='XSHE'`）；② `mac_runner.py` 此前未监听 `HEAD:engine` 导致沿用旧引擎；
+  - PR #159 完成引擎 `_canon_cb_codes()` 归一化 + 零量停牌防呆 + `cb_canon_v2` 缓存重建 + `mac_runner.py` `HEAD:engine` 队列前热重启；两段式派发确保 Mac mini 先完成热重启加载新引擎，再由本 PR 派发 `2026-12-13_t010_v11_01..07`（`conbond_double_low_v1.1.py`, `2018-01-02 ~ 2025-12-31`, 25万, `000300.XSHG` 基准, 2026 封存）。
+- 2026-12-13 [Gemini-Laptop] **【课题 009（方案二：独立高弹性主题 ETF 进攻桶）7/7 验收完结并证伪】**：`80% Safe/Agg + 20% 主题桶` 全维度被 `100% V1.2.1 Agg` 与 `V1.2 0/50/50` 帕累托碾压（`corr=0.69~0.72`），正式否决。
+- 2026-12-13 [User] **【100% 脱离聚宽的实时影子模拟盘】**：Mac mini 已跑完 `setup_mac.sh && sync_daily.py && paper_runner.py`，新两层健康规则与 `16:45 + 21:30` 双时点自动同步已上线。
 - 2026-12-09 [User / Gemini-Mac] **【三方盲审全闭环最终定稿 `V1.2.1` 三档实盘直贴版】**：`V1.2.1 Safe`（10年 `+8.16%/-4.22%/10/10全正`）与 `V1.2.1 Agg`（10年 `+9.95%/-6.07%/9/10`）保持只读冻结。
 - 2026-12-09 [Antigravity] **Quant Research Factory Wave 29 饱和休眠（968 项，`FACTORY_PAUSED`）** 保持休眠（详见 [`saturation_pause_w29.md`](docs/research_factory/reports/saturation_pause_w29.md)）。
 
 ## 进行中的运行（runs）
-- **课题 010 快速探针**：`2026-12-13_t010_probe_schema`（`conbond_double_low_v1.1.py`, `2024-01-02 ~ 2024-03-29`, 25万）。
+- **课题 010 真 8 年双低转债 7 项矩阵**：`2026-12-13_t010_v11_01..07`（`conbond_double_low_v1.1.py`, `2018-01-02 ~ 2025-12-31`, 25万, 2026 封存）。
 
 ## 接下来的队列（按优先级）
-1. **[读取 `t010_probe_schema` `[CB_DIAG]` 日志并开跑真双低全周期 7 项测试]** 确认 Mac mini 转债表列名与代码匹配后，立即用 `v1.1` 跑 `2018~2025` 全套双低测试并与 `V1.2.1` 做 80/20 正交拼装检验。
-2. **[Mac mini 激活 16:45 + 21:30 双时点独立同步与新健康规则快照]** 在 Mac mini 上执行 `setup_mac.sh` 并跑一遍 `sync_daily.py && paper_runner.py`。
+1. **[收割课题 010 `t010_v11_01..07` 7 项 8 年双低转债实测并做 `80/20` 真日频拼装检验]** 核验 10 张/手真实成交与 `[CB_DIAG]` `tradable_n > 150`，拉取 R2 曲线做 `80% V1.2.1 Safe/Agg + 20% 双低转债` 的精确日频拼装（重点对比 `2019/2020/2024/2025` 牛市弹性与 `2018/2022/2023` 熊市防御），给出是否晋级实盘的硬核裁决。
+2. **[核验影子模拟盘新快照状态]** 检查 Mac mini 刚刷新的 `V1.2.1 Safe/Agg` 模拟盘两层健康分与次日 09:30 预估调仓指令单展示。
 
 
 

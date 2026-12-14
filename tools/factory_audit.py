@@ -77,8 +77,9 @@ def static_audit_file(path: Path) -> list[str]:
         if isinstance(node, ast.ImportFrom) and node.module and ('core_satellite_v' in node.module or 'adaptive_satellite' in node.module):
             errors.append(f'Forbidden import from frozen strategy `{node.module}` at line {node.lineno}.')
 
-    # Rule 5: If premium_rate or unit_net_value is used, require explicit T-2 / t2 / lag>=2 guard
-    if ('premium_rate' in src or 'unit_net_value' in src) and not any(
+    # Rule 5: If QDII premium_rate or unit_net_value is used, require explicit T-2 / t2 / lag>=2 guard
+    has_qdii_prem = ("'premium_rate'" in src and 'CONBOND' not in src) or ('"premium_rate"' in src and 'CONBOND' not in src) or ('unit_net_value' in src)
+    if has_qdii_prem and not any(
         tok in src.lower() for tok in ('t-2', 't_2', 'lag_days', 'timedelta(days=2)', 'count=3', 'count=4', 'count=5', 'iloc[-2]')
     ):
         errors.append('Uses QDII premium_rate/unit_net_value without explicit T-2 lag protection.')

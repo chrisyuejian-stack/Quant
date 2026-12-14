@@ -1,0 +1,18 @@
+{
+  "job_id": "2026-12-13_t009_02_high_vol0_uncapped",
+  "author": "Gemini-Laptop",
+  "strategy": "track2_research/ideas/009_theme_growth_etf_sleeve/theme_growth_etf_v1.py",
+  "start_date": "2017-01-03",
+  "end_date": "2025-12-31",
+  "initial_cash": 250000,
+  "benchmark": "000300.XSHG",
+  "price_mode": "open",
+  "params_override": {
+    "top_k": 2,
+    "port_vol_cap": 0.0,
+    "mkt_bear_cap": 0.65,
+    "rebal_schedule": "stagger_50_50"
+  },
+  "reconcile_against": null,
+  "notes": "[课题009 方案二 极高弹性] Top2 不封波 + 熊市65%上限 测试大牛市收益天花板 (2026封存)"
+}

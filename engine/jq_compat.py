@@ -822,11 +822,35 @@ class JQRuntime:
 
         if df is None or df.empty:
             return pd.DataFrame()
-        df = df.copy()
-        if self.options.get('avoid_future_data') and self.context.current_dt:
-            for col in ('date', 'day'):
-                if col in df.columns:
-                    df = df[pd.to_datetime(df[col], errors='coerce').dt.date <= self._safe_date(self.context.current_dt)]
+
+        # O(1) fast path for single-date CONBOND daily queries (avoids scanning 500k+ rows per call)
+        fast_indexed = False
+        if tname in ('CONBOND_DAILY_CONVERT', 'CONBOND_DAILY_PRICE'):
+            by_date = self.ds.conbond_convert_by_date if tname == 'CONBOND_DAILY_CONVERT' else self.ds.conbond_price_by_date
+            if by_date:
+                eq_dates = [
+                    _to_str(f.val)
+                    for f in q.filters
+                    if isinstance(f, BinaryExpr) and f.col in ('date', 'day') and f.op == '=='
+                ]
+                if len(eq_dates) == 1:
+                    d_req = eq_dates[0]
+                    if self.options.get('avoid_future_data') and self.context.current_dt:
+                        if d_req > _to_str(self._safe_date(self.context.current_dt)):
+                            return pd.DataFrame(columns=df.columns)
+                    df = by_date.get(d_req)
+                    if df is None or df.empty:
+                        return pd.DataFrame()
+                    df = df.copy()
+                    fast_indexed = True
+
+        if not fast_indexed:
+            df = df.copy()
+            if self.options.get('avoid_future_data') and self.context.current_dt:
+                safe_str = _to_str(self._safe_date(self.context.current_dt))
+                for col in ('date', 'day'):
+                    if col in df.columns:
+                        df = df[df[col].astype(str).str.slice(0, 10) <= safe_str]
         if 'code' in df.columns and set(df['code']) == {'MEDIAN.CB'}:
             if not any(isinstance(f, BinaryExpr) and f.col == 'date' and f.op == '==' for f in q.filters):
                 self.log.warn('[conbond] 无个券表，跳过双低清单；合成数据仅支持单日中位数')
@@ -876,10 +900,19 @@ class JQRuntime:
                 return 'bond'
         if security.startswith(('51', '15', '56', '58')):
             return 'fund'
+        # A-share individual convertible bonds (SSE 110/111/113/118, SZSE 123/127/128)
+        if security.startswith(('110', '111', '113', '118', '123', '127', '128')):
+            return 'bond'
         return 'stock'
+
+    def _lot_size(self, security: str) -> int:
+        # Individual A-share convertible bonds trade in lots of 10 bonds (1手=10张=面值1000元)
+        return 10 if self._asset_type(security) == 'bond' else 100
 
     def _is_t0(self, security: str) -> bool:
         if security in self.t0_funds:
+            return True
+        if self._asset_type(security) == 'bond':
             return True
         if self._explicit_t0:
             return False
@@ -945,6 +978,7 @@ class JQRuntime:
             return None
 
         atype = self._asset_type(security)
+        lot = self._lot_size(security)
         cost_model = self.order_costs.get(atype, self.order_costs['stock'])
         pos = self.context.portfolio.positions.get(security)
         cur_amt = pos.total_amount if pos else 0
@@ -959,18 +993,18 @@ class JQRuntime:
             exec_px = self._exec_price(security, True)
             if exec_px is None or exec_px <= 0:
                 return None
-            lots = (req // 100) * 100
-            if lots < 100:
+            lots = (req // lot) * lot
+            if lots < lot:
                 return None
             # 检查现金是否够买入（若不足则按可用现金下调手数，不足1手则报资金不足）
             cash = self.context.portfolio.available_cash
-            while lots >= 100:
+            while lots >= lot:
                 trade_amt = lots * exec_px
                 fee = cost_model.calc_fee(trade_amt, True)
                 if trade_amt + fee <= cash + 1e-6:
                     break
-                lots -= 100
-            if lots < 100:
+                lots -= lot
+            if lots < lot:
                 self.log.error(
                     f'下单 {security} 买入失败: 可用资金不足 (available_cash={cash:.2f}, price={exec_px:.3f})'
                 )
@@ -1005,9 +1039,9 @@ class JQRuntime:
             if exec_px is None or exec_px <= 0:
                 return None
             want_sell = min(abs(req), closeable)
-            # 只有全部清仓时允许零股，否则按100股向下取整
+            # 只有全部清仓时允许零股，否则按1手向下取整
             if want_sell < closeable:
-                want_sell = (want_sell // 100) * 100
+                want_sell = (want_sell // lot) * lot
             if want_sell <= 0:
                 return None
             filled = -want_sell
@@ -1030,10 +1064,11 @@ class JQRuntime:
 
         info = self.ds.sec_info.get(security, {})
         disp = info.get('display_name', security)
+        kind_label = '债券' if atype == 'bond' else ('基金' if atype == 'fund' else '股票')
         self.transactions.append({
             '日期': self.context.current_dt.strftime('%Y-%m-%d'),
             '委托时间': self.context.current_dt.strftime('%H:%M:%S'),
-            '品种': '基金' if atype in ('fund', 'bond') else '股票',
+            '品种': kind_label,
             '标的': f'{disp}({security})',
             'code': security,
             '交易类型': '买' if is_buy else '卖',
@@ -1054,12 +1089,13 @@ class JQRuntime:
         diff = target - cur
         if diff == 0:
             return None
+        lot = self._lot_size(security)
         if target > 0 and diff > 0:
-            diff = (diff // 100) * 100
+            diff = (diff // lot) * lot
             if diff <= 0:
                 return None
         elif target > 0 and diff < 0:
-            diff = -((abs(diff) // 100) * 100)
+            diff = -((abs(diff) // lot) * lot)
             if diff == 0:
                 return None
         return self.order(security, diff)
@@ -1069,11 +1105,12 @@ class JQRuntime:
         if cd.paused or not np.isfinite(cd.last_price) or cd.last_price <= 0:
             self._record_preview_reject(security, 'buy' if value >= 0 else 'sell', 'paused_or_no_price')
             return None
+        lot = self._lot_size(security)
         amt = int(value / cd.last_price)
         if amt > 0:
-            amt = (amt // 100) * 100
+            amt = (amt // lot) * lot
         elif amt < 0:
-            amt = -((abs(amt) // 100) * 100)
+            amt = -((abs(amt) // lot) * lot)
         return self.order(security, amt)
 
     def order_target_value(self, security: str, value: float) -> Optional[Order]:
@@ -1087,8 +1124,9 @@ class JQRuntime:
             return None
         pos = self.context.portfolio.positions.get(security)
         cur_amt = pos.total_amount if pos else 0
+        lot = self._lot_size(security)
         # Target sizing uses the observable price; order() applies execution costs/cash limits.
-        target_shares = int(target_val / cd.last_price / 100) * 100
+        target_shares = int(target_val / cd.last_price / lot) * lot
         if target_shares == cur_amt:
             return None
         return self.order(security, target_shares - cur_amt)

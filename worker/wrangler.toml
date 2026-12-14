@@ -31,3 +31,7 @@ GITHUB_REPO = "chrisyuejian-stack/Quant"
 # Once Access is active on Zero Trust, flip ACCESS_ENFORCE = "1" so Worker fails closed on missing Cf-Access-Jwt-Assertion.
 ACCESS_ENFORCE = "0"
 # Optionally set ACCESS_EMAIL to additionally require an exact Cf-Access-Authenticated-User-Email.
+# DeepSeek Quant Copilot defaults (Secrets DEEPSEEK_API_KEY & COPILOT_PASSPHRASE configured via `wrangler secret put` or GitHub Secrets)
+COPILOT_DEFAULT_MODEL = "deepseek-v4-pro"
+COPILOT_DAILY_MAX_REQUESTS = "80"
+COPILOT_DAILY_MAX_TOKENS = "1200000"

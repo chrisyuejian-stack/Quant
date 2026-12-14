@@ -149,6 +149,7 @@ class LocalHubStore:
         self.web_dist_dir = os.path.abspath(web_dist_dir or os.path.join(self.repo_root, 'web', 'dist'))
         self.paper_cache_dir = os.path.abspath(os.path.join(jq_home, 'paper_cache'))
         self.cf_api_base = (os.environ.get('CF_API_BASE') or '').rstrip('/')
+        self.cf_runner_token = (os.environ.get('CF_RUNNER_TOKEN') or os.environ.get('RUNNER_TOKEN') or '').strip()
         self._ssl_ctx = _build_ssl_context()
         os.makedirs(self.local_queue_dir, exist_ok=True)
         self._ref_cache: Dict[str, dict] = {}
@@ -1096,6 +1097,82 @@ def make_handler(store: LocalHubStore):
             with open(candidate, 'rb') as f:
                 self._send_bytes(200, f.read(), ctype, cache_control=cc)
 
+        def _proxy_copilot_stream(self, method: str, full_path: str):
+            """Stream-proxy /api/copilot/* (SSE chat, multipart ASR, WAV TTS, auth cookies) to Cloudflare Worker."""
+            if not store.cf_api_base:
+                self._send_json(503, {'error': {'code': 'CF_UNREACHABLE', 'message': '未配置 CF_API_BASE，本地 Hub 无法连接云端 DeepSeek 副驾'}})
+                return
+            url = f'{store.cf_api_base}{full_path}'
+            max_body = 9 * 1024 * 1024 if full_path.startswith('/api/copilot/asr') else 512 * 1024
+            raw_body = None
+            if method in ('POST', 'PUT', 'PATCH'):
+                try:
+                    n = int(self.headers.get('Content-Length', '0'))
+                except ValueError:
+                    n = 0
+                if n > max_body:
+                    self._send_json(413, {'error': {'code': 'BODY_TOO_LARGE', 'message': 'Request body too large'}})
+                    return
+                raw_body = self.rfile.read(n) if n > 0 else b''
+
+            headers: Dict[str, str] = {
+                'User-Agent': 'QuantLocalHub/2.1',
+                'Connection': 'close',
+                'X-Local-Hub-Proxy': '1',
+                'Origin': store.cf_api_base,
+            }
+            if store.cf_runner_token:
+                headers['X-Runner-Token'] = store.cf_runner_token
+            ctype_in = self.headers.get('Content-Type')
+            if ctype_in:
+                headers['Content-Type'] = ctype_in
+            cookie_in = self.headers.get('Cookie')
+            if cookie_in:
+                headers['Cookie'] = cookie_in
+
+            req = urllib.request.Request(url, data=raw_body, headers=headers, method=method)
+            open_kw: Dict[str, Any] = {'timeout': 180.0}
+            if url.startswith('https://'):
+                open_kw['context'] = store._ssl_ctx
+
+            def _relay_response(resp_obj, status_code: int):
+                ctype = resp_obj.headers.get('Content-Type') or 'application/json; charset=utf-8'
+                self.send_response(status_code)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Cache-Control', 'no-store, no-cache, no-transform')
+                self.send_header('Connection', 'close')
+                self.send_header('X-Quant-Mode', 'local-hub-copilot-proxy')
+                # Forward Set-Cookie; strip Secure on plain HTTP localhost/LAN so browser accepts session cookie
+                raw_cookies = resp_obj.headers.get_all('Set-Cookie') if hasattr(resp_obj.headers, 'get_all') else []
+                for sc in (raw_cookies or []):
+                    cleaned = re.sub(r';\s*Secure\b', '', sc, flags=re.IGNORECASE)
+                    self.send_header('Set-Cookie', cleaned)
+                self.end_headers()
+                self.close_connection = True
+                try:
+                    while True:
+                        chunk = resp_obj.read(4096)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    pass
+
+            try:
+                with urllib.request.urlopen(req, **open_kw) as resp:
+                    _relay_response(resp, resp.getcode())
+            except urllib.error.HTTPError as he:
+                try:
+                    _relay_response(he, he.code)
+                finally:
+                    try:
+                        he.close()
+                    except Exception:
+                        pass
+            except Exception as exc:
+                self._send_json(503, {'error': {'code': 'CF_UNREACHABLE', 'message': f'云端 DeepSeek 副驾连接失败: {exc}'}})
+
         def do_GET(self):
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
@@ -1103,6 +1180,11 @@ def make_handler(store: LocalHubStore):
 
             if not path.startswith('/api/'):
                 self._serve_static(path)
+                return
+
+            if path.startswith('/api/copilot/'):
+                full_path = f'{path}?{parsed.query}' if parsed.query else path
+                self._proxy_copilot_stream('GET', full_path)
                 return
 
             if path == '/api/overview':
@@ -1197,6 +1279,11 @@ def make_handler(store: LocalHubStore):
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
 
+            if path.startswith('/api/copilot/'):
+                full_path = f'{path}?{parsed.query}' if parsed.query else path
+                self._proxy_copilot_stream('POST', full_path)
+                return
+
             if path == '/api/jobs':
                 body = self._read_json_body()
                 if body is None:
@@ -1255,6 +1342,10 @@ def make_handler(store: LocalHubStore):
         def do_DELETE(self):
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
+            if path.startswith('/api/copilot/'):
+                full_path = f'{path}?{parsed.query}' if parsed.query else path
+                self._proxy_copilot_stream('DELETE', full_path)
+                return
             if re.fullmatch(r'/api/paper/portfolios/[^/]+', path):
                 code, payload = store.proxy_paper_api('DELETE', path)
                 self._send_json(code, payload)

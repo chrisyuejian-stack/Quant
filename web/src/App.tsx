@@ -31,6 +31,9 @@ const TodayMarketView = lazy(() =>
 const NewJobModal = lazy(() =>
   import('./components/NewJobModal').then((m) => ({ default: m.NewJobModal })),
 );
+const CopilotDrawer = lazy(() =>
+  import('./components/CopilotDrawer').then((m) => ({ default: m.CopilotDrawer })),
+);
 
 const PAGE_SIZE = 50;
 
@@ -62,10 +65,24 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('action') === 'new';
   });
+  const [copilotOpen, setCopilotOpen] = useState<boolean>(false);
   const [cloneSource, setCloneSource] = useState<JobRecord | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [demo] = useState(() => isDemoMode());
   const [apiError, setApiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCopilotOpen((o) => !o);
+      } else if (e.key === 'Escape' && copilotOpen) {
+        setCopilotOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [copilotOpen]);
 
   const pwa = usePwaInstall();
   const refreshInFlightRef = useRef(false);
@@ -275,6 +292,8 @@ export function App() {
         syncing={syncing}
         onSync={handleSync}
         onNewJob={() => openNewModal(null)}
+        onOpenCopilot={() => setCopilotOpen((o) => !o)}
+        copilotOpen={copilotOpen}
         demoMode={demo}
         apiError={apiError}
         onRetry={refreshAll}
@@ -473,6 +492,32 @@ export function App() {
             strategiesData={strategiesData}
             cloneSource={cloneSource}
             onSubmit={handleCreateJob}
+          />
+        </Suspense>
+      )}
+
+      {copilotOpen && (
+        <Suspense fallback={null}>
+          <CopilotDrawer
+            open={copilotOpen}
+            onClose={() => setCopilotOpen(false)}
+            pageContext={{
+              view,
+              job_id: activeJobId,
+              compare_ids: compareIds,
+            }}
+            demoMode={demo}
+            onNavigateView={(nextView) => {
+              handleChangeView(nextView);
+              if (window.innerWidth <= 767) setCopilotOpen(false);
+            }}
+            onSelectJob={(jid) => {
+              handleSelectJob(jid);
+              if (window.innerWidth <= 767) setCopilotOpen(false);
+            }}
+            onDispatched={() => {
+              void refreshAll(true);
+            }}
           />
         </Suspense>
       )}

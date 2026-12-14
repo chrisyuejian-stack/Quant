@@ -8,6 +8,15 @@ export interface Bindings {
   GITHUB_REPO?: string;
   ACCESS_EMAIL?: string;
   ACCESS_ENFORCE?: string;
+  DEEPSEEK_API_KEY?: string;
+  DEEPSEEK_BASE_URL?: string;
+  COPILOT_PASSPHRASE?: string;
+  AI_ACCESS_PASSPHRASE?: string;
+  COPILOT_COOKIE_SECRET?: string;
+  COPILOT_ALLOW_ANONYMOUS?: string;
+  COPILOT_DEFAULT_MODEL?: string;
+  COPILOT_DAILY_MAX_REQUESTS?: string;
+  COPILOT_DAILY_MAX_TOKENS?: string;
 }
 export type Env = { Bindings: Bindings };
 export type Row = Record<string, any>;

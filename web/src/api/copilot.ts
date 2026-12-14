@@ -280,7 +280,7 @@ export async function synthesizeCopilotSpeech(
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: text.slice(0, 4000), voice_id: voiceId }),
+    body: JSON.stringify({ text: text.slice(0, 4000), voice_id: voiceId, format: 'wav' }),
     signal,
   });
   if (!res.ok) {
@@ -288,6 +288,90 @@ export async function synthesizeCopilotSpeech(
     throw new Error(err?.error?.message || `语音合成失败 (${res.status})`);
   }
   return await res.blob();
+}
+
+/**
+ * Stream raw 24kHz 16-bit mono PCM chunks from DeepSeek TTS (`format: "pcm"`) so playback
+ * starts on the first ~200ms chunk instead of waiting for the entire audio to finish synthesizing.
+ */
+export async function streamCopilotSpeechPcm(
+  text: string,
+  voiceId: 'stella' | 'tide',
+  onChunk: (chunk: Uint8Array) => void,
+  signal?: AbortSignal,
+  firstByteTimeoutMs = 25_000,
+): Promise<number> {
+  const localCtrl = new AbortController();
+  let timedOut = false;
+  let gotAnyBytes = false;
+
+  const onParentAbort = () => localCtrl.abort();
+  if (signal) {
+    if (signal.aborted) localCtrl.abort();
+    else signal.addEventListener('abort', onParentAbort, { once: true });
+  }
+
+  const timer = window.setTimeout(() => {
+    if (!gotAnyBytes) {
+      timedOut = true;
+      localCtrl.abort();
+    }
+  }, firstByteTimeoutMs);
+
+  try {
+    const res = await fetch('/api/copilot/tts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.slice(0, 4000), voice_id: voiceId, format: 'pcm' }),
+      signal: localCtrl.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `语音合成失败 (${res.status})`);
+    }
+    if (!res.body) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.byteLength > 0) {
+        gotAnyBytes = true;
+        window.clearTimeout(timer);
+        onChunk(buf);
+      }
+      return buf.byteLength;
+    }
+
+    const reader = res.body.getReader();
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          if (!gotAnyBytes) {
+            gotAnyBytes = true;
+            window.clearTimeout(timer);
+          }
+          totalBytes += value.byteLength;
+          onChunk(value);
+        }
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore
+      }
+    }
+    return totalBytes;
+  } catch (err) {
+    if (timedOut) {
+      throw new Error('DeepSeek 语音合成首包超时（25秒无音频返回），请稍后重试');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', onParentAbort);
+  }
 }
 
 /** Dispatch server-signed proposal via /api/copilot/dispatch (server re-verifies signature & 2026 seal, fixes R4-1). */

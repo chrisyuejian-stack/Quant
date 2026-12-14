@@ -764,6 +764,7 @@ copilotRoutes.post("/tts", async (c) => {
     z.object({
       text: z.string().trim().min(1).max(MAX_TTS_CHARS),
       voice_id: z.enum(["stella", "tide"]).optional().default("stella"),
+      format: z.enum(["wav", "pcm"]).optional().default("wav"),
     }),
   );
 
@@ -781,6 +782,7 @@ copilotRoutes.post("/tts", async (c) => {
       env: c.env,
       text: input.text,
       voiceId: input.voice_id,
+      format: input.format,
       signal: c.req.raw.signal,
     });
     const estUsd = estimateDeepSeekCostUsd({
@@ -793,11 +795,13 @@ copilotRoutes.post("/tts", async (c) => {
       estUsd,
     }).catch(() => undefined);
 
+    const fallbackCtype = input.format === "pcm" ? "audio/pcm" : "audio/wav";
     return new Response(upstream.body, {
       status: 200,
       headers: {
-        "Content-Type": upstream.headers.get("Content-Type") || "audio/wav",
-        "Cache-Control": "no-store",
+        "Content-Type": upstream.headers.get("Content-Type") || fallbackCtype,
+        "Cache-Control": "no-store, no-cache, no-transform",
+        "X-Accel-Buffering": "no",
       },
     });
   } catch (err) {

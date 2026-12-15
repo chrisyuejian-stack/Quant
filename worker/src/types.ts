@@ -17,6 +17,7 @@ export interface Bindings {
   COPILOT_DEFAULT_MODEL?: string;
   COPILOT_DAILY_MAX_REQUESTS?: string;
   COPILOT_DAILY_MAX_TOKENS?: string;
+  COPILOT_DAILY_MAX_USD?: string;
 }
 export type Env = { Bindings: Bindings };
 export type Row = Record<string, any>;

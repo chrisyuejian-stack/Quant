@@ -1102,6 +1102,26 @@ def make_handler(store: LocalHubStore):
             if not store.cf_api_base:
                 self._send_json(503, {'error': {'code': 'CF_UNREACHABLE', 'message': '未配置 CF_API_BASE，本地 Hub 无法连接云端 DeepSeek 副驾'}})
                 return
+
+            # Validate inbound browser Origin against Local Hub's own Host before injecting runner token (R1-3)
+            inbound_origin = (self.headers.get('Origin') or '').strip()
+            inbound_host = (self.headers.get('Host') or '').strip().lower()
+            if inbound_origin:
+                try:
+                    o_parsed = urllib.parse.urlsplit(inbound_origin)
+                    o_netloc = (o_parsed.netloc or '').lower()
+                    if not o_netloc or (inbound_host and o_netloc != inbound_host):
+                        self._send_json(401, {'error': {'code': 'INVALID_ORIGIN', 'message': 'Cross-origin request rejected by Local Hub'}})
+                        return
+                except Exception:
+                    self._send_json(401, {'error': {'code': 'INVALID_ORIGIN', 'message': 'Invalid Origin header'}})
+                    return
+            elif method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+                sec_site = (self.headers.get('Sec-Fetch-Site') or '').strip().lower()
+                if sec_site and sec_site != 'same-origin':
+                    self._send_json(401, {'error': {'code': 'INVALID_ORIGIN', 'message': 'Cross-site request rejected by Local Hub'}})
+                    return
+
             url = f'{store.cf_api_base}{full_path}'
             max_body = 9 * 1024 * 1024 if full_path.startswith('/api/copilot/asr') else 512 * 1024
             raw_body = None
@@ -1116,7 +1136,7 @@ def make_handler(store: LocalHubStore):
                 raw_body = self.rfile.read(n) if n > 0 else b''
 
             headers: Dict[str, str] = {
-                'User-Agent': 'QuantLocalHub/2.1',
+                'User-Agent': 'QuantLocalHub/2.2',
                 'Connection': 'close',
                 'X-Local-Hub-Proxy': '1',
                 'Origin': store.cf_api_base,
@@ -1142,22 +1162,27 @@ def make_handler(store: LocalHubStore):
                 self.send_header('Cache-Control', 'no-store, no-cache, no-transform')
                 self.send_header('Connection', 'close')
                 self.send_header('X-Quant-Mode', 'local-hub-copilot-proxy')
-                # Forward Set-Cookie; strip Secure on plain HTTP localhost/LAN so browser accepts session cookie
+                # Forward Set-Cookie; strip Secure only on plain HTTP localhost/LAN so browser accepts session cookie
                 raw_cookies = resp_obj.headers.get_all('Set-Cookie') if hasattr(resp_obj.headers, 'get_all') else []
                 for sc in (raw_cookies or []):
                     cleaned = re.sub(r';\s*Secure\b', '', sc, flags=re.IGNORECASE)
                     self.send_header('Set-Cookie', cleaned)
                 self.end_headers()
                 self.close_connection = True
+                reader = resp_obj.read1 if hasattr(resp_obj, 'read1') else resp_obj.read
                 try:
                     while True:
-                        chunk = resp_obj.read(4096)
+                        # read1() returns immediately on first chunked SSE frame instead of buffering 4096B (fixes R8-1)
+                        chunk = reader(4096)
                         if not chunk:
                             break
                         self.wfile.write(chunk)
                         self.wfile.flush()
                 except (BrokenPipeError, ConnectionResetError, OSError):
-                    pass
+                    try:
+                        resp_obj.close()
+                    except Exception:
+                        pass
 
             try:
                 with urllib.request.urlopen(req, **open_kw) as resp:
@@ -1170,8 +1195,8 @@ def make_handler(store: LocalHubStore):
                         he.close()
                     except Exception:
                         pass
-            except Exception as exc:
-                self._send_json(503, {'error': {'code': 'CF_UNREACHABLE', 'message': f'云端 DeepSeek 副驾连接失败: {exc}'}})
+            except Exception:
+                self._send_json(503, {'error': {'code': 'CF_UNREACHABLE', 'message': '云端 DeepSeek 副驾连接失败，请检查网络连接或稍后重试'}})
 
         def do_GET(self):
             parsed = urllib.parse.urlsplit(self.path)
